@@ -99,6 +99,8 @@ stdenv.mkDerivation rec {
   dontStrip = true;
   dontPatchELF = true;
 
+  passthru.saneBackendNames = [ "brother4" ];
+
   meta = {
     description = "Brother brscan4 sane backend driver";
     homepage = "http://www.brother.com";
