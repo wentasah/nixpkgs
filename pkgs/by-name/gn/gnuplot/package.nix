@@ -29,7 +29,7 @@
   coreutils,
   withQt ? false,
   qt5,
-  emacs,
+  pkgsBuildBuild,
 }:
 
 let
@@ -54,7 +54,7 @@ stdenv.mkDerivation (finalAttrs: {
     makeWrapper
     pkg-config
     texinfo
-    emacs
+    pkgsBuildBuild.emacs-nox # plain emacs-nox fails to build in cross setup
   ]
   ++ lib.optionals withQt [
     qt5.qttools
@@ -105,8 +105,11 @@ stdenv.mkDerivation (finalAttrs: {
   dontWrapGApps = true;
   dontWrapQtApps = true;
 
+  postInstall = ''
+    make -C docs install-info
+  ''
   # binary wrappers don't support --run
-  postInstall = lib.optionalString withX ''
+  + lib.optionalString withX ''
     wrapProgramShell $out/bin/gnuplot \
        --prefix PATH : '${
          lib.makeBinPath [
@@ -120,7 +123,7 @@ stdenv.mkDerivation (finalAttrs: {
        --run '. ${./set-gdfontpath-from-fontconfig.sh}'
   '';
 
-  # When cross-compiling, don't build docs and demos.
+  # When cross-compiling, don't build demos and docs (except info - see above).
   # Inspiration taken from https://sourceforge.net/p/gnuplot/gnuplot-main/merge-requests/10/
   makeFlags = lib.optionals (!stdenv.buildPlatform.canExecute stdenv.hostPlatform) [
     "-C src"
@@ -128,17 +131,15 @@ stdenv.mkDerivation (finalAttrs: {
 
   enableParallelBuilding = true;
 
-  installTargets = [
-    "install"
-    "install-info"
-  ];
-
   meta = {
     homepage = "http://www.gnuplot.info/";
     description = "Portable command-line driven graphing utility for many platforms";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
     license = lib.licenses.gnuplot;
-    maintainers = with lib.maintainers; [ xiaoxiangmoe ];
+    maintainers = with lib.maintainers; [
+      xiaoxiangmoe
+      wentasah
+    ];
     mainProgram = "gnuplot";
   };
 })

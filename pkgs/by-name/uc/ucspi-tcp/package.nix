@@ -3,6 +3,7 @@
   stdenv,
   fetchurl,
   fetchzip,
+  bashNonInteractive,
   quilt,
   ipv6Support ? true,
 }:
@@ -31,9 +32,15 @@ stdenv.mkDerivation (finalAttrs: {
     })
   ];
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   nativeBuildInputs = [
     quilt
   ];
+
+  # Shebangs of the sample clients (date@, http@, tcpcat and others)
+  buildInputs = [ bashNonInteractive ];
 
   # Plain upstream tarball doesn't build, apply patches from Debian
   prePatch = ''
