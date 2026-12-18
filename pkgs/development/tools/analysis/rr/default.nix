@@ -1,33 +1,43 @@
 {
   lib,
+  gccMultiStdenv,
   stdenv,
   fetchFromGitHub,
   bash,
   capnproto,
   cmake,
+  coreutils,
   gdb,
+  jq,
   libpfm,
+  lldb,
   makeWrapper,
+  nix-update-script,
   pkg-config,
   procps,
   python3,
   which,
   zlib,
+  zstd,
 }:
-
-stdenv.mkDerivation (finalAttrs: {
-  version = "5.8.0";
+let
+  stdenv' = if stdenv.hostPlatform.isx86_64 then gccMultiStdenv else stdenv;
+in
+stdenv'.mkDerivation (finalAttrs: {
+  version = "5.10.0";
   pname = "rr";
 
   src = fetchFromGitHub {
-    owner = "mozilla";
+    owner = "rr-debugger";
     repo = "rr";
     rev = finalAttrs.version;
-    hash = "sha256-FudAAkWIe6gv4NYFoe9E0hlgTM70lymBE5Fw/vbehps=";
+    hash = "sha256-57g50US4WUvpPTKOllzfntHvScUmU5m/lbYqn9j80qY=";
   };
 
   postPatch = ''
     substituteInPlace src/Command.cc --replace '_BSD_SOURCE' '_DEFAULT_SOURCE'
+    substituteInPlace src/test/{checksum_sanity,mremap_after_coalesce,signal_frame}.c \
+      --replace-fail '"/bin/ls"' '"${lib.getExe' coreutils "ls"}"'
     patchShebangs src
   '';
 
@@ -50,7 +60,7 @@ stdenv.mkDerivation (finalAttrs: {
     cmake
     makeWrapper
     pkg-config
-    python3.pythonOnBuildForHost
+    (python3.pythonOnBuildForHost.withPackages (ps: [ ps.pexpect ]))
     which
   ];
 
@@ -62,10 +72,18 @@ stdenv.mkDerivation (finalAttrs: {
     procps
     python3
     zlib
+    zstd
+  ];
+
+  nativeCheckInputs = [
+    gdb
+    jq
+    lldb
+    procps
   ];
 
   cmakeFlags = [
-    (lib.cmakeBool "disable32bit" true)
+    (lib.cmakeBool "disable32bit" (!stdenv.hostPlatform.isx86_64))
     (lib.cmakeBool "BUILD_TESTS" finalAttrs.finalPackage.doCheck)
   ];
 
@@ -74,7 +92,9 @@ stdenv.mkDerivation (finalAttrs: {
 
   hardeningDisable = [ "fortify" ];
 
-  # FIXME
+  # FIXME: checks were disabled with rr-5.7.0 (2023-10) and are not expected to
+  # pass since they require hardware support on some machines. The update to
+  # rr-5.10.0 (2026-10) fixed test deps: 60/3316 tests fail on a Zen 4 machine.
   doCheck = false;
 
   preCheck = "export HOME=$TMPDIR";
@@ -84,6 +104,8 @@ stdenv.mkDerivation (finalAttrs: {
     wrapProgram "$out/bin/rr" \
       --prefix PATH ":" "${lib.makeBinPath [ gdb ]}";
   '';
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     homepage = "https://rr-project.org/";
@@ -102,6 +124,7 @@ stdenv.mkDerivation (finalAttrs: {
     maintainers = with lib.maintainers; [
       pierron
       thoughtpolice
+      lf-
     ];
     platforms = [
       "aarch64-linux"

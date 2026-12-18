@@ -1,7 +1,6 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
   # build inputs
   inflect,
@@ -16,23 +15,20 @@
 }:
 let
   pname = "quantulum3";
-  version = "0.9.0";
+  version = "0.12.0";
 in
 buildPythonPackage {
   inherit version pname;
-  format = "pyproject";
+  pyproject = true;
 
-  # Pypi source package doesn't contain tests
   src = fetchFromGitHub {
     owner = "nielstron";
-    repo = pname;
-    rev = "9dafd76d3586aa5ea1b96164d86c73037e827294";
-    hash = "sha256-fHztPeTbMp1aYsj+STYWzHgwdY0Q9078qXpXxtA8pPs=";
+    repo = "quantulum3";
+    tag = version;
+    hash = "sha256-Oehs2noaMmhyUfW0AvuKrsUWnUCUeHCKpFIB3h8DwS4=";
   };
 
-  disabled = pythonOlder "3.7";
-
-  propagatedBuildInputs = [
+  dependencies = [
     inflect
     num2words
     numpy
@@ -46,11 +42,11 @@ buildPythonPackage {
 
   pythonImportsCheck = [ "quantulum3" ];
 
-  meta = with lib; {
+  meta = {
     description = "Library for unit extraction - fork of quantulum for python3";
     mainProgram = "quantulum3-training";
     homepage = "https://github.com/nielstron/quantulum3";
-    license = licenses.mit;
-    maintainers = with maintainers; [ happysalada ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ happysalada ];
   };
 }

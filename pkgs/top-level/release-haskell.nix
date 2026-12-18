@@ -10,7 +10,7 @@
   $ hydra-eval-jobs -I . pkgs/top-level/release-haskell.nix
 */
 {
-  supportedSystems ? import ../../ci/supportedSystems.nix,
+  supportedSystems ? builtins.fromJSON (builtins.readFile ./release-supported-systems.json),
 }:
 
 let
@@ -63,26 +63,13 @@ let
 
   # list of all compilers to test specific packages on
   released = with compilerNames; [
-    ghc8107
-    ghc902
-    ghc925
-    ghc926
-    ghc927
-    ghc928
-    ghc945
-    ghc946
-    ghc947
     ghc948
-    ghc963
-    ghc964
-    ghc965
-    ghc966
-    ghc981
-    ghc982
-    ghc983
+    ghc967
     ghc984
-    ghc9101
-    ghc9121
+    ghc9103
+    ghc9125
+    ghc9141
+    ghc9142
   ];
 
   # packagePlatforms applied to `haskell.packages.*`
@@ -200,17 +187,6 @@ let
 
   recursiveUpdateMany = builtins.foldl' lib.recursiveUpdate { };
 
-  # Remove multiple elements from a list at once.
-  #
-  # removeMany
-  #   :: [a]  -- list of elements to remove
-  #   -> [a]  -- list of elements from which to remove
-  #   -> [a]
-  #
-  # > removeMany ["aarch64-linux" "x86_64-darwin"] ["aarch64-linux" "x86_64-darwin" "x86_64-linux"]
-  # ["x86_64-linux"]
-  removeMany = itemsToRemove: list: lib.foldr lib.remove list itemsToRemove;
-
   # Recursively remove platforms from the values in an attribute set.
   #
   # removePlatforms
@@ -219,11 +195,11 @@ let
   #   -> AttrSet
   #
   # > attrSet = {
-  #     foo = ["aarch64-linux" "x86_64-darwin" "x86_64-linux"];
+  #     foo = ["aarch64-linux" "aarch64-darwin" "x86_64-linux"];
   #     bar.baz = ["aarch64-linux" "x86_64-linux"];
-  #     bar.quux = ["aarch64-linux" "x86_64-darwin"];
+  #     bar.quux = ["aarch64-linux" "aarch64-darwin"];
   #   }
-  # > removePlatforms ["aarch64-linux" "x86_64-darwin"] attrSet
+  # > removePlatforms ["aarch64-linux" "aarch64-darwin"] attrSet
   # {
   #   foo = ["x86_64-linux"];
   #   bar = {
@@ -234,35 +210,19 @@ let
   removePlatforms =
     platformsToRemove: packageSet:
     lib.mapAttrsRecursive (
-      _: val: if lib.isList val then removeMany platformsToRemove val else val
+      _: val: if lib.isList val then lib.subtractLists platformsToRemove val else val
     ) packageSet;
 
   jobs = recursiveUpdateMany [
     (mapTestOn {
       haskellPackages = packagePlatforms pkgs.haskellPackages;
-      haskell.compiler =
-        packagePlatforms pkgs.haskell.compiler
-        // (lib.genAttrs
-          [
-            "ghcjs"
-            "ghcjs810"
-          ]
-          (ghcjsName: {
-            # We can't build ghcjs itself, since it exceeds 3GB (Hydra's output limit) due
-            # to the size of its bundled libs. We can however save users a bit of compile
-            # time by building the bootstrap ghcjs on Hydra. For this reason, we overwrite
-            # the ghcjs attributes in haskell.compiler with a reference to the bootstrap
-            # ghcjs attribute in their bootstrap package set (exposed via passthru) which
-            # would otherwise be ignored by Hydra.
-            bootGhcjs = (packagePlatforms pkgs.haskell.compiler.${ghcjsName}.passthru).bootGhcjs;
-          })
-        );
-
+      haskell.compiler = packagePlatforms pkgs.haskell.compiler;
       tests.haskell = packagePlatforms pkgs.tests.haskell;
 
       nixosTests = {
+        agda = packagePlatforms pkgs.nixosTests.agda;
+
         inherit (packagePlatforms pkgs.nixosTests)
-          agda
           kmonad
           xmonad
           xmonad-xdg-autostart
@@ -276,6 +236,7 @@ let
         agda
         alex
         arion
+        aws-spend-summary
         bench
         blucontrol
         cabal-install
@@ -283,9 +244,9 @@ let
         cachix
         # carp broken on 2024-04-09
         changelog-d
-        cornelis
-        cedille
         client-ip-echo
+        cornelis
+        codd
         darcs
         dconf2nix
         dhall
@@ -299,7 +260,6 @@ let
         diagrams-builder
         echidna
         elm2nix
-        emanote
         fffuu
         futhark
         ghcid
@@ -311,7 +271,6 @@ let
         happy
         haskell-ci
         haskell-language-server
-        hasura-graphql-engine
         hci
         hercules-ci-agent
         hinit
@@ -325,6 +284,7 @@ let
         hlint
         hpack
         hscolour
+        hugs
         icepeak
         ihaskell
         jacinda
@@ -343,13 +303,10 @@ let
         nix-delegate
         nix-deploy
         nix-diff
-        nix-linter
         nix-output-monitor
         nix-script
         nix-tree
         nixfmt
-        nixfmt-classic
-        nixfmt-rfc-style
         nota
         nvfetcher
         oama
@@ -360,12 +317,13 @@ let
         pinboard-notes-backup
         pretty-simple
         purenix
+        qaic
         shake
         shellcheck
         shellcheck-minimal
         sourceAndTags
         spacecookie
-        spago
+        spago-legacy
         specup
         splot
         stack
@@ -381,13 +339,11 @@ let
         uusi
         uqm
         uuagc
-        # vaultenv: broken by connection on 2024-03-16
-        wstunnel
+        vaultenv
         xmobar
         xmonadctl
         xmonad-with-packages
         yi
-        zsh-git-prompt
         ;
 
       # Members of the elmPackages set that are Haskell derivations
@@ -395,8 +351,6 @@ let
         inherit (pkgsPlatforms.elmPackages)
           elm
           elm-format
-          elm-instrument
-          elmi-to-json
           ;
       };
 
@@ -411,18 +365,13 @@ let
             "aarch64-linux"
 
             # musl only supports linux, not darwin.
-            "x86_64-darwin"
             "aarch64-darwin"
           ]
           {
-            haskell.compiler = lib.recursiveUpdate (packagePlatforms pkgs.pkgsMusl.haskell.compiler) {
-              # remove musl ghc865Binary since it is known to be broken and
-              # causes an evaluation error on darwin.
-              ghc865Binary = { };
-
-              ghcjs = { };
-              ghcjs810 = { };
-            };
+            haskell.compiler = packagePlatforms (
+              # hugs doesn't build on musl yet
+              lib.filterAttrs (name: _: !(lib.hasPrefix "microhs" name)) pkgs.pkgsMusl.haskell.compiler
+            );
 
             # Get some cache going for MUSL-enabled GHC.
             haskellPackages = {
@@ -443,7 +392,6 @@ let
             "aarch64-linux" # times out on Hydra
 
             # Static doesn't work on darwin
-            "x86_64-darwin"
             "aarch64-darwin"
           ]
           {
@@ -456,6 +404,7 @@ let
                 cabal2nix
                 terminfo # isn't bundled for cross
                 xhtml # isn't bundled for cross
+                postgrest
                 ;
             };
 
@@ -468,15 +417,6 @@ let
                 cabal2nix
                 terminfo # isn't bundled for cross
                 xhtml # isn't bundled for cross
-                ;
-            };
-
-            haskell.packages.native-bignum.ghc984 = {
-              inherit (packagePlatforms pkgs.pkgsStatic.haskell.packages.native-bignum.ghc984)
-                hello
-                random
-                QuickCheck
-                terminfo # isn't bundled for cross
                 ;
             };
           };
@@ -497,11 +437,13 @@ let
                   ;
               };
 
-              haskell.packages.ghc98 = {
-                inherit (packagePlatforms pkgs.pkgsCross.ghcjs.haskell.packages.ghc98)
+              haskell.packages.ghc912 = {
+                inherit (packagePlatforms pkgs.pkgsCross.ghcjs.haskell.packages.ghc912)
                   ghc
                   hello
                   microlens
+                  miso
+                  reflex-dom
                   ;
               };
 
@@ -514,14 +456,18 @@ let
               };
             };
 
+        mingw-ucrt-x86_64.haskell.packages.ghc912 = {
+          inherit (packagePlatforms pkgs.pkgsCross.mingw-ucrt-x86_64.haskell.packages.ghc912)
+            ghc
+            # hello # executables don't build yet
+            microlens
+            ;
+        };
+
         riscv64 = {
           # Cross compilation of GHC
           haskell.compiler = {
             inherit (packagePlatforms pkgs.pkgsCross.riscv64.haskell.compiler)
-              # Our oldest GHC which still uses its own expression. 8.10.7 can
-              # theoretically be used to chain bootstrap all GHCs on riscv64
-              # which doesn't have official bindists.
-              ghc8107
               # Latest GHC we are able to cross-compile.
               ghc948
               ;
@@ -532,13 +478,27 @@ let
           # Cross compilation of GHC
           haskell.compiler = {
             inherit (packagePlatforms pkgs.pkgsCross.aarch64-multiplatform.haskell.compiler)
-              # Uses a separate expression and LLVM backend for aarch64.
-              ghc8107
               # Latest GHC we are able to cross-compile. Uses NCG backend.
               ghc948
               ;
           };
-        };
+        }
+        //
+          removePlatforms
+            [
+              # Testing cross from x86_64-linux
+              "aarch64-darwin"
+              "aarch64-linux"
+            ]
+            {
+              haskellPackages = {
+                inherit (packagePlatforms pkgs.pkgsCross.aarch64-multiplatform.haskellPackages)
+                  ghc
+                  hello
+                  th-orphans
+                  ;
+              };
+            };
       };
     })
     (versionedCompilerJobs {
@@ -553,86 +513,132 @@ let
         # from the package sets. Due to (transitively) requiring recent versions
         # of core packages, it is not always reasonable to get cabal-install to
         # work with older compilers.
-        compilerNames.ghc8107
-        compilerNames.ghc902
-        compilerNames.ghc925
-        compilerNames.ghc926
-        compilerNames.ghc927
-        compilerNames.ghc928
-        compilerNames.ghc945
-        compilerNames.ghc946
-        compilerNames.ghc947
         compilerNames.ghc948
-        compilerNames.ghc9101
       ] released;
-      Cabal_3_10_3_0 = released;
-      Cabal_3_12_1_0 = released;
-      Cabal_3_14_0_0 = released;
-      cabal2nix = lib.subtractLists [
-        compilerNames.ghc9101
+      Cabal_3_10_3_0 = lib.subtractLists [
+        # time < 1.13 conflicts with time == 1.14.* || == 1.15.*
+        compilerNames.ghc9125
+        compilerNames.ghc9141
+        compilerNames.ghc9142
       ] released;
-      cabal2nix-unstable = lib.subtractLists [
-        compilerNames.ghc9101
+      Cabal_3_12_1_0 = lib.subtractLists [
+        # time < 1.15 conflicts with time == 1.15.*
+        compilerNames.ghc9141
+        compilerNames.ghc9142
       ] released;
+      Cabal_3_14_2_0 = lib.subtractLists [
+        # time < 1.15 conflicts with time == 1.15.*
+        compilerNames.ghc9141
+        compilerNames.ghc9142
+      ] released;
+      Cabal_3_16_1_0 = released;
+      Cabal_3_18_1_0 = released;
+      cabal2nix = released;
+      cabal2nix-unstable = released;
       funcmp = released;
-      haskell-language-server = lib.subtractLists [
-        # Support ceased as of 2.3.0.0
-        compilerNames.ghc8107
-        # Support ceased as of 2.5.0.0
-        compilerNames.ghc902
-      ] released;
-      hoogle = lib.subtractLists [
-      ] released;
+      # haddock-{api,library} are core packages as of GHC >= 9.12
+      haddock-api = [
+        compilerNames.ghc94
+        compilerNames.ghc96
+        # No version compatible with 9.8 nor 9.10 released to Hackage
+      ];
+      haddock-library = [
+        compilerNames.ghc94
+        compilerNames.ghc96
+        compilerNames.ghc98
+        compilerNames.ghc910
+      ];
+      haskell-debugger = [
+        compilerNames.ghc9141
+        compilerNames.ghc9142
+      ];
+      haskell-language-server = released;
+      hoogle = released;
       hlint = lib.subtractLists [
-        compilerNames.ghc902
-        compilerNames.ghc9101
+        # https://github.com/ndmitchell/hlint/issues/1672
+        # https://github.com/ndmitchell/hlint/pull/1673
+        compilerNames.ghc9141
+        compilerNames.ghc9142
       ] released;
-      hpack = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
+      hpack = released;
       hsdns = released;
+      iserv-proxy = released;
       jailbreak-cabal = released;
-      language-nix = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
+      language-nix = released;
       nix-paths = released;
-      titlecase = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
-      ghc-api-compat = [
-        compilerNames.ghc8107
-        compilerNames.ghc902
-      ];
-      ghc-bignum = [
-        compilerNames.ghc8107
-      ];
-      ghc-lib = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
-      ghc-lib-parser = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
-      ghc-lib-parser-ex = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
-      ghc-source-gen = [
-        # Feel free to remove these as they break,
-        compilerNames.ghc8107
-        compilerNames.ghc902
-        compilerNames.ghc928
-      ];
+      titlecase = released;
+      ghc-exactprint = released;
+      ghc-lib = released;
+      ghc-lib-parser = released;
+      ghc-lib-parser-ex = released;
+      ghc-source-gen = released;
       ghc-tags = lib.subtractLists [
-        compilerNames.ghc9101
+        # https://github.com/arybczak/ghc-tags/pull/31
+        compilerNames.ghc9141
+        compilerNames.ghc9142
       ] released;
-      hashable = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
-      primitive = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
-      weeder = lib.subtractLists [
-        compilerNames.ghc9101
-      ] released;
+      hashable = released;
+      primitive = released;
+      scrod = [
+        compilerNames.ghc9141
+        compilerNames.ghc9142
+      ];
+      semaphore-compat = [
+        # Compiler < 9.8 don't have the semaphore-compat core package, but
+        # requires unix >= 2.8.1.0 which implies GHC >= 9.6 for us.
+        compilerNames.ghc967
+      ];
+      weeder = released;
+
+      # MicroHs core packages
+      ghc-compat = [
+        compilerNames.microhs
+      ];
+      MicroCabal = [
+        compilerNames.microhs
+      ];
+
+      # MicroHs-specific replacement packages
+      array = [
+        compilerNames.microhs
+      ];
+
+      # GHC boot packages known to be compatible with MicroHs
+      containers = [
+        compilerNames.microhs
+      ];
+      exceptions = [
+        compilerNames.microhs
+      ];
+      filepath = [
+        compilerNames.microhs
+      ];
+      mtl = [
+        compilerNames.microhs
+      ];
+      os-string = [
+        compilerNames.microhs
+      ];
+      parsec = [
+        compilerNames.microhs
+      ];
+      terminfo = [
+        compilerNames.microhs
+      ];
+      time = [
+        compilerNames.microhs
+      ];
+      transformers = [
+        compilerNames.microhs
+      ];
+
+      # MicroHs upstream tested
+      hscolour = [
+        compilerNames.microhs
+      ];
+      random = [
+        compilerNames.microhs
+      ];
     })
     {
       mergeable = pkgs.releaseTools.aggregate {
@@ -642,7 +648,7 @@ let
             Critical haskell packages that should work at all times,
             serves as minimum requirement for an update merge
           '';
-          maintainers = lib.teams.haskell.members;
+          teams = [ lib.teams.haskell ];
         };
         constituents = accumulateDerivations [
           # haskell specific tests
@@ -678,10 +684,10 @@ let
         name = "maintained-haskell-packages";
         meta = {
           description = "Aggregate jobset of all haskell packages with a maintainer";
-          maintainers = lib.teams.haskell.members;
+          teams = [ lib.teams.haskell ];
         };
         constituents = accumulateDerivations (
-          builtins.map (name: jobs.haskellPackages."${name}") (maintainedPkgNames pkgs.haskellPackages)
+          map (name: jobs.haskellPackages."${name}") (maintainedPkgNames pkgs.haskellPackages)
         );
       };
 
@@ -694,20 +700,7 @@ let
           ];
         };
         constituents = accumulateDerivations [
-          jobs.pkgsMusl.haskell.compiler.ghc8107Binary
-          jobs.pkgsMusl.haskell.compiler.ghc8107
-          jobs.pkgsMusl.haskell.compiler.ghc902
-          jobs.pkgsMusl.haskell.compiler.ghc925
-          jobs.pkgsMusl.haskell.compiler.ghc926
-          jobs.pkgsMusl.haskell.compiler.ghc927
-          jobs.pkgsMusl.haskell.compiler.ghc928
           jobs.pkgsMusl.haskell.compiler.ghcHEAD
-          jobs.pkgsMusl.haskell.compiler.integer-simple.ghc8107
-          jobs.pkgsMusl.haskell.compiler.native-bignum.ghc902
-          jobs.pkgsMusl.haskell.compiler.native-bignum.ghc925
-          jobs.pkgsMusl.haskell.compiler.native-bignum.ghc926
-          jobs.pkgsMusl.haskell.compiler.native-bignum.ghc927
-          jobs.pkgsMusl.haskell.compiler.native-bignum.ghc928
           jobs.pkgsMusl.haskell.compiler.native-bignum.ghcHEAD
         ];
       };
@@ -724,7 +717,6 @@ let
         constituents = accumulateDerivations [
           jobs.pkgsStatic.haskell.packages.native-bignum.ghc948 # non-hadrian
           jobs.pkgsStatic.haskellPackages
-          jobs.pkgsStatic.haskell.packages.native-bignum.ghc984
         ];
       };
     }

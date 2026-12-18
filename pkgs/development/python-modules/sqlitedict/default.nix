@@ -5,7 +5,6 @@
   py,
   pytest-benchmark,
   pytestCheckHook,
-  pythonOlder,
   setuptools,
 }:
 
@@ -14,10 +13,8 @@ buildPythonPackage rec {
   version = "2.1.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
   src = fetchFromGitHub {
-    owner = "RaRe-Technologies";
+    owner = "piskvorky";
     repo = "sqlitedict";
     tag = "v${version}";
     hash = "sha256-GfvvkQ6a75UBPn70IFOvjvL1MedSc4siiIjA3IsQnic=";
@@ -37,13 +34,13 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "sqlitedict" ];
 
-  pytestFlagsArray = [ "--benchmark-disable" ];
+  pytestFlags = [ "--benchmark-disable" ];
 
-  meta = with lib; {
+  meta = {
     description = "Persistent, thread-safe dict";
-    homepage = "https://github.com/RaRe-Technologies/sqlitedict";
+    homepage = "https://github.com/piskvorky/sqlitedict";
     changelog = "https://github.com/piskvorky/sqlitedict/blob/v${version}/CHANGELOG.md";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ arnoldfarkas ];
+    license = lib.licenses.asl20;
+    maintainers = [ ];
   };
 }

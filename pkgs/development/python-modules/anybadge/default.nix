@@ -2,34 +2,39 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
+  setuptools,
+  setuptools-scm,
   packaging,
   pytestCheckHook,
-  pythonOlder,
   requests,
+  sh,
 }:
 
 buildPythonPackage rec {
   pname = "anybadge";
-  version = "1.14.0";
-  format = "setuptools";
-
-  disabled = pythonOlder "3.7";
+  version = "1.18.0";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "jongracecox";
-    repo = pname;
+    repo = "anybadge";
     tag = "v${version}";
-    hash = "sha256-+CkkFCShCYtxKiCWRQcgTFcekc/g7ujQj9MdnG1+a0A=";
+    hash = "sha256-do6W20O0gy421W72/XN2lQ+CTzM+74vq/ImUEMkP7tM=";
   };
 
-  # setup.py reads its version from the TRAVIS_TAG environment variable
-  TRAVIS_TAG = "v${version}";
+  build-system = [
+    setuptools
+    setuptools-scm
+  ];
 
-  propagatedBuildInputs = [ packaging ];
+  dependencies = [
+    packaging
+  ];
 
   nativeCheckInputs = [
     pytestCheckHook
     requests
+    sh
   ];
 
   disabledTests = [
@@ -44,11 +49,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "anybadge" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python tool for generating badges for your projects";
     homepage = "https://github.com/jongracecox/anybadge";
-    changelog = "https://github.com/jongracecox/anybadge/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fabiangd ];
+    changelog = "https://github.com/jongracecox/anybadge/releases/tag/${src.tag}";
+    license = lib.licenses.mit;
+    maintainers = [ ];
   };
 }

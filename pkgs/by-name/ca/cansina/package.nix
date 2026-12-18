@@ -1,10 +1,10 @@
 {
   lib,
-  python3,
+  python3Packages,
   fetchFromGitHub,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "cansina";
   version = "0.9";
   pyproject = true;
@@ -12,29 +12,25 @@ python3.pkgs.buildPythonApplication rec {
   src = fetchFromGitHub {
     owner = "deibit";
     repo = "cansina";
-    tag = version;
+    tag = finalAttrs.version;
     hash = "sha256-vDlYJSRBVFtEdE/1bN8PniFYkpggIKMcEakphHmaTos=";
   };
 
-  nativeBuildInputs = with python3.pkgs; [
-    setuptools
-  ];
+  build-system = with python3Packages; [ setuptools ];
 
-  propagatedBuildInputs = with python3.pkgs; [
+  dependencies = with python3Packages; [
     asciitree
     requests
   ];
 
-  pythonImportsCheck = [
-    "cansina"
-  ];
+  pythonImportsCheck = [ "cansina" ];
 
-  meta = with lib; {
+  meta = {
     description = "Web Content Discovery Tool";
     homepage = "https://github.com/deibit/cansina";
-    changelog = "https://github.com/deibit/cansina/blob/${version}/CHANGELOG.md";
-    license = licenses.gpl3Only;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/deibit/cansina/blob/${finalAttrs.version}/CHANGELOG.md";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [ fab ];
     mainProgram = "cansina";
   };
-}
+})

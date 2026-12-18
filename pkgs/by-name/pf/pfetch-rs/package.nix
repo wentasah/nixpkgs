@@ -1,35 +1,58 @@
 {
   lib,
+  stdenv,
   rustPlatform,
   fetchFromGitHub,
-  stdenv,
-  darwin,
+  nix-update-script,
+  versionCheckHook,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "pfetch-rs";
-  version = "2.11.0";
+  version = "3.1.1";
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "Gobidev";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-1Br/mO7hisTFxiPJs5vOC+idENYMqfzJEmPBXOFGc58=";
+    repo = "pfetch-rs";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-/9EGw9PpF4zsWs1bZSiNd4M+FYHDx1cRXaYCD6X44WA=";
   };
 
-  cargoHash = "sha256-/gYL32kUA4gKTGogMrOghQ3XYFjw3GsDhzynUC/OyXY=";
+  cargoHash = "sha256-JQ0c4orHmKvLQH5llrm/YwRSlMSJTBShSIiRBhQdLT8=";
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isDarwin [
-    darwin.apple_sdk.frameworks.AppKit
-    darwin.apple_sdk.frameworks.DisplayServices
+  nativeInstallCheckInputs = [
+    versionCheckHook
+  ];
+  doInstallCheck = true;
+
+  # The Nix build sandbox has no /etc/os-release
+  checkFlags = [
+    "--skip=separator_override"
+    "--skip=info_without_ascii_has_no_logo_padding"
+    "--skip=standalone_lines_have_no_trailing_space"
+    "--skip=key_value_values_align_without_title"
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    # Title renders "user@host", which libmacchina can't resolve in the sandbox
+    "--skip=info_filter"
+    "--skip=logo_override"
+    "--skip=raw_logo_from_stdin"
   ];
 
-  meta = with lib; {
+  passthru = {
+    updateScript = nix-update-script { };
+  };
+
+  meta = {
     description = "Rewrite of the pfetch system information tool in Rust";
     homepage = "https://github.com/Gobidev/pfetch-rs";
-    changelog = "https://github.com/Gobidev/pfetch-rs/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ gobidev ];
+    changelog = "https://github.com/Gobidev/pfetch-rs/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      gobidev
+      lonerOrz
+    ];
     mainProgram = "pfetch";
   };
-}
+})

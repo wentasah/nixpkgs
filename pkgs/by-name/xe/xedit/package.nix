@@ -4,23 +4,24 @@
   fetchFromGitLab,
   autoreconfHook,
   pkg-config,
-  utilmacros,
-  libX11,
-  libXaw,
-  libXmu,
-  libXt,
+  util-macros,
+  libx11,
+  libxaw,
+  libxmu,
+  libxt,
+  makeWrapper,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "xedit";
-  version = "1.2.4";
+  version = "1.2.5";
 
   src = fetchFromGitLab {
     domain = "gitlab.freedesktop.org";
     owner = "xorg/app";
     repo = "xedit";
-    rev = "${pname}-${version}";
-    sha256 = "sha256-0vP+aR8QBXAqbULOLEs7QXsehk18BJ405qoelrcepwE=";
+    tag = "${finalAttrs.pname}-${finalAttrs.version}";
+    hash = "sha256-+nWtoqm+5ie2U5nFJRioftMkxJFNtws09kTelmWhqgA=";
   };
 
   # ./lisp/mathimp.c:493:10: error: implicitly declaring library function 'finite' with type 'int (double)'
@@ -33,28 +34,33 @@ stdenv.mkDerivation rec {
   nativeBuildInputs = [
     autoreconfHook
     pkg-config
-    utilmacros
+    util-macros
+    makeWrapper
   ];
   buildInputs = [
-    libX11
-    libXaw
-    libXmu
-    libXt
+    libx11
+    libxaw
+    libxmu
+    libxt
   ];
+
+  postInstall = ''
+    wrapProgram $out/bin/xedit \
+      --set-default XAPPLRESDIR $out/share/X11/app-defaults'';
 
   configureFlags = [
-    "--with-lispdir=$out/share/X11/xedit/lisp"
-    "--with-appdefaultdir=$out/share/X11/app-defaults"
+    "--with-lispdir=${placeholder "out"}/share/X11/xedit/lisp"
+    "--with-appdefaultdir=${placeholder "out"}/share/X11/app-defaults"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Simple graphical text editor using Athena Widgets (Xaw)";
     homepage = "https://gitlab.freedesktop.org/xorg/app/xedit";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ shamilton ];
-    platforms = platforms.unix;
+    license = lib.licenses.mit;
+    platforms = lib.platforms.unix;
     # never built on aarch64-darwin, x86_64-darwin since first introduction in nixpkgs
     broken = stdenv.hostPlatform.isDarwin;
+    maintainers = with lib.maintainers; [ Holiu618 ];
     mainProgram = "xedit";
   };
-}
+})

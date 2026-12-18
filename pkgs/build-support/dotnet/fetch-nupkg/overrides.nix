@@ -3,11 +3,20 @@
   dotnetCorePackages,
   fontconfig,
   lib,
-  libICE,
-  libSM,
-  libX11,
+  libGL,
+  libice,
+  libsm,
+  libx11,
+  libxcursor,
+  libxext,
+  libxfixes,
+  libxi,
+  libxkbcommon,
+  libxrandr,
   stdenv,
+  wayland,
   writeText,
+  allowSdkPackages ? false,
 }:
 {
   # e.g.
@@ -56,12 +65,40 @@
       lib.optionalAttrs (!stdenv.hostPlatform.isDarwin) {
         setupHook = writeText "setupHook.sh" ''
           prependToVar dotnetRuntimeDeps \
-            "${lib.getLib libICE}" \
-            "${lib.getLib libSM}" \
-            "${lib.getLib libX11}"
+            "${lib.getLib libice}" \
+            "${lib.getLib libsm}" \
+            "${lib.getLib libx11}" \
+            "${lib.getLib libxcursor}" \
+            "${lib.getLib libxext}" \
+            "${lib.getLib libxfixes}" \
+            "${lib.getLib libxi}" \
+            "${lib.getLib libxrandr}"
         '';
       }
     );
+
+  "Avalonia.Wayland" =
+    package:
+    package.overrideAttrs (
+      old:
+      lib.optionalAttrs (!stdenv.hostPlatform.isDarwin) {
+        setupHook = writeText "setupHook.sh" ''
+          prependToVar dotnetRuntimeDeps \
+            "${lib.getLib libGL}" \
+            "${lib.getLib libxkbcommon}" \
+            "${lib.getLib wayland}"
+        '';
+      }
+    );
+
+  "Avalonia.BuildServices" =
+    package:
+    package.overrideAttrs (old: {
+      postPatch = ''
+        shopt -s extglob
+        rm -rf !(*.nuspec)
+      '';
+    });
 
   "SkiaSharp.NativeAssets.Linux" =
     package:
@@ -70,18 +107,34 @@
       lib.optionalAttrs stdenv.hostPlatform.isLinux {
         nativeBuildInputs = old.nativeBuildInputs or [ ] ++ [ autoPatchelfHook ];
 
-        buildInputs = old.buildInputs or [ ] ++ [ fontconfig ];
+        buildInputs =
+          old.buildInputs or [ ]
+          ++ [ fontconfig ]
+          ++ lib.optional (lib.versionAtLeast old.version "4") (lib.getLib stdenv.cc.cc);
 
-        preInstall =
-          old.preInstall or ""
-          + ''
-            cd runtimes
-            for platform in *; do
-              [[ $platform == "${dotnetCorePackages.systemToDotnetRid stdenv.hostPlatform.system}" ]] ||
-                rm -r "$platform"
-            done
-            cd - >/dev/null
-          '';
+        preInstall = old.preInstall or "" + ''
+          cd runtimes
+          for platform in *; do
+            [[ $platform == "${dotnetCorePackages.systemToDotnetRid stdenv.hostPlatform.system}" ]] ||
+              rm -r "$platform"
+          done
+          cd - >/dev/null
+        '';
       }
     );
 }
+// lib.optionalAttrs (!allowSdkPackages) (
+  let
+    banned =
+      package:
+      # some packages still use e.g. Microsoft.AspNetCore.App.Ref 6.0.36
+      if (lib.versionAtLeast package.version "8") then
+        lib.warn "${package} is not allowed without 'allowSdkPackages'" package
+      else
+        package;
+  in
+  lib.genAttrs' [ "NETCore" "AspNetCore" "WindowsDesktop" ] (runtime: {
+    name = "Microsoft.${runtime}.App.Ref";
+    value = banned;
+  })
+)

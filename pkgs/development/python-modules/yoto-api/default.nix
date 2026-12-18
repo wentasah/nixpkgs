@@ -3,29 +3,27 @@
   buildPythonPackage,
   fetchFromGitHub,
   setuptools,
-  pytz,
-  requests,
-  paho-mqtt,
+  aiohttp,
+  aiomqtt,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "yoto-api";
-  version = "1.24.3";
+  version = "4.6.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "cdnninja";
     repo = "yoto_api";
-    tag = "v${version}";
-    hash = "sha256-C6pucQDM/iyGTaCy9t7vZLNc1EVMqQGAknJQ+nk9QZY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-cOMGr8+2tM8aiiP9peOhJphpJAR9NOfcC0+sTlAXzmM=";
   };
 
   build-system = [ setuptools ];
 
   dependencies = [
-    pytz
-    requests
-    paho-mqtt
+    aiohttp
+    aiomqtt
   ];
 
   # All tests require access to and authentication with the Yoto API (api.yotoplay.com).
@@ -33,12 +31,12 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "yoto_api" ];
 
-  meta = with lib; {
-    changelog = "https://github.com/cdnninja/yoto_api/releases/tag/${src.tag}";
+  meta = {
+    changelog = "https://github.com/cdnninja/yoto_api/releases/tag/${finalAttrs.src.tag}";
     homepage = "https://github.com/cdnninja/yoto_api";
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ seberm ];
-    license = licenses.mit;
-    description = "A python package that makes it a bit easier to work with the yoto play API.";
+    platforms = lib.platforms.unix;
+    maintainers = with lib.maintainers; [ seberm ];
+    license = lib.licenses.mit;
+    description = "Python package that makes it a bit easier to work with the yoto play API";
   };
-}
+})

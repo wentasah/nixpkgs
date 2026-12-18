@@ -7,6 +7,7 @@
   ninja,
   pkg-config,
   vala,
+  gettext,
   glib,
   granite7,
   gtk4,
@@ -15,21 +16,21 @@
   libgudev,
   libwacom,
   switchboard,
-  xorg,
 }:
 
 stdenv.mkDerivation rec {
   pname = "switchboard-plug-wacom";
-  version = "8.0.0";
+  version = "9.0.0";
 
   src = fetchFromGitHub {
     owner = "elementary";
-    repo = pname;
-    rev = version;
-    sha256 = "sha256-Ct+1n/GmrS9xi8QIJDWKfwNL1kvNz3o+0tsxLZtwjmI=";
+    repo = "settings-wacom";
+    tag = version;
+    hash = "sha256-6qax5TPXoC6SZBNw6Q3a1NjnnTpmJjDic/DzjtBQPz4=";
   };
 
   nativeBuildInputs = [
+    gettext # msgfmt
     meson
     ninja
     pkg-config
@@ -45,19 +46,17 @@ stdenv.mkDerivation rec {
     libgudev
     libwacom
     switchboard
-    xorg.libX11
-    xorg.libXi
   ];
 
   passthru = {
     updateScript = nix-update-script { };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Switchboard Wacom Plug";
-    homepage = "https://github.com/elementary/switchboard-plug-wacom";
-    license = licenses.gpl3Plus;
-    platforms = platforms.linux;
-    maintainers = teams.pantheon.members;
+    homepage = "https://github.com/elementary/settings-wacom";
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.pantheon ];
   };
 }

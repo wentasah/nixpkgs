@@ -1,6 +1,8 @@
 {
+  desktopToDarwinBundle,
   fetchFromGitHub,
   gradle_8,
+  jdk17_headless,
   jre,
   lib,
   makeWrapper,
@@ -16,7 +18,9 @@
   libglvnd,
   libpulseaudio,
   udev,
-  xorg,
+  libxxf86vm,
+  libxcursor,
+  libx11,
 }:
 let
   # "Deprecated Gradle features were used in this build, making it incompatible with Gradle 9.0."
@@ -24,49 +28,63 @@ let
 in
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "atlauncher";
-  version = "3.4.38.1";
+  version = "3.4.43.1";
 
   src = fetchFromGitHub {
     owner = "ATLauncher";
     repo = "ATLauncher";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-u9t+0MgmEyDJkdjv+89wJkK74NKBlxNEy2F+3zz7kLI=";
+    hash = "sha256-6XTPPGzCBfbpM7XOLCseW7c4P8V5Df9YQ6dvhNszXzo=";
   };
 
-  postPatch = ''
-    # exclude UI tests
-    sed -i "/test {/a\    exclude '**/BasicLauncherUiTest.class'" build.gradle
-  '';
+  patches = [
+    # Launch4j does not publish the Linux workdir artifact selected on aarch64.
+    # Nixpkgs only needs the cross-platform jar, so remove the Windows exe task.
+    ./remove-launch4j.patch
+  ]
+  # the app bundle plugin looks up /usr/libexec/java_home when applied on macOS,
+  # nixpkgs only builds the jar
+  ++ lib.optionals stdenvNoCC.hostPlatform.isDarwin [ ./remove-macappbundle.patch ];
 
   nativeBuildInputs = [
     gradle
     makeWrapper
-  ];
+  ]
+  ++ lib.optionals stdenvNoCC.hostPlatform.isDarwin [ desktopToDarwinBundle ];
 
   mitmCache = gradle.fetchDeps {
     inherit (finalAttrs) pname;
     data = ./deps.json;
   };
 
+  # gradle's mitm-cache proxy and daemon listen on localhost
+  __darwinAllowLocalNetworking = true;
+  # Java's dual-stack sockets prevent Gradle from connecting to its daemon
+  # inside the Darwin sandbox
+  env = lib.optionalAttrs stdenvNoCC.hostPlatform.isDarwin {
+    JAVA_TOOL_OPTIONS = "-Djava.net.preferIPv4Stack=true";
+  };
+
   doCheck = true;
 
   gradleBuildTask = "shadowJar";
+  # nixDownloadDeps can't resolve the nekodetector jar, which is built locally
+  gradleUpdateTask = "${finalAttrs.gradleBuildTask} test";
 
   gradleFlags = [
-    "--exclude-task"
-    "createExe"
+    "-Dorg.gradle.java.home=${jdk17_headless.home}"
   ];
 
   installPhase =
     let
       runtimeLibraries =
-        [
+        lib.optionals stdenvNoCC.hostPlatform.isLinux [
           libglvnd
           libpulseaudio
           udev
-          xorg.libX11
-          xorg.libXcursor
-          xorg.libXxf86vm
+          libx11
+          libxcursor
+          libxxf86vm
         ]
         ++ lib.optional gamemodeSupport gamemode.lib
         ++ lib.optional textToSpeechSupport flite
@@ -94,19 +112,26 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     ''
       install -D -m444 ${packagingDir}/atlauncher.desktop -t $out/share/applications
       install -D -m444 ${packagingDir}/atlauncher.metainfo.xml -t $out/share/metainfo
-      install -D -m444 ${packagingDir}/atlauncher.png -t $out/share/pixmaps
+    ''
+    # With a png, desktopToDarwinBundle skips the svg and makes only a 128x128 app icon
+    + lib.optionalString stdenvNoCC.hostPlatform.isLinux ''
+      install -D -m444 ${packagingDir}/atlauncher.png -t $out/share/icons/hicolor/128x128/apps
+    ''
+    + ''
       install -D -m444 ${packagingDir}/atlauncher.svg -t $out/share/icons/hicolor/scalable/apps
     '';
 
   meta = {
-    broken = stdenvNoCC.hostPlatform.isDarwin; # https://github.com/NixOS/nixpkgs/issues/356259
     changelog = "https://github.com/ATLauncher/ATLauncher/blob/v${finalAttrs.version}/CHANGELOG.md";
     description = "Simple and easy to use Minecraft launcher which contains many different modpacks for you to choose from and play";
     downloadPage = "https://atlauncher.com/downloads";
     homepage = "https://atlauncher.com";
     license = lib.licenses.gpl3;
     mainProgram = "atlauncher";
-    maintainers = with lib.maintainers; [ getpsyched ];
+    maintainers = with lib.maintainers; [
+      getpsyched
+      iedame
+    ];
     platforms = lib.platforms.all;
     sourceProvenance = with lib.sourceTypes; [
       fromSource

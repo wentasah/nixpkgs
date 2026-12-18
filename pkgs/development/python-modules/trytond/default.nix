@@ -1,9 +1,7 @@
 {
   lib,
-  stdenv,
   buildPythonPackage,
   fetchPypi,
-  pythonOlder,
   setuptools,
   defusedxml,
   lxml,
@@ -20,64 +18,71 @@
   weasyprint,
   gevent,
   pillow,
+  pwdlib,
+  simpleeval,
   withPostgresql ? true,
   psycopg2,
   unittestCheckHook,
+  writableTmpDirAsHomeHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "trytond";
-  version = "7.4.2";
+  version = "7.8.15";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-4ThDDsAvy/9Md1bbOJatIZYzrhZQsMP4hbh/9MBUxgA=";
+    pname = "trytond";
+    inherit (finalAttrs) version;
+    hash = "sha256-YuuefJfB5pF0W2BO48w1uvD4wcXxK8BjdUmp1BCzJpg=";
   };
 
   build-system = [ setuptools ];
 
-  dependencies =
-    [
-      defusedxml
-      lxml
-      relatorio
-      genshi
-      python-dateutil
-      polib
-      python-sql
-      werkzeug
-      passlib
+  dependencies = [
+    defusedxml
+    lxml
+    relatorio
+    genshi
+    python-dateutil
+    polib
+    python-sql
+    werkzeug
+    passlib
 
-      # extra dependencies
-      pydot
-      levenshtein
-      html2text
-      weasyprint
-      gevent
-      pillow
-    ]
-    ++ relatorio.optional-dependencies.fodt
-    ++ passlib.optional-dependencies.bcrypt
-    ++ passlib.optional-dependencies.argon2
-    ++ lib.optional withPostgresql psycopg2;
+    # extra dependencies
+    pydot
+    levenshtein
+    html2text
+    weasyprint
+    gevent
+    pillow
+    pwdlib
+    simpleeval
+  ]
+  ++ relatorio.optional-dependencies.fodt
+  ++ passlib.optional-dependencies.bcrypt
+  ++ passlib.optional-dependencies.argon2
+  ++ lib.optional withPostgresql psycopg2;
 
-  nativeCheckInputs = [ unittestCheckHook ];
+  # Fontconfig error: Cannot load default config file: No such file: (null)
+  doCheck = false;
+
+  nativeCheckInputs = [
+    unittestCheckHook
+    writableTmpDirAsHomeHook
+  ];
 
   preCheck = ''
-    export HOME=$(mktemp -d)
     export TRYTOND_DATABASE_URI="sqlite://"
     export DB_NAME=":memory:";
   '';
 
-  unittestFlagsArray = [
-    "-s"
-    "trytond.tests"
+  unittestFlags = [
+    "--start-directory=trytond.tests"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Server of the Tryton application platform";
     longDescription = ''
       The server for Tryton, a three-tier high-level general purpose
@@ -88,12 +93,11 @@ buildPythonPackage rec {
       modularity, scalability and security.
     '';
     homepage = "http://www.tryton.org/";
-    changelog = "https://foss.heptapod.net/tryton/tryton/-/blob/trytond-${version}/trytond/CHANGELOG?ref_type=tags";
-    license = licenses.gpl3Plus;
-    broken = stdenv.hostPlatform.isDarwin;
-    maintainers = with maintainers; [
+    changelog = "https://foss.heptapod.net/tryton/tryton/-/blob/trytond-${finalAttrs.version}/trytond/CHANGELOG?ref_type=tags";
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [
       udono
       johbo
     ];
   };
-}
+})

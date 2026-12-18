@@ -2,10 +2,11 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  bashNonInteractive,
   ncurses,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   version = "0.2.9";
   pname = "yaft";
 
@@ -17,11 +18,20 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "uobikiemukot";
     repo = "yaft";
-    rev = "v${version}";
+    rev = "v${finalAttrs.version}";
     sha256 = "0l1ig8wm545kpn4l7186rymny83jkahnjim290wsl7hsszfq1ckd";
   };
 
-  buildInputs = [ ncurses ];
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  nativeBuildInputs = [
+    ncurses # tic
+  ];
+
+  buildInputs = [
+    bashNonInteractive # Shebang of bin/yaft_wall
+  ];
 
   installFlags = [
     "PREFIX=$(out)"
@@ -41,4 +51,4 @@ stdenv.mkDerivation rec {
     maintainers = [ lib.maintainers.matthiasbeyer ];
     platforms = with lib.platforms; linux;
   };
-}
+})

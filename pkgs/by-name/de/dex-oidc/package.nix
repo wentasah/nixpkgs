@@ -1,24 +1,24 @@
 {
   lib,
-  buildGoModule,
+  buildGo127Module,
   fetchFromGitHub,
   nixosTests,
   testers,
   dex-oidc,
 }:
 
-buildGoModule rec {
+buildGo127Module (finalAttrs: {
   pname = "dex";
-  version = "2.41.1";
+  version = "2.46.1";
 
   src = fetchFromGitHub {
     owner = "dexidp";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-sYTAW1S2fAAIZSFfsgYQ46TlkZHXUtbylSImBQz68DE=";
+    repo = "dex";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-1GlA38uxneuTvA0qbzHpZzavVKhyzSz1RqgymZ1SctQ=";
   };
 
-  vendorHash = "sha256-LPPYJRmei/K2zW7Mi6Y/AOvNoYQSIfXKF+qxjYTCDAc=";
+  vendorHash = "sha256-RHb1mNp096a8y8JQeOaJoS1e/XFcksxQDR3eqWLmpfg=";
 
   subPackages = [
     "cmd/dex"
@@ -27,7 +27,7 @@ buildGoModule rec {
   ldflags = [
     "-w"
     "-s"
-    "-X main.version=${src.rev}"
+    "-X main.version=${finalAttrs.src.rev}"
   ];
 
   postInstall = ''
@@ -40,18 +40,18 @@ buildGoModule rec {
     version = testers.testVersion {
       package = dex-oidc;
       command = "dex version";
-      version = "v${version}";
+      version = "v${finalAttrs.version}";
     };
   };
 
-  meta = with lib; {
+  meta = {
     description = "OpenID Connect and OAuth2 identity provider with pluggable connectors";
     homepage = "https://github.com/dexidp/dex";
-    license = licenses.asl20;
-    maintainers = with maintainers; [
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [
       benley
       techknowlogick
     ];
     mainProgram = "dex";
   };
-}
+})

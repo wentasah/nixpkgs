@@ -4,19 +4,21 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "mmdbinspect";
-  version = "0.2.0";
+  version = "2.1.0";
 
   src = fetchFromGitHub {
     owner = "maxmind";
     repo = "mmdbinspect";
-    tag = "v${version}";
-    hash = "sha256-PYn+NgJDZBP+9nIU0kxg9KYT0EV35omagspcsCpa9DM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-mDBdKZzHKJz2uhqFcK/IQSAHf1KHijsbgve8aymALIA=";
     fetchSubmodules = true;
   };
 
-  vendorHash = "sha256-HNgofsfMsqXttnrNDIPgLHag+2hqQTREomcesWldpMo=";
+  vendorHash = "sha256-iYrI2NJohPs7s5KMvw22buaw9OchvwPLKe6Ev8ESuw8=";
+
+  subPackages = [ "cmd/mmdbinspect" ];
 
   ldflags = [
     "-s"
@@ -26,7 +28,7 @@ buildGoModule rec {
   meta = {
     description = "Look up records for one or more IPs/networks in one or more .mmdb databases";
     homepage = "https://github.com/maxmind/mmdbinspect";
-    changelog = "https://github.com/maxmind/mmdbinspect/blob/${src.rev}/CHANGELOG.md";
+    changelog = "https://github.com/maxmind/mmdbinspect/blob/${finalAttrs.src.rev}/CHANGELOG.md";
     license = with lib.licenses; [
       asl20
       mit
@@ -34,4 +36,4 @@ buildGoModule rec {
     maintainers = with lib.maintainers; [ moraxyc ];
     mainProgram = "mmdbinspect";
   };
-}
+})

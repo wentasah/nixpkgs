@@ -9,6 +9,7 @@
   themes,
   languages,
   callPackage,
+  cacert,
 }:
 
 let
@@ -43,7 +44,7 @@ let
           license,
           ...
         }@args:
-        assert lib.any (x: x == type) [
+        assert lib.elem type [
           "plugin"
           "theme"
           "language"
@@ -68,7 +69,8 @@ let
 
             meta = {
               license = lib.licenses.${license};
-            } // (args.passthru or { });
+            }
+            // (args.passthru or { });
           }
           // lib.optionalAttrs (type == "language") {
             nativeBuildInputs = [
@@ -115,7 +117,7 @@ let
         }
       ) { };
 
-      # Filter out all characters that might occur in a version string but that that are not allowed
+      # Filter out all characters that might occur in a version string but that are not allowed
       # in store paths.
       filterWPString =
         builtins.replaceStrings
@@ -184,21 +186,39 @@ let
     }
     // lib.mapAttrs (
       type: pkgs:
-      lib.makeExtensible (
-        _:
-        lib.mapAttrs (
-          pname: data:
-          self.mkOfficialWordpressDerivation {
-            type = lib.removeSuffix "s" type;
-            inherit pname data;
-            license = sourceJson.${type}.${pname};
-          }
-        ) pkgs
+      lib.recurseIntoAttrs (
+        lib.makeExtensible (
+          _:
+          lib.mapAttrs (
+            pname: data:
+            self.mkOfficialWordpressDerivation {
+              type = lib.removeSuffix "s" type;
+              inherit pname data;
+              license = sourceJson.${type}.${pname};
+            }
+          ) pkgs
+        )
       )
     ) generatedJson;
 
+  overrides = _final: prev: {
+    plugins = prev.plugins // {
+      hcaptcha-for-forms-and-more = prev.plugins.hcaptcha-for-forms-and-more.overrideAttrs {
+        postInstall = ''
+          rm $out/vendor/composer/ca-bundle/res/cacert.pem
+          ln -s ${cacert}/etc/ssl/certs/ca-no-trust-rules-bundle.crt $out/vendor/composer/ca-bundle/res/cacert.pem
+        '';
+      };
+      wpforms-lite = prev.plugins.wpforms-lite.overrideAttrs {
+        postInstall = ''
+          rm $out/vendor_prefixed/stripe/stripe-php/data/ca-certificates.crt
+          ln -s ${cacert}/etc/ssl/certs/ca-no-trust-rules-bundle.crt $out/vendor_prefixed/stripe/stripe-php/data/ca-certificates.crt
+        '';
+      };
+    };
+  };
 in
 # This creates an extensible scope.
-lib.recursiveUpdate ((lib.makeExtensible (_: (lib.makeScope newScope packages))).extend (
-  selfWP: superWP: { }
-)) (callPackage ./thirdparty.nix { })
+lib.recursiveUpdate ((lib.makeExtensible (_: (lib.makeScope newScope packages))).extend overrides) (
+  callPackage ./thirdparty.nix { }
+)

@@ -4,32 +4,30 @@
   fetchYarnDeps,
   fetchFromGitHub,
   fixup-yarn-lock,
-  nodejs_20,
+  nodejs,
+  node-gyp,
   python3,
   makeBinaryWrapper,
   git,
   docker,
   yarn,
   docker-compose,
+  nix-update-script,
 }:
-
-let
-  nodejs = nodejs_20; # does not build with 22
-in
 stdenv.mkDerivation (finalAttrs: {
   pname = "devcontainer";
-  version = "0.72.0";
+  version = "0.92.0";
 
   src = fetchFromGitHub {
     owner = "devcontainers";
     repo = "cli";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-3rSWD6uxwcMQdHBSmmAQ0aevqevVXINigCj06jjEcRc=";
+    hash = "sha256-bCMWFmwcnje9JrBZVxOkw6JEkgpEPw6+zXN1bcw/ATA=";
   };
 
   yarnOfflineCache = fetchYarnDeps {
     yarnLock = "${finalAttrs.src}/yarn.lock";
-    hash = "sha256-KSVr6RlBEeDAo8D+7laTN+pSH8Ukl6WTpeAULuG2fq8=";
+    hash = "sha256-iWbaBlly/1L8Jz+s5bTcdeN4vld9SnrGqVQqrJIkUZw=";
   };
 
   nativeBuildInputs = [
@@ -38,6 +36,7 @@ stdenv.mkDerivation (finalAttrs: {
     python3
     makeBinaryWrapper
     nodejs
+    node-gyp
   ];
 
   buildPhase = ''
@@ -55,6 +54,11 @@ stdenv.mkDerivation (finalAttrs: {
     yarn --offline --frozen-lockfile compile-prod
 
     runHook postBuild
+  '';
+
+  # Prune non-production deps before install to save space
+  preInstall = ''
+    yarn install --ignore-scripts --frozen-lockfile --offline --production=true
   '';
 
   installPhase = ''
@@ -80,6 +84,8 @@ stdenv.mkDerivation (finalAttrs: {
         ]
       }
   '';
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Dev container CLI, run and manage your dev environments via a devcontainer.json";

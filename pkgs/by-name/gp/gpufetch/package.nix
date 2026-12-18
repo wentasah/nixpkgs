@@ -18,6 +18,9 @@ stdenv.mkDerivation (finalAttrs: {
   pname = "gpufetch";
   version = "0.25";
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   src = fetchFromGitHub {
     owner = "Dr-Noob";
     repo = "gpufetch";
@@ -25,25 +28,29 @@ stdenv.mkDerivation (finalAttrs: {
     hash = "sha256-1j23h3TDxa2xu03o37fXfRL3XFYyhMWFGupAlkrYpBY=";
   };
 
-  nativeBuildInputs =
-    [
-      cmake
-      installShellFiles
-    ]
-    ++ lib.optionals cudaSupport [
-      cudaPackages.cuda_nvcc
-      autoAddDriverRunpath
-    ];
+  patches = [
+    # CUDA 13 removed `cudaDeviceProp.clockRate` and `memoryClockRate`
+    # https://github.com/Dr-Noob/gpufetch/issues/66
+    ./cuda-13.patch
+  ];
 
-  buildInputs =
-    [
-      zlib
-      pciutils
-    ]
-    ++ lib.optionals cudaSupport [
-      cudaPackages.cuda_cudart
-      cudaPackages.cuda_nvml_dev
-    ];
+  nativeBuildInputs = [
+    cmake
+    installShellFiles
+  ]
+  ++ lib.optionals cudaSupport [
+    cudaPackages.cuda_nvcc
+    autoAddDriverRunpath
+  ];
+
+  buildInputs = [
+    zlib
+    pciutils
+  ]
+  ++ lib.optionals cudaSupport [
+    cudaPackages.cuda_cudart
+    cudaPackages.cuda_nvml_dev
+  ];
 
   installPhase = ''
     runHook preInstall
@@ -57,7 +64,6 @@ stdenv.mkDerivation (finalAttrs: {
   nativeInstallCheckInputs = [
     versionCheckHook
   ];
-  versionCheckProgramArg = [ "--version" ];
   doInstallCheck = true;
 
   passthru = {
@@ -67,6 +73,7 @@ stdenv.mkDerivation (finalAttrs: {
   meta = {
     description = "Simple yet fancy GPU architecture fetching tool";
     homepage = "https://github.com/Dr-Noob/gpufetch";
+    changelog = "https://github.com/Dr-Noob/gpufetch/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.gpl2Only;
     mainProgram = "gpufetch";
     maintainers = with lib.maintainers; [ bot-wxt1221 ];

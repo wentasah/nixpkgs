@@ -2,18 +2,20 @@
   lib,
   fetchFromGitHub,
   php,
+  nix-update-script,
   dataDir ? "/var/lib/agorakit",
+  nixosTests,
 }:
 
-php.buildComposerProject (finalAttrs: {
+php.buildComposerProject2 (finalAttrs: {
   pname = "agorakit";
-  version = "1.9.2";
+  version = "1.13";
 
   src = fetchFromGitHub {
-    owner = finalAttrs.pname;
-    repo = finalAttrs.pname;
-    rev = finalAttrs.version;
-    sha256 = "sha256-6T7AksvBxUpv8TkPicnlCE5KZS/ydPB5Bq1MJcWoZds=";
+    owner = "agorakit";
+    repo = "agorakit";
+    tag = "v${finalAttrs.version}";
+    sha256 = "sha256-B4BZ81ThtQodXNr24hma4j9pWGQH0IDLKcpRwZSe03E=";
   };
 
   installPhase = ''
@@ -26,15 +28,25 @@ php.buildComposerProject (finalAttrs: {
     runHook postInstall
   '';
 
-  vendorHash = "sha256-5ypBA9Qb8jHzAtvNBHkJfsLIf3Pfw1LvYmHP/hED2ig=";
+  vendorHash = "sha256-u9arZcSb66TfQP6/qtTXz/8baVH7SsK0MusmgB7ZrN8=";
   composerStrictValidation = false;
+
+  passthru = {
+    tests = { inherit (nixosTests) agorakit; };
+    updateScript = nix-update-script { };
+  };
 
   meta = {
     description = "Web-based, open-source groupware";
-    longDescription = "AgoraKit is web-based, open-source groupware for citizens' initiatives. By creating collaborative groups, people can discuss topics, organize events, store files and keep everyone updated as needed. AgoraKit is a forum, calendar, file manager and email notifier.";
+    longDescription = ''
+      AgoraKit is web-based, open-source groupware for citizens' initiatives.
+      By creating collaborative groups, people can discuss topics, organize events, store files and keep everyone updated as needed.
+      AgoraKit is a forum, calendar, file manager and email notifier.
+    '';
     homepage = "https://github.com/agorakit/agorakit";
     license = lib.licenses.agpl3Only;
     platforms = lib.platforms.all;
     maintainers = with lib.maintainers; [ shogo ];
+    teams = with lib.teams; [ ngi ];
   };
 })

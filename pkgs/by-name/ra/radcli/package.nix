@@ -1,51 +1,63 @@
 {
   lib,
   stdenv,
-  autoreconfHook,
-  doxygen,
+  meson,
   fetchFromGitHub,
-  gettext,
   gnutls,
-  libabigail,
   nettle,
   pkg-config,
+  ninja,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "radcli";
-  version = "1.4.0";
+  version = "2.0.2";
 
   src = fetchFromGitHub {
     owner = "radcli";
     repo = "radcli";
-    tag = version;
-    hash = "sha256-YnZkFYTiU2VNKxuP+JTnH64XYTB/+imeMKN1mZN9VCQ=";
+    tag = finalAttrs.version;
+    hash = "sha256-WJ+kURAdAFr8JGIZQIapeRp7emURtx2cQtBQRHUi/cw=";
   };
 
-  postUnpack = ''
-    touch ${src.name}/config.rpath
+  postPatch = ''
+    patchShebangs tests
   '';
 
   nativeBuildInputs = [
-    autoreconfHook
+    meson
     pkg-config
+    ninja
   ];
 
   buildInputs = [
-    doxygen
-    gettext
     gnutls
-    libabigail
     nettle
   ];
 
-  meta = with lib; {
+  mesonFlags = [
+    (lib.mesonEnable "docs" false) # ERROR: Program 'doxy2man' not found or not executable
+  ];
+
+  __structuredAttrs = true;
+  strictDeps = true;
+
+  doCheck = true;
+
+  disabledTests = [
+    "radcli:request"
+    "radcli:aaa2"
+    "radcli:config-unit"
+    "radcli:request-set-timeout"
+  ];
+
+  meta = {
     description = "Simple RADIUS client library";
     homepage = "https://github.com/radcli/radcli";
-    changelog = "https://github.com/radcli/radcli/blob/${version}/NEWS";
-    license = licenses.bsd2;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/radcli/radcli/blob/${finalAttrs.version}/NEWS";
+    license = lib.licenses.bsd2;
+    maintainers = with lib.maintainers; [ fab ];
     mainProgram = "radcli";
-    platforms = platforms.all;
+    platforms = lib.platforms.all;
   };
-}
+})

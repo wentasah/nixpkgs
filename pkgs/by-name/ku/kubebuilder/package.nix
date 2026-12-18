@@ -8,33 +8,33 @@
   gnumake,
   installShellFiles,
   testers,
-  kubebuilder,
+  nix-update-script,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "kubebuilder";
-  version = "4.3.1";
+  version = "4.15.0";
 
   src = fetchFromGitHub {
     owner = "kubernetes-sigs";
     repo = "kubebuilder";
-    rev = "v${version}";
-    hash = "sha256-IZflevmuYJJyfL6DG8JnRRzV8imVUiH/cmPDqfpYzXM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-iTC5HY4E54YG+isSgW2515Kz83+khzANAml78z8EG88=";
   };
 
-  vendorHash = "sha256-uoJjJ2wP8O7mLVj3MMe/pmTes3HmgD6v5M63ZhZSj78=";
+  vendorHash = "sha256-7rXunagWkUWGL5v+xkmyLELwrIEuRVGPk4SK8/lotio=";
 
-  subPackages = [ "cmd" ];
+  subPackages = [
+    "internal/cli/cmd"
+    "."
+  ];
 
   allowGoReference = true;
 
-  ldflags = [
-    "-X main.kubeBuilderVersion=v${version}"
-    "-X main.goos=${go.GOOS}"
-    "-X main.goarch=${go.GOARCH}"
-    "-X main.gitCommit=unknown"
-    "-X main.buildDate=unknown"
-  ];
+  postPatch = ''
+    substituteInPlace internal/cli/version/version.go \
+      --replace-fail "return main.Version" 'return "v${finalAttrs.version}"'
+  '';
 
   nativeBuildInputs = [
     makeWrapper
@@ -43,12 +43,12 @@ buildGoModule rec {
   ];
 
   postInstall = ''
-    mv $out/bin/cmd $out/bin/kubebuilder
     wrapProgram $out/bin/kubebuilder \
       --prefix PATH : ${
         lib.makeBinPath [
           go
           gnumake
+          git
         ]
       }
 
@@ -58,18 +58,25 @@ buildGoModule rec {
       --zsh <($out/bin/kubebuilder completion zsh)
   '';
 
-  passthru.tests.version = testers.testVersion {
-    command = "${kubebuilder}/bin/kubebuilder version";
-    package = kubebuilder;
-    version = "v${version}";
+  passthru = {
+    tests.version = testers.testVersion {
+      command = "${finalAttrs.finalPackage}/bin/kubebuilder version";
+      package = finalAttrs.finalPackage;
+      version = "v${finalAttrs.version}";
+    };
+    updateScript = nix-update-script { };
   };
 
   meta = {
     description = "SDK for building Kubernetes APIs using CRDs";
     mainProgram = "kubebuilder";
     homepage = "https://github.com/kubernetes-sigs/kubebuilder";
-    changelog = "https://github.com/kubernetes-sigs/kubebuilder/releases/tag/v${version}";
+    changelog = "https://github.com/kubernetes-sigs/kubebuilder/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.asl20;
-    maintainers = with lib.maintainers; [ cmars ];
+    maintainers = with lib.maintainers; [
+      hythera
+      anthr76
+      ddymko
+    ];
   };
-}
+})

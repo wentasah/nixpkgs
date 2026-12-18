@@ -2,32 +2,35 @@
   lib,
   buildGoModule,
   fetchFromGitHub,
+  nix-update-script,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "tlsinfo";
-  version = "0.1.41";
+  version = "0.1.72";
 
   src = fetchFromGitHub {
     owner = "paepckehh";
     repo = "tlsinfo";
-    tag = "v${version}";
-    hash = "sha256-II5/UDWVeEoupM1Ijty2A9M/qwWA2/b4Y68lTkxnJ9o=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Go9W/HzTF1EiMnCu/XfLgXhRxFh6y09Yg1UbL06GFTs=";
   };
 
-  vendorHash = "sha256-IyinAjgK4vm+TkSGQq+XnY9BESsNvXgz84BRzNyZtJY=";
+  vendorHash = "sha256-V5hsBuZptx4Lf8rBDUcX4dDVEFCVo3EdETAdpuw8PeE=";
 
   ldflags = [
     "-s"
     "-w"
   ];
 
+  passthru.updateScript = nix-update-script { };
+
   meta = {
-    changelog = "https://github.com/paepckehh/tlsinfo/releases/tag/v${version}";
+    changelog = "https://github.com/paepckehh/tlsinfo/releases/tag/v${finalAttrs.version}";
     homepage = "https://paepcke.de/tlsinfo";
     description = "Tool to analyze and troubleshoot TLS connections";
     license = lib.licenses.bsd3;
     mainProgram = "tlsinfo";
     maintainers = with lib.maintainers; [ paepcke ];
   };
-}
+})

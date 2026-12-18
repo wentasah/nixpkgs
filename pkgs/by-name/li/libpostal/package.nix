@@ -1,4 +1,11 @@
-{ lib, stdenv, fetchFromGitHub, fetchzip, autoreconfHook, withData ? false }:
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  fetchzip,
+  autoreconfHook,
+  withData ? false,
+}:
 
 let
   releases = "https://github.com/openvenues/libpostal/releases";
@@ -17,22 +24,28 @@ let
     hash = "sha256-/Gn931Nx4UDBaiFUgGqC/NJUIKQ5aZT/+OYSlcfXva8=";
     stripRoot = false;
   };
-in stdenv.mkDerivation rec {
+in
+stdenv.mkDerivation (finalAttrs: {
   pname = "libpostal";
-  version = "1.1";
+  version = "1.1.4";
 
   src = fetchFromGitHub {
     owner = "openvenues";
     repo = "libpostal";
-    tag = "v${version}";
-    hash = "sha256-7G/CjYdVzsrvUFXGODoXgXoRp8txkl5SddcPtgltrjY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-L7t/z5mBrV7RxRrkYDRyKhjQRS1p5EOE01f2eEOUxfI=";
   };
 
   nativeBuildInputs = [ autoreconfHook ];
 
   configureFlags = [
     "--disable-data-download"
-  ] ++ lib.optionals stdenv.hostPlatform.isAarch64 [ "--disable-sse2" ];
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isAarch64 [ "--disable-sse2" ];
+
+  env = {
+    NIX_CFLAGS_COMPILE = "-Wno-incompatible-pointer-types";
+  };
 
   postBuild = lib.optionalString withData ''
     mkdir -p $out/share/libpostal
@@ -44,12 +57,15 @@ in stdenv.mkDerivation rec {
   '';
   doCheck = withData;
 
-  meta = with lib; {
+  meta = {
     description = "C library for parsing/normalizing street addresses around the world. Powered by statistical NLP and open geo data";
     homepage = "https://github.com/openvenues/libpostal";
-    license = licenses.mit;
-    maintainers = [ maintainers.Thra11 ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      Thra11
+      mitya57
+    ];
     mainProgram = "libpostal_data";
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
-}
+})

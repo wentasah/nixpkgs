@@ -1,22 +1,27 @@
 {
   lib,
   stdenv,
+  criterion,
   fetchFromGitHub,
   libpcap,
   nix-update-script,
-  testers,
-  ubridge,
+  nixosTests,
+  pkg-config,
+  versionCheckHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "ubridge";
-  version = "0.9.19";
+  version = "1.3.3";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "GNS3";
     repo = "ubridge";
-    tag = "v${version}";
-    hash = "sha256-utzXLPF0VszMZORoik5/0lKhiyKO9heKuNO4KPsPVsI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-KugXyzKnSmkqkfUqYZkHgjCC1XZcLtqV0blkUN+LI8U=";
   };
 
   postPatch = ''
@@ -36,15 +41,21 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
 
+  doCheck = true;
+  nativeCheckInputs = [ pkg-config ];
+  checkInputs = [ criterion ];
+  checkTarget = "test";
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+  versionCheckProgramArg = "-v";
+
   passthru = {
-    tests.version = testers.testVersion {
-      package = ubridge;
-      command = "ubridge -v";
-    };
+    tests.nixos = nixosTests.gns3-server;
     updateScript = nix-update-script { };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Bridge for UDP tunnels, Ethernet, TAP, and VMnet interfaces";
     longDescription = ''
       uBridge is a simple application to create user-land bridges between
@@ -52,13 +63,12 @@ stdenv.mkDerivation rec {
       and TAP interfaces is supported. Packet capture is also supported.
     '';
     homepage = "https://github.com/GNS3/ubridge";
-    changelog = "https://github.com/GNS3/ubridge/releases/tag/v${version}";
-    license = licenses.gpl3Plus;
+    changelog = "https://github.com/GNS3/ubridge/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "ubridge";
-    maintainers = with maintainers; [
-      primeos
+    maintainers = with lib.maintainers; [
       anthonyroussel
     ];
-    platforms = platforms.linux ++ platforms.darwin;
+    platforms = lib.platforms.linux;
   };
-}
+})

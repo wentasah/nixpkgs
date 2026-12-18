@@ -1,19 +1,21 @@
 {
   lib,
-  substituteAll,
+  replaceVarsWith,
   runtimeShell,
   installShellFiles,
   util-linuxMinimal,
 }:
-substituteAll {
+replaceVarsWith {
   name = "nixos-enter";
   src = ./nixos-enter.sh;
 
-  inherit runtimeShell;
+  replacements = {
+    inherit runtimeShell;
 
-  path = lib.makeBinPath [
-    util-linuxMinimal
-  ];
+    path = lib.makeBinPath [
+      util-linuxMinimal
+    ];
+  };
 
   dir = "bin";
   isExecutable = true;
@@ -26,7 +28,7 @@ substituteAll {
 
   meta = {
     description = "Run a command in a NixOS chroot environment";
-    homepage = "https://github.com/NixOS/nixpkgs/tree/master/pkgs/by-name/ni/nixos-install";
+    homepage = "https://github.com/NixOS/nixpkgs/tree/master/pkgs/by-name/ni/nixos-enter";
     license = lib.licenses.mit;
     platforms = lib.platforms.linux;
     mainProgram = "nixos-enter";

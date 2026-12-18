@@ -5,36 +5,37 @@
   nix-update-script,
   pkg-config,
   udev,
+  dbus,
   stdenv,
-  darwin,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "mcumgr-client";
-  version = "0.0.7";
+  version = "0.1.0";
 
   src = fetchFromGitHub {
     owner = "vouch-opensource";
     repo = "mcumgr-client";
-    rev = "v${version}";
-    hash = "sha256-P5ykIVdWAxuCblMe7kzjswEca/+MsqpizCGUHIpR4qc=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-NFoG/6gZhAsHcf3tdDZ4D8tbWvBOUZpQkDmtOQmvKuI=";
   };
 
-  cargoHash = "sha256-9jlthe7YQJogcjGv+TOk+O2YW3Xrq6h9tTjXdKHG99k=";
+  cargoHash = "sha256-RVc9N/jVCWrgbdpKF9iuKbhUxi5sq7j6Pg+z0tJSSlE=";
 
   passthru.updateScript = nix-update-script { };
 
   nativeBuildInputs = [ pkg-config ];
 
-  buildInputs =
-    lib.optionals stdenv.hostPlatform.isLinux [ udev ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [ darwin.apple_sdk.frameworks.IOKit ];
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [
+    dbus
+    udev
+  ];
 
-  meta = with lib; {
+  meta = {
     description = "Client for mcumgr commands";
     homepage = "https://github.com/vouch-opensource/mcumgr-client";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ otavio ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ otavio ];
     mainProgram = "mcumgr-client";
   };
-}
+})

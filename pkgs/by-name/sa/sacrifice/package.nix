@@ -18,6 +18,9 @@ stdenv.mkDerivation {
     sha256 = "10bvpq63kmszy1habydwncm0j1dgvam0fkrmvkgbkvf804dcjp6g";
   };
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   buildInputs = [
     boost
     hepmc2
@@ -31,17 +34,17 @@ stdenv.mkDerivation {
     ./pythia83xx.patch
   ];
 
-  preConfigure =
-    ''
-      substituteInPlace configure --replace HAVE_LCG=yes HAVE_LCG=no
-    ''
-    + lib.optionalString stdenv.hostPlatform.isDarwin ''
-      substituteInPlace configure --replace LIB_SUFFIX=\"so\" LIB_SUFFIX=\"dylib\"
-    '';
+  preConfigure = ''
+    substituteInPlace configure --replace HAVE_LCG=yes HAVE_LCG=no
+  ''
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    substituteInPlace configure --replace LIB_SUFFIX=\"so\" LIB_SUFFIX=\"dylib\"
+  '';
 
   configureFlags = [
     "--with-HepMC=${hepmc2}"
     "--with-pythia=${pythia}"
+    "--with-LHAPDF=${lhapdf}"
   ];
 
   postInstall =
@@ -65,6 +68,6 @@ stdenv.mkDerivation {
     platforms = lib.platforms.unix;
     maintainers = with lib.maintainers; [ veprbl ];
     # never built on aarch64-darwin since first introduction in nixpkgs
-    broken = stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64;
+    broken = stdenv.hostPlatform.isDarwin;
   };
 }

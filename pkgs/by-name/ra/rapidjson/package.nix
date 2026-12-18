@@ -6,12 +6,13 @@
   doxygen,
   graphviz,
   gtest,
+  unstableGitUpdater,
   valgrind,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "rapidjson";
-  version = "unstable-2024-04-09";
+  version = "1.1.0-unstable-2026-11-03";
 
   outputs = [
     "out"
@@ -21,8 +22,8 @@ stdenv.mkDerivation (finalAttrs: {
   src = fetchFromGitHub {
     owner = "Tencent";
     repo = "rapidjson";
-    rev = "ab1842a2dae061284c0a62dca1cc6d5e7e37e346";
-    hash = "sha256-kAGVJfDHEUV2qNR1LpnWq3XKBJy4hD3Swh6LX5shJpM=";
+    rev = "297637bc0a0f00dc504dbc1a47ebdaa577f8ae19";
+    hash = "sha256-VW7nkgByMJseWWPsSklzdtUiX0tPVWfLj1Tr3x11TT4=";
   };
 
   patches = [
@@ -54,10 +55,15 @@ stdenv.mkDerivation (finalAttrs: {
 
   strictDeps = true;
 
+  env = lib.optionalAttrs stdenv.hostPlatform.isi686 {
+    CFLAGS = "-mfpmath=sse -msse2";
+    CXXFLAGS = "-mfpmath=sse -msse2";
+  };
+
   cmakeFlags = [
     (lib.cmakeBool "RAPIDJSON_BUILD_DOC" true)
     (lib.cmakeBool "RAPIDJSON_BUILD_TESTS" true)
-    (lib.cmakeBool "RAPIDJSON_BUILD_EXAMPLES" true)
+    (lib.cmakeBool "RAPIDJSON_BUILD_EXAMPLES" false)
     # gtest 1.13+ requires C++14 or later.
     (lib.cmakeBool "RAPIDJSON_BUILD_CXX11" false)
     (lib.cmakeBool "RAPIDJSON_BUILD_CXX17" true)
@@ -68,11 +74,19 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.cmakeFeature "CMAKE_CXX_FLAGS_RELEASE" "-Wno-error")
   ];
 
-  doCheck = !(stdenv.hostPlatform.isStatic || stdenv.hostPlatform.isDarwin);
+  doCheck =
+    !(stdenv.hostPlatform.isStatic || stdenv.hostPlatform.isDarwin)
+    && lib.meta.availableOn stdenv.hostPlatform valgrind;
 
   nativeCheckInputs = [
     valgrind
   ];
+
+  passthru = {
+    updateScript = unstableGitUpdater {
+      tagPrefix = "v";
+    };
+  };
 
   meta = {
     description = "Fast JSON parser/generator for C++ with both SAX/DOM style API";
@@ -81,7 +95,6 @@ stdenv.mkDerivation (finalAttrs: {
     platforms = lib.platforms.unix;
     maintainers = [
       lib.maintainers.dotlambda
-      lib.maintainers.Madouura
       lib.maintainers.tobim
     ];
   };

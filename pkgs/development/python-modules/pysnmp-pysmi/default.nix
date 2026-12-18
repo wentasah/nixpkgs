@@ -1,44 +1,38 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
   ply,
-  poetry-core,
+  hatchling,
   requests,
 }:
 
 buildPythonPackage rec {
   pname = "pysnmp-pysmi";
-  version = "1.1.12";
+  version = "6.0.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "pysnmp";
     repo = "pysmi";
     tag = "v${version}";
-    hash = "sha256-dK02y8HXhwq1W6NOYsycjTpIMxoQY4qNT4n8TEycmWM=";
+    hash = "sha256-U1WKc9xQISnDA85aUGXME5cOibpijSrlocf9UMjJY2E=";
   };
 
-  build-system = [ poetry-core ];
+  build-system = [ hatchling ];
 
   dependencies = [
     ply
     requests
   ];
 
-  # Circular dependency with pysnmplib
-  doCheck = false;
-
   pythonImportsCheck = [ "pysmi" ];
 
-  meta = with lib; {
+  meta = {
     description = "SNMP MIB parser";
     homepage = "https://github.com/pysnmp/pysmi";
     changelog = "https://github.com/pysnmp/pysmi/releases/tag/v${version}";
-    license = licenses.bsd2;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.bsd2;
+    maintainers = with lib.maintainers; [ fab ];
   };
 }

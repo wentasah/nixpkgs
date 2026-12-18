@@ -3,35 +3,34 @@
   stdenv,
   fetchFromGitHub,
   imlib2,
-  libX11,
+  libx11,
   pkg-config,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "ssocr";
-  version = "2.24.1";
+  version = "2.26.0";
 
   src = fetchFromGitHub {
     owner = "auerswal";
     repo = "ssocr";
-    rev = "v${version}";
-    sha256 = "sha256-5v97v9sBoHDCH2onpmBI7otK9UuhqJbM1TMapKp4XsM=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-BRsDnJ0nXgx6GR74uRQONySp0Xdhnn7f+6E5nUwxDLQ=";
   };
 
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [
     imlib2
-    libX11
+    libx11
   ];
 
   installFlags = [ "PREFIX=$(out)" ];
 
-  meta = with lib; {
+  meta = {
     description = "Seven Segment Optical Character Recognition";
     homepage = "https://github.com/auerswal/ssocr";
-    license = licenses.gpl3;
-    maintainers = [ maintainers.kroell ];
+    license = lib.licenses.gpl3;
     mainProgram = "ssocr";
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
-}
+})

@@ -3,6 +3,7 @@
   callPackage,
   stdenv,
   fetchFromGitHub,
+  bashNonInteractive,
   cmake,
   bison,
   flex,
@@ -31,30 +32,33 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "avrdude";
-  version = "8.0";
+  version = "8.3";
 
   src = fetchFromGitHub {
     owner = "avrdudes";
     repo = "avrdude";
     rev = "v${finalAttrs.version}";
-    sha256 = "w58HVCvKuWpGJwllupbj7ndeq4iE9LPs/IjFSUN0DOU=";
+    sha256 = "sha256-QE41ncnn8t55TYe7ypKYPjo9C2ioxuFXN3nFiYlvpEo=";
   };
 
-  nativeBuildInputs =
-    [
-      cmake
-      bison
-      flex
-      pkg-config
-    ]
-    ++ lib.optionals docSupport [
-      unixtools.more
-      texliveMedium
-      texinfo
-      texi2html
-    ];
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  nativeBuildInputs = [
+    cmake
+    bison
+    flex
+    pkg-config
+  ]
+  ++ lib.optionals docSupport [
+    unixtools.more
+    texliveMedium
+    texinfo
+    texi2html
+  ];
 
   buildInputs = [
+    bashNonInteractive # Shebang of elf2tag
     (if useElfutils then elfutils else finalAttrs.finalPackage.passthru.libelf)
     hidapi
     libusb1
@@ -84,7 +88,7 @@ stdenv.mkDerivation (finalAttrs: {
     libelf = callPackage ./libelf.nix { };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Command-line tool for programming Atmel AVR microcontrollers";
     mainProgram = "avrdude";
     longDescription = ''
@@ -93,8 +97,8 @@ stdenv.mkDerivation (finalAttrs: {
       microcontrollers using the in-system programming technique (ISP).
     '';
     homepage = "https://www.nongnu.org/avrdude/";
-    license = licenses.gpl2Plus;
-    platforms = with platforms; linux ++ darwin;
-    maintainers = [ maintainers.bjornfor ];
+    license = lib.licenses.gpl2Plus;
+    platforms = with lib.platforms; linux ++ darwin;
+    maintainers = [ lib.maintainers.bjornfor ];
   };
 })

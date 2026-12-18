@@ -4,24 +4,24 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "ls-lint";
-  version = "2.2.3";
+  version = "2.3.2";
 
   src = fetchFromGitHub {
     owner = "loeffel-io";
     repo = "ls-lint";
-    rev = "v${version}";
-    sha256 = "sha256-blhb7+SmB3p6udGcbA8eCpSaqlTCca8J0Y/8riNRjW0=";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-PlWYTwMTu5rffBuynUWExtxSV6BLNz4qox4caiWs7kw=";
   };
 
-  vendorHash = "sha256-qXx83jtkVzN+ydXjW4Nkz49rhSLbAS2597iuYUDsEo4=";
+  vendorHash = "sha256-UN8UpUph9SOGfdrxr9CfvQULBphG3mR5DJ06EHN+J5k=";
 
-  meta = with lib; {
+  meta = {
     description = "Extremely fast file and directory name linter";
     mainProgram = "ls_lint";
     homepage = "https://ls-lint.org/";
-    license = licenses.mit;
-    maintainers = with maintainers; [ flokli ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ flokli ];
   };
-}
+})

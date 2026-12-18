@@ -5,43 +5,36 @@
   makeWrapper,
 }:
 
-let
+appimageTools.wrapType2 (finalAttrs: {
   pname = "wootility";
-  version = "4.7.2";
+  version = "5.4.2";
   src = fetchurl {
-    url = "https://s3.eu-west-2.amazonaws.com/wooting-update/wootility-lekker-linux-latest/wootility-lekker-${version}.AppImage";
-    sha256 = "sha256-2xIiSMFyJjmjBQ6GJYtc0VbZkTadV2Ov/mXQcJ8yq2U=";
+    url = "https://wootility-updates.ams3.cdn.digitaloceanspaces.com/wootility-linux/Wootility-${finalAttrs.version}.AppImage";
+    hash = "sha512-3n73cnXW81w+7ta6+nnPymEriU9CpfKwX8DFNuxuNMMEBCyL6YgpQmxa0qKY6hr9WiiHQyuqvrSe+bXURwv31w==";
   };
-in
 
-appimageTools.wrapType2 {
-  inherit pname version src;
+  passthru.updateScript = ./update.sh;
 
   nativeBuildInputs = [ makeWrapper ];
 
-  extraInstallCommands =
-    let
-      contents = appimageTools.extract { inherit pname version src; };
-    in
-    ''
-      wrapProgram $out/bin/wootility \
-        --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}"
+  extraInstallCommands = ''
+    wrapProgram $out/bin/wootility \
+      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}"
 
-      install -Dm444 ${contents}/wootility-lekker.desktop -t $out/share/applications
-      install -Dm444 ${contents}/wootility-lekker.png -t $out/share/pixmaps
-      substituteInPlace $out/share/applications/wootility-lekker.desktop \
-        --replace-fail 'Exec=AppRun' 'Exec=wootility' \
-        --replace-warn 'Name=wootility-lekker' 'Name=Wootility'
-    '';
+    install -Dm444 ${finalAttrs.contents}/wootility.desktop -t $out/share/applications
+    install -Dm444 ${finalAttrs.contents}/wootility.png -t $out/share/icons
+    substituteInPlace $out/share/applications/wootility.desktop \
+      --replace-fail 'Exec=AppRun --no-sandbox' 'Exec=wootility'
+  '';
 
   profile = ''
     export LC_ALL=C.UTF-8
   '';
 
   extraPkgs =
-    pkgs: with pkgs; ([
-      xorg.libxkbfile
-    ]);
+    pkgs: with pkgs; [
+      libxkbfile
+    ];
 
   meta = {
     homepage = "https://wooting.io/wootility";
@@ -49,10 +42,10 @@ appimageTools.wrapType2 {
     platforms = lib.platforms.linux;
     license = lib.licenses.unfree;
     maintainers = with lib.maintainers; [
-      davidtwco
       sodiboo
       returntoreality
+      FlorianFranzen
     ];
     mainProgram = "wootility";
   };
-}
+})

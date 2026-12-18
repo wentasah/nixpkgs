@@ -11,13 +11,15 @@
   adwaita-icon-theme,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "homebank";
-  version = "5.8.6";
+  version = "5.10.4";
   src = fetchurl {
-    url = "https://www.gethomebank.org/public/sources/homebank-${version}.tar.gz";
-    hash = "sha256-rxOKe/LNeVwTOMXj2emZCe5rM9kgxhjcNcZHf9gm3fU=";
+    url = "https://www.gethomebank.org/public/sources/homebank-${finalAttrs.version}.tar.gz";
+    hash = "sha256-+AchMTKOfB1sozb4CeJl5IPG1tIfNlS8UgcA0n3q4tg=";
   };
+
+  patches = [ ./format-security.patch ];
 
   nativeBuildInputs = [
     pkg-config
@@ -31,15 +33,15 @@ stdenv.mkDerivation rec {
     adwaita-icon-theme
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Free, easy, personal accounting for everyone";
     mainProgram = "homebank";
     homepage = "https://www.gethomebank.org";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [
       pSub
       frlan
     ];
-    platforms = platforms.linux ++ platforms.darwin;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})

@@ -1,35 +1,41 @@
-{ lib
-, stdenv
-, fetchgit
-, fetchpatch
-, zlib
-, gnutlsSupport ? false
-, gnutls
-, nettle
-, opensslSupport ? true
-, openssl
+{
+  lib,
+  stdenv,
+  fetchgit,
+  testers,
+  versionCheckHook,
+  zlib,
+  gnutlsSupport ? false,
+  gnutls,
+  nettle,
+  opensslSupport ? true,
+  openssl,
 }:
 
 assert (gnutlsSupport || opensslSupport);
 
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "rtmpdump";
-  version = "unstable-2021-02-19";
+  version = "2.6";
 
   src = fetchgit {
     url = "git://git.ffmpeg.org/rtmpdump";
-    # Currently the latest commit is used (a release has not been made since 2011, i.e. '2.4')
-    rev = "f1b83c10d8beb43fcc70a6e88cf4325499f25857";
-    sha256 = "0vchr0f0d5fi0zaa16jywva5db3x9dyws7clqaq32gwh5drbkvs0";
+    # Releases are not tagged.
+    rev = "6f6bb1353fc84f4cc37138baa99f586750028a01";
+    hash = "sha256-rwMA9eougKnkpG+fe6vZIwOBt2CC1d9qI9a079EbE5o=";
   };
 
-  patches = [
-    # Fix build with OpenSSL 1.1
-    (fetchpatch {
-      url = "https://gitweb.gentoo.org/repo/gentoo.git/plain/media-video/rtmpdump/files/rtmpdump-openssl-1.1.patch?id=1e7bef484f96e7647f5f0911d3c8caa48131c33b";
-      sha256 = "1wds98pk8qr7shkfl8k49iirxiwd972h18w84bamiqln29wv6ql1";
-    })
-  ];
+  postPatch = ''
+    for file in rtmp{dump.1,gw.8}{,.html} librtmp/librtmp.3{,.html}; do
+      substituteInPlace "$file" \
+        --replace-fail "RTMPDump v2.4" "RTMPDump v${finalAttrs.version}"
+    done
+
+    for file in Makefile librtmp/Makefile; do
+      substituteInPlace "$file" \
+        --replace-fail "VERSION=v2.4" "VERSION=v${finalAttrs.version}"
+    done
+  '';
 
   preBuild = ''
     makeFlagsArray+=(CC="$CC")
@@ -39,23 +45,51 @@ stdenv.mkDerivation {
     "prefix=$(out)"
     "CROSS_COMPILE=${stdenv.cc.targetPrefix}"
   ]
-    ++ lib.optional gnutlsSupport "CRYPTO=GNUTLS"
-    ++ lib.optional opensslSupport "CRYPTO=OPENSSL"
-    ++ lib.optional stdenv.hostPlatform.isDarwin "SYS=darwin";
+  ++ lib.optional gnutlsSupport "CRYPTO=GNUTLS"
+  ++ lib.optional opensslSupport "CRYPTO=OPENSSL"
+  ++ lib.optional stdenv.hostPlatform.isDarwin "SYS=darwin";
 
-  propagatedBuildInputs = [ zlib ]
-    ++ lib.optionals gnutlsSupport [ gnutls nettle ]
-    ++ lib.optional opensslSupport openssl;
+  propagatedBuildInputs = [
+    zlib
+  ]
+  ++ lib.optionals gnutlsSupport [
+    gnutls
+    nettle
+  ]
+  ++ lib.optional opensslSupport openssl;
 
-  outputs = [ "out" "dev" ];
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgramArg = "--help";
+  doInstallCheck = true;
+
+  outputs = [
+    "out"
+    "dev"
+  ];
+
+  # incdir hardcoded to ${prefix}/include, but we move includes to -dev
+  # pkg-config version field is specified without "v" prefix
+  postFixup = ''
+    substituteInPlace $dev/lib/pkgconfig/librtmp.pc \
+      --replace-fail 'incdir=''${prefix}/include' "incdir=$dev/include" \
+      --replace-fail 'Version: v${finalAttrs.version}' 'Version: ${finalAttrs.version}'
+  '';
 
   separateDebugInfo = true;
 
-  meta = with lib; {
+  passthru.tests.pkg-config = testers.hasPkgConfigModules {
+    package = finalAttrs.finalPackage;
+    versionCheck = true;
+  };
+
+  meta = {
     description = "Toolkit for RTMP streams";
     homepage = "https://rtmpdump.mplayerhq.hu/";
-    license = licenses.gpl2Plus;
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ codyopel ];
+    changelog = "https://rtmpdump.mplayerhq.hu/ChangeLog";
+    license = lib.licenses.gpl2Plus;
+    mainProgram = "rtmpdump";
+    pkgConfigModules = [ "librtmp" ];
+    platforms = lib.platforms.unix;
+    maintainers = with lib.maintainers; [ AAAAAASomeThingsFailToEvaluate ];
   };
-}
+})

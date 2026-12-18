@@ -1,46 +1,76 @@
 {
   lib,
   stdenv,
+  gcc14Stdenv,
   fetchFromGitHub,
+  cmake,
+  libpq,
   postgresql,
-  python3,
+  postgresqlTestHook,
+  testers,
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+# Work around issue reported in https://github.com/NixOS/nixpkgs/issues/476278.
+# Should be solved when libpqxx 8.x is released.
+(if stdenv.cc.isGNU then gcc14Stdenv else stdenv).mkDerivation (finalAttrs: {
   pname = "libpqxx";
-  version = "7.9.2";
+  version = "7.10.7";
 
   src = fetchFromGitHub {
     owner = "jtv";
     repo = "libpqxx";
     rev = finalAttrs.version;
-    hash = "sha256-I5e0iqXlZqDOMa1PlnrxpcKt1c2mbnSbVQrpi1Gh25o=";
+    hash = "sha256-A33Z6xSIReYHHS3KerBSDTuo59tixduxXVEMfa/2I7A=";
   };
 
   outputs = [
     "out"
     "dev"
+    "doc"
   ];
 
-  nativeBuildInputs = [
-    postgresql.dev
-    python3
+  nativeBuildInputs = [ cmake ];
+
+  buildInputs = [ libpq ];
+
+  nativeCheckInputs = [
+    postgresql
+    postgresqlTestHook
   ];
 
-  buildInputs = [
-    postgresql.lib
+  cmakeFlags = [
+    (lib.strings.cmakeBool "BUILD_SHARED_LIBS" (!stdenv.hostPlatform.isStatic))
   ];
 
-  postPatch = ''
-    patchShebangs ./tools/splitconfig.py
+  postInstall = ''
+    # cmake somehow messes up that file so make it manually
+    substitute ../libpqxx.pc.in $out/lib/pkgconfig/libpqxx.pc \
+      --subst-var-by prefix ${placeholder "out"} \
+      --subst-var-by exec_prefix ${placeholder "out"} \
+      --subst-var-by libdir ${placeholder "out"}/lib \
+      --subst-var-by includedir ${placeholder "dev"}/include \
+      --subst-var-by VERSION ${lib.escapeShellArg finalAttrs.version}
   '';
 
-  configureFlags = [
-    "--disable-documentation"
-    "--enable-shared"
-  ];
+  checkPhase = ''
+    runHook preCheck
+    test/runner
+    runHook postCheck
+  '';
+
+  doCheck = lib.meta.availableOn stdenv.hostPlatform postgresqlTestHook;
+
+  __structuredAttrs = true;
 
   strictDeps = true;
+
+  passthru.tests = {
+    pkg-config = testers.hasPkgConfigModules { package = finalAttrs.finalPackage; };
+    cmake-config = testers.hasCmakeConfigModules {
+      package = finalAttrs.finalPackage;
+      moduleNames = [ "libpqxx" ];
+    };
+  };
 
   meta = {
     changelog = "https://github.com/jtv/libpqxx/releases/tag/${finalAttrs.version}";
@@ -49,6 +79,7 @@ stdenv.mkDerivation (finalAttrs: {
     homepage = "https://pqxx.org/development/libpqxx/";
     license = lib.licenses.bsd3;
     maintainers = [ ];
+    pkgConfigModules = [ "libpqxx" ];
     platforms = lib.platforms.unix;
   };
 })

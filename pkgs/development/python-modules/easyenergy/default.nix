@@ -3,48 +3,63 @@
   aiohttp,
   aresponses,
   buildPythonPackage,
+  click,
   fetchFromGitHub,
+  mashumaro,
   poetry-core,
+  pyprojectVersionPatchHook,
   pytest-asyncio,
+  pytest-cov-stub,
   pytest-freezer,
   pytestCheckHook,
-  pythonOlder,
+  syrupy,
+  typer,
   yarl,
 }:
 
 buildPythonPackage rec {
   pname = "easyenergy";
-  version = "2.1.2";
+  version = "3.0.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.11";
 
   src = fetchFromGitHub {
     owner = "klaasnicolaas";
     repo = "python-easyenergy";
     tag = "v${version}";
-    hash = "sha256-tWKfcGznxck8VLK3YshOIbPet2CEbUZbT8JzgaAhAso=";
+    hash = "sha256-GzsTAm5D0DVQ7OHfsCwn7Jdv1K1rEhz3KGuERRlTEmI=";
   };
 
-  postPatch = ''
-    substituteInPlace pyproject.toml \
-      --replace '"0.0.0"' '"${version}"' \
-      --replace 'addopts = "--cov"' ""
-  '';
+  pythonRelaxDeps = [
+    "aiohttp"
+    "mashumaro"
+  ];
 
-  nativeBuildInputs = [ poetry-core ];
+  patches = [ ./typer-0-27-2.patch ];
 
-  propagatedBuildInputs = [
+  build-system = [ poetry-core ];
+
+  nativeBuildInputs = [ pyprojectVersionPatchHook ];
+
+  dependencies = [
     aiohttp
+    mashumaro
     yarl
   ];
 
+  optional-dependencies = {
+    cli = [ typer ];
+  };
+
   nativeCheckInputs = [
     aresponses
+    click
     pytest-asyncio
+    pytest-cov-stub
     pytest-freezer
     pytestCheckHook
-  ];
+    syrupy
+  ]
+  ++ lib.concatAttrValues optional-dependencies;
 
   pythonImportsCheck = [ "easyenergy" ];
 
@@ -61,13 +76,18 @@ buildPythonPackage rec {
     "test_gas_none_data"
     "test_no_gas_data"
     "test_electricity_midnight"
+    # Syrupy snapshot mismatches in upstream 3.0.1
+    "test_electricity_model_quarter_prices"
+    "test_electricity_model_invoice_usage"
+    "test_electricity_accessors_and_invalid_data_type"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Module for getting energy/gas prices from easyEnergy";
     homepage = "https://github.com/klaasnicolaas/python-easyenergy";
-    changelog = "https://github.com/klaasnicolaas/python-easyenergy/releases/tag/v${version}";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/klaasnicolaas/python-easyenergy/releases/tag/${src.tag}";
+    license = lib.licenses.mit;
+    mainProgram = "easyenergy";
+    maintainers = with lib.maintainers; [ fab ];
   };
 }

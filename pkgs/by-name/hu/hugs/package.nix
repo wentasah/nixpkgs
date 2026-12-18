@@ -1,30 +1,37 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  fetchFromGitHub,
   bison,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "hugs98";
   version = "2006-09";
 
-  src = fetchurl {
-    url = "https://www.haskell.org/hugs/downloads/${version}/hugs98-Sep2006.tar.gz";
-    sha256 = "1dj65c39zpy6qqvvrwns2hzj6ipnd4ih655xj7kgyk2nfdvd5x1w";
+  src = fetchFromGitHub {
+    owner = "augustss";
+    repo = "hugs98-plus-Sep2006";
+    rev = "1f7b60e05b12df00d715d535bb01c189bc1b9b3c";
+    hash = "sha256-g6/4kmdWKGDIu5PXVfP8O6Fl3v4bstXWAVkoxZiS6qo=";
   };
-
-  patches = [
-    (fetchurl {
-      url = "https://aur.archlinux.org/cgit/aur.git/plain/hsbase_inline.patch?h=hugs";
-      name = "hsbase_inline.patch";
-      sha256 = "1h0sp16d17hlm6gj7zdbgwrjwi2l4q02m8p0wd60dp4gn9i9js0v";
-    })
-  ];
 
   nativeBuildInputs = [ bison ];
 
+  env.NIX_CFLAGS_COMPILE = toString [
+    "-Wno-error=implicit-int"
+    "-Wno-error=implicit-function-declaration"
+  ];
+
   postUnpack = "find -type f -exec sed -i 's@/bin/cp@cp@' {} +";
+
+  # hsc2hs under Hugs runs a C compiler named gcc, which the Darwin stdenv
+  # does not have.  The library build then skips base, unix and network,
+  # and the installed Hugs has no Prelude.
+  postPatch = ''
+    substituteInPlace hsc2hs/Main.hs \
+      --replace-fail 'default_compiler = "gcc"' 'default_compiler = "cc"'
+  '';
 
   preConfigure = "unset STRIP";
 
@@ -44,13 +51,34 @@ stdenv.mkDerivation rec {
     "--enable-pthreads" # build Hugs using POSIX threads C library
   ];
 
-  meta = with lib; {
-    broken = stdenv.hostPlatform.isDarwin;
+  doInstallCheck = true;
+
+  # A library package that fails to build is skipped without failing the
+  # build, so load the Prelude and modules of base and unix that hsc2hs makes
+  installCheckPhase = ''
+    runHook preInstallCheck
+
+    cat > check.hs <<'EOF'
+    import System.CPUTime (getCPUTime)
+    import System.Posix.Files (fileExist)
+
+    main :: IO ()
+    main = do
+      t <- getCPUTime
+      e <- fileExist "check.hs"
+      print (sum [1 .. 10 :: Int], t >= 0, e)
+    EOF
+    [ "$($out/bin/runhugs check.hs)" = "(55,True,True)" ]
+
+    runHook postInstallCheck
+  '';
+
+  meta = {
     mainProgram = "hugs";
     homepage = "https://www.haskell.org/hugs";
     description = "Haskell interpreter";
-    maintainers = with maintainers; [ joachifm ];
-    license = licenses.bsd3;
-    platforms = platforms.all;
+    maintainers = [ ];
+    license = lib.licenses.bsd3;
+    platforms = lib.platforms.all;
   };
 }

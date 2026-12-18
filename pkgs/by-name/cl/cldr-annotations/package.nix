@@ -6,12 +6,12 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "cldr-annotations";
-  version = "46.0";
+  version = "49";
 
   src = fetchzip {
-    url = "https://unicode.org/Public/cldr/${lib.versions.major version}/cldr-common-${version}.zip";
+    url = "https://unicode.org/Public/cldr/${version}/cldr-common-${version}.zip";
     stripRoot = false;
-    hash = "sha256-d8VjhE4k4QdlWNtUGcQf1jx7igBxziCwNpWx0ef4h8c=";
+    hash = "sha256-s0nDPUMwP/DgeL7PdeKyFASAU8hTHw644qPWrl+F6zw=";
   };
 
   installPhase = ''
@@ -23,11 +23,11 @@ stdenvNoCC.mkDerivation rec {
     runHook postInstall
   '';
 
-  meta = with lib; {
-    description = "Names and keywords for Unicode characters from the Common Locale Data Repository";
+  meta = {
+    description = "Names and keywords for Unicode characters from the Common Locale Data & Rules";
     homepage = "https://cldr.unicode.org";
-    license = licenses.unicode-30;
-    platforms = platforms.all;
-    maintainers = with maintainers; [ DeeUnderscore ];
+    license = lib.licenses.unicode-30;
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [ DeeUnderscore ];
   };
 }

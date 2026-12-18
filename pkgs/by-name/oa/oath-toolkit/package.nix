@@ -12,13 +12,13 @@ let
   securityDependency = if stdenv.hostPlatform.isDarwin then xmlsec else pam;
 
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "oath-toolkit";
-  version = "2.6.12";
+  version = "2.6.15";
 
   src = fetchurl {
-    url = "mirror://savannah/${pname}/${pname}-${version}.tar.gz";
-    hash = "sha256-yv33ObHsSydkQcau2uZBFDS72HAHH2YVS5CcxuLZ6Lo=";
+    url = "mirror://savannah/oath-toolkit/oath-toolkit-${finalAttrs.version}.tar.gz";
+    hash = "sha256-itJKqf8TwO3z78JXPZDoXPi1zn6CwIBCV0wVkfnZHqo=";
   };
 
   buildInputs = [ securityDependency ];
@@ -27,11 +27,15 @@ stdenv.mkDerivation rec {
 
   passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     description = "Components for building one-time password authentication systems";
     homepage = "https://www.nongnu.org/oath-toolkit/";
-    maintainers = with maintainers; [ schnusch ];
-    platforms = with platforms; linux ++ darwin;
+    maintainers = with lib.maintainers; [ schnusch ];
+    platforms = with lib.platforms; linux ++ darwin;
     mainProgram = "oathtool";
+    license = with lib.licenses; [
+      lgpl21Plus # Libraries
+      gpl3Plus # Tools
+    ];
   };
-}
+})

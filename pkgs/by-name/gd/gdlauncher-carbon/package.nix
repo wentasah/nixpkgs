@@ -7,7 +7,13 @@
   makeWrapper,
   copyDesktopItems,
   autoPatchelfHook,
-  xorg,
+  libxxf86vm,
+  libxrandr,
+  libxext,
+  libxcursor,
+  libx11,
+  xrandr,
+  libxcb,
   libpulseaudio,
   libGL,
   udev,
@@ -19,24 +25,27 @@
   jdk8,
   jdk17,
   jdk21,
+  jdk25,
   jdks ? [
     jdk8
     jdk17
     jdk21
+    jdk25
   ],
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "gdlauncher-carbon";
-  version = "2.0.20";
+  version = "2.0.40";
 
-  src = appimageTools.extract {
-    inherit (finalAttrs) pname version;
-    src = fetchurl {
-      url = "https://cdn-raw.gdl.gg/launcher/GDLauncher__${finalAttrs.version}__linux__x64.AppImage";
-      hash = "sha256-tI9RU8qO3MHbImOGw2Wl1dksNbhqrYFyGemqms8aAio=";
-    };
+  src = fetchurl {
+    url = "https://cdn-raw.gdl.gg/launcher/GDLauncher__${finalAttrs.version}__linux__x64.AppImage";
+    hash = "sha256-3XwB8zPOX83zxpPiRtLoKb+CBJF6ax7y3WfQyEXbAzY=";
   };
+
+  appimageContents = appimageTools.extract { inherit (finalAttrs) pname version src; };
+
+  dontUnpack = true;
 
   nativeBuildInputs = [
     graphicsmagick
@@ -46,7 +55,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
-    xorg.libxcb
+    libxcb
     stdenv.cc.cc.lib
   ];
 
@@ -56,11 +65,11 @@ stdenv.mkDerivation (finalAttrs: {
     runHook preInstall
 
     mkdir -p $out/share/gdlauncher-carbon/resources
-    cp -r $src/resources/{binaries,app.asar} $out/share/gdlauncher-carbon/resources/
+    cp -r ${finalAttrs.appimageContents}/resources/{binaries,app.asar} $out/share/gdlauncher-carbon/resources/
 
     # The provided icon is a bit large for some systems, so make smaller ones
     for size in 48 96 128 256 512; do
-      gm convert $src/@gddesktop.png -resize ''${size}x''${size} icon_$size.png
+      gm convert ${finalAttrs.appimageContents}/@gddesktop.png -resize ''${size}x''${size} icon_$size.png
       install -D icon_$size.png $out/share/icons/hicolor/''${size}x''${size}/apps/gdlauncher-carbon.png
     done
 
@@ -70,11 +79,11 @@ stdenv.mkDerivation (finalAttrs: {
   postConfigure =
     let
       libPath = lib.makeLibraryPath [
-        xorg.libX11
-        xorg.libXext
-        xorg.libXcursor
-        xorg.libXrandr
-        xorg.libXxf86vm
+        libx11
+        libxext
+        libxcursor
+        libxrandr
+        libxxf86vm
 
         # lwjgl
         libpulseaudio
@@ -88,8 +97,8 @@ stdenv.mkDerivation (finalAttrs: {
         # Used for opening directories and URLs in the electron app
         xdg-utils
 
-        # xorg.xrandr needed for LWJGL [2.9.2, 3) https://github.com/LWJGL/lwjgl/issues/128
-        xorg.xrandr
+        # xrandr needed for LWJGL [2.9.2, 3) https://github.com/LWJGL/lwjgl/issues/128
+        xrandr
       ];
     in
     ''
@@ -129,7 +138,8 @@ stdenv.mkDerivation (finalAttrs: {
       huantian
       TsubakiDev
     ];
-    platforms = lib.platforms.linux;
+    platforms = [ "x86_64-linux" ];
+    mainProgram = "gdlauncher-carbon";
     sourceProvenance = [ lib.sourceTypes.binaryNativeCode ];
   };
 })

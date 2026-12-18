@@ -2,32 +2,39 @@
   lib,
   stdenv,
   fetchFromGitLab,
-  testers,
   gitUpdater,
+  makeFontsConf,
+  testers,
+  boost,
   cmake,
   coreutils,
-  boost,
+  doxygen,
+  graphviz,
   gtest,
   lomiri,
   properties-cpp,
   pkg-config,
+  writableTmpDirAsHomeHook,
+  withDocumentation ? true,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "process-cpp";
-  version = "3.0.2";
+  version = "3.1.1";
 
   src = fetchFromGitLab {
-    domain = "gitlab.com";
     owner = "ubports";
     repo = "development/core/lib-cpp/process-cpp";
     rev = finalAttrs.version;
-    hash = "sha256-UCNmD5Ea2wnEwG9gkt88TaX0vfS4SCaIOPRMeNFx80Y=";
+    hash = "sha256-WVC3kc4ueXjt7ppiobGg9hi4DxgPDGoJ1x4JlHhrysA=";
   };
 
   outputs = [
     "out"
     "dev"
+  ]
+  ++ lib.optionals withDocumentation [
+    "doc"
   ];
 
   postPatch = ''
@@ -36,15 +43,20 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail 'includedir=''${exec_prefix}' 'includedir=''${prefix}'
 
     substituteInPlace tests/posix_process_test.cpp \
-      --replace-fail '/usr/bin/sleep' '${lib.getExe' coreutils "sleep"}' \
-      --replace-fail '/usr/bin/env' '${lib.getExe' coreutils "env"}'
+      --replace-fail '/usr/bin/sleep' '${lib.getExe' coreutils "sleep"}'
   '';
 
+  __structuredAttrs = true;
   strictDeps = true;
 
   nativeBuildInputs = [
     cmake
     pkg-config
+  ]
+  ++ lib.optionals withDocumentation [
+    doxygen
+    graphviz
+    writableTmpDirAsHomeHook # silencing fontconfig warnings
   ];
 
   buildInputs = [
@@ -55,12 +67,23 @@ stdenv.mkDerivation (finalAttrs: {
 
   checkInputs = [ gtest ];
 
-  cmakeFlags = [ (lib.cmakeBool "BUILD_TESTING" finalAttrs.finalPackage.doCheck) ];
+  cmakeFlags = [
+    (lib.cmakeBool "PROCESS_CPP_ENABLE_DOC_GENERATION" withDocumentation)
+  ];
 
   doCheck = stdenv.buildPlatform.canExecute stdenv.hostPlatform;
 
+  env = lib.optionalAttrs withDocumentation {
+    # silence fontconfig warnings
+    FONTCONFIG_FILE = makeFontsConf { fontDirectories = [ ]; };
+  };
+
   passthru = {
-    tests.pkg-config = testers.testMetaPkgConfig finalAttrs.finalPackage;
+    tests.pkg-config = testers.hasPkgConfigModules {
+      package = finalAttrs.finalPackage;
+      versionCheck = true;
+      version = "${lib.versions.major finalAttrs.version}.0.0";
+    };
     updateScript = gitUpdater { };
   };
 

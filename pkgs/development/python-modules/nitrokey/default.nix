@@ -1,31 +1,37 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
-  fetchPypi,
+  fetchFromGitHub,
   poetry-core,
+  pytestCheckHook,
   cryptography,
   fido2,
   requests,
   tlv8,
   pyserial,
-  protobuf5,
+  protobuf,
   semver,
   crcmod,
   hidapi,
+  pyscard,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "nitrokey";
-  version = "0.2.3";
+  version = "0.5.2";
   pyproject = true;
 
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-8Ig2LI7waU/IbUwApyFI2TwtarT5bYolgeq14SgmbEo=";
+  src = fetchFromGitHub {
+    owner = "Nitrokey";
+    repo = "nitrokey-sdk-py";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-HvTirrcOHyG9e++5xvAprGEbLNENuL/hZHduswB7Vv8=";
   };
 
-  disabled = pythonOlder "3.9";
+  pythonRelaxDeps = [
+    "protobuf"
+    "hidapi"
+  ];
 
   build-system = [ poetry-core ];
 
@@ -37,23 +43,30 @@ buildPythonPackage rec {
     crcmod
     cryptography
     hidapi
-    protobuf5
+    protobuf
     pyserial
   ];
 
-  # no tests
-  doCheck = false;
+  optional-dependencies = {
+    ccid = [
+      pyscard
+    ];
+  };
+
+  nativeCheckInputs = [
+    pytestCheckHook
+  ];
 
   pythonImportsCheck = [ "nitrokey" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python SDK for Nitrokey devices";
     homepage = "https://github.com/Nitrokey/nitrokey-sdk-py";
-    changelog = "https://github.com/Nitrokey/nitrokey-sdk-py/releases/tag/v${version}";
-    license = with licenses; [
+    changelog = "https://github.com/Nitrokey/nitrokey-sdk-py/releases/tag/v${finalAttrs.version}";
+    license = with lib.licenses; [
       asl20
       mit
     ];
-    maintainers = with maintainers; [ panicgh ];
+    maintainers = with lib.maintainers; [ panicgh ];
   };
-}
+})

@@ -3,22 +3,26 @@
   cinnamon-desktop,
   cinnamon-settings-daemon,
   cinnamon-translations,
-  dbus-glib,
   glib,
   gsettings-desktop-schemas,
   gtk3,
   libcanberra,
-  libxslt,
   meson,
   ninja,
   pkg-config,
   python3,
   lib,
   stdenv,
-  systemd,
+  systemdLibs,
   wrapGAppsHook3,
   xapp,
-  xorg,
+  libxtst,
+  libxrender,
+  libxext,
+  libxcomposite,
+  libxau,
+  libx11,
+  xtrans,
   libexecinfo,
   pango,
 }:
@@ -32,20 +36,16 @@ let
     ]
   );
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cinnamon-session";
-  version = "6.4.0";
+  version = "6.8.0";
 
   src = fetchFromGitHub {
     owner = "linuxmint";
-    repo = pname;
-    rev = version;
-    hash = "sha256-4uTKcmwfEytoAy4CFiOedYJqmPtBFBHk0P1gEGgm6pU=";
+    repo = "cinnamon-session";
+    tag = finalAttrs.version;
+    hash = "sha256-DAJpmnWRYSJNUQ6S5jxQM5IrnbdImVQ/CR5UAAOcQG4=";
   };
-
-  patches = [
-    ./0001-Use-dbus_glib-instead-of-elogind.patch
-  ];
 
   buildInputs = [
     # meson.build
@@ -54,22 +54,20 @@ stdenv.mkDerivation rec {
     glib
     libcanberra
     pango
-    xorg.libX11
-    xorg.libXext
+    libx11
+    libxext
     xapp
-    xorg.libXau
-    xorg.libXcomposite
+    libxau
+    libxcomposite
 
-    systemd
+    systemdLibs
 
-    xorg.libXtst
-    xorg.libXrender
-    xorg.xtrans
+    libxtst
+    libxrender
+    xtrans
 
     # other (not meson.build)
     cinnamon-settings-daemon
-    dbus-glib
-    glib
     gsettings-desktop-schemas
     pythonEnv # for cinnamon-session-quit
   ];
@@ -81,7 +79,6 @@ stdenv.mkDerivation rec {
     libexecinfo
     python3
     pkg-config
-    libxslt
   ];
 
   mesonFlags = [
@@ -102,11 +99,13 @@ stdenv.mkDerivation rec {
     )
   '';
 
-  meta = with lib; {
+  env.PKG_CONFIG_SYSTEMD_SYSTEMDUSERUNITDIR = "${placeholder "out"}/lib/systemd/user";
+
+  meta = {
     homepage = "https://github.com/linuxmint/cinnamon-session";
     description = "Cinnamon session manager";
-    license = licenses.gpl2;
-    platforms = platforms.linux;
-    maintainers = teams.cinnamon.members;
+    license = lib.licenses.gpl2;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.cinnamon ];
   };
-}
+})

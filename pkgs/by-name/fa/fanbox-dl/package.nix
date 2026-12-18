@@ -4,27 +4,27 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "fanbox-dl";
-  version = "0.27.2";
+  version = "0.29.2";
 
   src = fetchFromGitHub {
     owner = "hareku";
     repo = "fanbox-dl";
-    rev = "v${version}";
-    hash = "sha256-qsuYsAXlMuNvGxtrisqqr2E9OgiXsYneBx+CnVOyU2g=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-E10X8MJoZFDG9hepPJ8uqxIycpHDqYyIJWCiCW8K3mY=";
   };
 
-  vendorHash = "sha256-l/mgjCqRzidJ1QxH8bKGa7ZnRZVOqkuNifgEyFVU7fA=";
+  vendorHash = "sha256-kcD4YuI9bh2ipRKRTULOvjqaVZnc4OLpVHX5PtpgO0g=";
 
   # pings websites during testing
   doCheck = false;
 
-  meta = with lib; {
+  meta = {
     description = "Pixiv FANBOX Downloader";
     mainProgram = "fanbox-dl";
     homepage = "https://github.com/hareku/fanbox-dl";
-    license = licenses.mit;
-    maintainers = [ maintainers.moni ];
+    license = lib.licenses.mit;
+    maintainers = [ lib.maintainers.moni ];
   };
-}
+})

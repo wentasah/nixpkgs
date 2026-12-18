@@ -1,63 +1,70 @@
 {
   lib,
-  appdirs,
   buildPythonPackage,
-  cryptography,
   fetchFromGitHub,
-  flit-core,
+
+  # build-system
+  uv-build,
+
+  # dependencies
+  cryptography,
   id,
-  importlib-resources,
-  pretend,
+  platformdirs,
   pydantic,
   pyjwt,
-  pyopenssl,
-  pytestCheckHook,
-  pythonOlder,
   requests,
+  rfc3161-client,
+  rfc8785,
   rich,
-  nix-update-script,
-  securesystemslib,
-  sigstore-protobuf-specs,
+  sigstore-models,
   sigstore-rekor-types,
   tuf,
-  rfc8785,
-  pyasn1,
-  platformdirs,
+
+  # tests
+  pretend,
+  pytestCheckHook,
+  writableTmpDirAsHomeHook,
+
+  # passthru
+  nix-update-script,
 }:
 
-buildPythonPackage rec {
-  pname = "sigstore-python";
-  version = "3.5.3";
+buildPythonPackage (finalAttrs: {
+  pname = "sigstore";
+  version = "4.5.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "sigstore";
     repo = "sigstore-python";
-    tag = "v${version}";
-    hash = "sha256-pAzS/LU5me3qoJo6EmuSFPDO/lqRDKIl5hjFiysWTdM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-YpqkKyhgr8cZ3NxVGVmTkv1Wz+lqkBikHY4N2LVK/UI=";
   };
 
-  pythonRelaxDeps = [ "sigstore-rekor-types" ];
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail 'uv_build>=0.12.0,<0.13.0' uv_build
+  '';
 
-  build-system = [ flit-core ];
+  build-system = [ uv-build ];
+
+  pythonRelaxDeps = [
+    "rich"
+    "sigstore-models"
+    "tuf"
+  ];
 
   dependencies = [
-    appdirs
     cryptography
     id
-    importlib-resources
+    platformdirs
     pydantic
     pyjwt
-    pyopenssl
-    pyasn1
-    rfc8785
-    platformdirs
     requests
+    rfc3161-client
+    rfc8785
     rich
-    securesystemslib
-    sigstore-protobuf-specs
+    sigstore-models
     sigstore-rekor-types
     tuf
   ];
@@ -65,11 +72,8 @@ buildPythonPackage rec {
   nativeCheckInputs = [
     pretend
     pytestCheckHook
+    writableTmpDirAsHomeHook
   ];
-
-  preCheck = ''
-    export HOME=$(mktemp -d)
-  '';
 
   pythonImportsCheck = [ "sigstore" ];
 
@@ -88,6 +92,7 @@ buildPythonPackage rec {
     "test_trust_root_bundled_get"
     "test_fix_bundle_upgrades_bundle"
     "test_trust_root_tuf_caches_and_requests"
+    "test_regression_verify_legacy_bundle"
   ];
 
   passthru.updateScript = nix-update-script { };
@@ -95,9 +100,9 @@ buildPythonPackage rec {
   meta = {
     description = "Codesigning tool for Python packages";
     homepage = "https://github.com/sigstore/sigstore-python";
-    changelog = "https://github.com/sigstore/sigstore-python/blob/${version}/CHANGELOG.md";
+    changelog = "https://github.com/sigstore/sigstore-python/blob/${finalAttrs.src.tag}/CHANGELOG.md";
     license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [ bot-wxt1221 ];
     mainProgram = "sigstore";
   };
-}
+})

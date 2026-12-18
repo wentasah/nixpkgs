@@ -2,7 +2,6 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
   setuptools,
   aiohttp,
   pyjwt,
@@ -10,16 +9,14 @@
 
 buildPythonPackage rec {
   pname = "laundrify-aio";
-  version = "1.2.2";
+  version = "1.2.3";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "laundrify";
     repo = "laundrify-pypi";
     tag = "v${version}";
-    hash = "sha256-iFQ0396BkGWM7Ma/I0gbXucd2/yPmEVF4IC3/bMK2SA=";
+    hash = "sha256-qGF8wcFomTI2dht6Cy77rojw+x9Tf63kzDS7XA+KTNs=";
   };
 
   build-system = [ setuptools ];
@@ -34,10 +31,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "laundrify_aio" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module to communicate with the laundrify API";
     homepage = "https://github.com/laundrify/laundrify-pypi";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
 }

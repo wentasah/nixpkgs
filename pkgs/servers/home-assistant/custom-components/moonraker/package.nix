@@ -1,36 +1,46 @@
 {
   lib,
-  fetchFromGitHub,
   buildHomeAssistantComponent,
+  fetchFromGitHub,
+  home-assistant,
+  pytestCheckHook,
+  pytest-cov-stub,
+  pytest-homeassistant,
+  homeassistant,
+
+  # dependency
   moonraker-api,
 }:
 
-buildHomeAssistantComponent rec {
+buildHomeAssistantComponent (finalAttrs: {
   owner = "marcolivierarsenault";
   domain = "moonraker";
-  version = "1.5.1";
+  version = "1.15.0";
 
   src = fetchFromGitHub {
     owner = "marcolivierarsenault";
     repo = "moonraker-home-assistant";
-    tag = version;
-    hash = "sha256-vBsNpCCYLxL5T9LPRitR3a6mBRQwxoDtUDXzN0hCSTQ=";
+    tag = finalAttrs.version;
+    hash = "sha256-W1OrU0B2RCz+3dGWuXRpK3EaTmwq3cnFoUSNOO7YgQo=";
   };
 
   dependencies = [
     moonraker-api
   ];
 
-  #skip phases with nothing to do
-  dontConfigure = true;
-  dontBuild = true;
-  doCheck = false;
+  nativeCheckInputs = [
+    homeassistant
+    pytest-homeassistant
+    pytest-cov-stub
+    pytestCheckHook
+  ]
+  ++ home-assistant.getPackages "camera" home-assistant.python3Packages;
 
-  meta = with lib; {
-    changelog = "https://github.com/marcolivierarsenault/moonraker-home-assistant/releases/tag/${version}";
+  meta = {
+    changelog = "https://github.com/marcolivierarsenault/moonraker-home-assistant/releases/tag/${finalAttrs.src.tag}";
     description = "Custom integration for Moonraker and Klipper in Home Assistant";
     homepage = "https://github.com/marcolivierarsenault/moonraker-home-assistant";
-    maintainers = with maintainers; [ _9R ];
-    license = licenses.mit;
+    maintainers = with lib.maintainers; [ _9R ];
+    license = lib.licenses.mit;
   };
-}
+})

@@ -6,18 +6,18 @@
   fsrx,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "fsrx";
-  version = "1.0.2";
+  version = "1.1.2";
 
   src = fetchFromGitHub {
-    owner = "thatvegandev";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-hzfpjunP20WCt3erYu7AO7A3nz+UMKdFzWUA5jASbVA=";
+    owner = "jrnxf";
+    repo = "fsrx";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-iiVY1p0Yn9+JHUoUvPVKJmh+6JhSUvbcvWlRYWNRsCU=";
   };
 
-  cargoHash = "sha256-bRStmz2sJnhCKpvoQfc/ZP9B2ZdNHYNEHd+wZErdS1Y=";
+  cargoHash = "sha256-Fr/HIaHmmKW9y+NAsGM+VHcnfoLi6t4GZblmW5OunOY=";
 
   passthru = {
     tests.version = testers.testVersion {
@@ -25,11 +25,11 @@ rustPlatform.buildRustPackage rec {
     };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Flow state reader in the terminal";
-    homepage = "https://github.com/thatvegandev/fsrx";
-    license = licenses.mit;
-    maintainers = with maintainers; [ MoritzBoehme ];
+    homepage = "https://github.com/jrnxf/fsrx";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ MoritzBoehme ];
     mainProgram = "fsrx";
   };
-}
+})

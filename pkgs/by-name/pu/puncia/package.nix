@@ -4,33 +4,39 @@
   python3,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "puncia";
-  version = "0.25";
+  version = "0.42";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "ARPSyndicate";
     repo = "puncia";
-    tag = "v${version}";
-    hash = "sha256-+RA7vAp2bjyZYIe0oyDeTQx89Gl3UEP4D3uSNVlF3i0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-SxwMO8fKcM8ZROiOoDlpmLOF/3qd27iUCzMhxbRHTZc=";
   };
 
   build-system = with python3.pkgs; [ setuptools ];
 
-  dependencies = with python3.pkgs; [ requests ];
+  dependencies = with python3.pkgs; [
+    aiofiles
+    aiohttp
+    multidict
+    requests
+    rich
+  ];
 
   # Project has no tests
   doCheck = false;
 
   pythonImportsCheck = [ "puncia" ];
 
-  meta = with lib; {
+  meta = {
     description = "CLI utility for Subdomain Center & Exploit Observer";
     homepage = "https://github.com/ARPSyndicate/puncia";
-    changelog = "https://github.com/ARPSyndicate/puncia/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/ARPSyndicate/puncia/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
     mainProgram = "puncia";
   };
-}
+})

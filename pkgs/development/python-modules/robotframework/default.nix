@@ -1,40 +1,51 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
   setuptools,
+  docutils,
   jsonschema,
+  typing-extensions,
+  markdown,
+  pyyaml,
   python,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "robotframework";
-  version = "7.1.1";
+  version = "7.5.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "robotframework";
     repo = "robotframework";
-    tag = "v${version}";
-    hash = "sha256-AJMJb8FN+KynxJXI7s7PwyM/+UpXCtWTcRK/fhCg+io=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-z7qJy7sUqTIIjz6nMNiCl2cBAeqsfU/O32YceryNRpY=";
   };
 
-  nativeBuildInputs = [ setuptools ];
+  build-system = [ setuptools ];
 
-  nativeCheckInputs = [ jsonschema ];
+  nativeCheckInputs = [
+    docutils
+    jsonschema
+    typing-extensions
+    markdown
+    pyyaml
+  ];
 
   checkPhase = ''
+    runHook preCheck
+
     ${python.interpreter} utest/run.py
+
+    runHook postCheck
   '';
 
-  meta = with lib; {
-    changelog = "https://github.com/robotframework/robotframework/blob/master/doc/releasenotes/rf-${version}.rst";
+  meta = {
+    changelog = "https://github.com/robotframework/robotframework/blob/master/doc/releasenotes/rf-${finalAttrs.version}.rst";
     description = "Generic test automation framework";
     homepage = "https://robotframework.org/";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ bjornfor ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ bjornfor ];
   };
-}
+})

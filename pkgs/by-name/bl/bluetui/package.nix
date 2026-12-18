@@ -6,18 +6,18 @@
   dbus,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "bluetui";
-  version = "0.6";
+  version = "0.8.3";
 
   src = fetchFromGitHub {
     owner = "pythops";
     repo = "bluetui";
-    rev = "v${version}";
-    hash = "sha256-JgxzpFpz/fyFZwyxTtAkG9XB5qkxj46lUnZ3mM44dHk=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-4qQx2njOqA2RABOoMCDTU+t0ZB4iscqJxjyTuKOJjdw=";
   };
 
-  cargoHash = "sha256-5BBh0nkJB8Z/WkmJqi0Kb72HDPdAtjdjIprw9OEKNgo=";
+  cargoHash = "sha256-CRpKBRvyZjo/zwoTigGRdztg86NhCijS7Da2w9CbyQM=";
 
   nativeBuildInputs = [
     pkg-config
@@ -31,8 +31,11 @@ rustPlatform.buildRustPackage rec {
     description = "TUI for managing bluetooth on Linux";
     homepage = "https://github.com/pythops/bluetui";
     license = lib.licenses.gpl3Only;
-    maintainers = with lib.maintainers; [ donovanglover ];
+    maintainers = with lib.maintainers; [
+      donovanglover
+      matthiasbeyer
+    ];
     mainProgram = "bluetui";
     platforms = lib.platforms.linux;
   };
-}
+})

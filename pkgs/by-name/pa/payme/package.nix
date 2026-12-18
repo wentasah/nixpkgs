@@ -4,15 +4,15 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "payme";
-  version = "1.2.3";
+  version = "1.5.1";
 
   src = fetchFromGitHub {
     owner = "jovandeginste";
     repo = "payme";
-    rev = "v${version}";
-    hash = "sha256-jkJGR6i68kNzA60T5ZOu2u+fPvZht4ssEtr8aYocGUk=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-OZQ6M2xa9kRx+bgtU0hNKz1U75fSfnttfFUv2y+20Ec=";
     leaveDotGit = true;
     postFetch = ''
       cd "$out"
@@ -27,7 +27,7 @@ buildGoModule rec {
   ldflags = [
     "-s"
     "-w"
-    "-X main.gitRefName=${src.rev}"
+    "-X main.gitRefName=${finalAttrs.src.rev}"
   ];
 
   preBuild = ''
@@ -42,4 +42,4 @@ buildGoModule rec {
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ cimm ];
   };
-}
+})

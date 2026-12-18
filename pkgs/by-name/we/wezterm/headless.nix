@@ -1,8 +1,10 @@
 {
+  libgit2,
   openssl,
   pkg-config,
   rustPlatform,
   wezterm,
+  zstd,
 }:
 
 rustPlatform.buildRustPackage {
@@ -12,13 +14,16 @@ rustPlatform.buildRustPackage {
     src
     postPatch
     cargoHash
-    useFetchCargoVendor
     meta
     ;
 
   nativeBuildInputs = [ pkg-config ];
 
-  buildInputs = [ openssl ];
+  buildInputs = [
+    libgit2
+    openssl
+    zstd
+  ];
 
   cargoBuildFlags = [
     "--package"

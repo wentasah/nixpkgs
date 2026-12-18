@@ -8,15 +8,15 @@
   targetPackages,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "rpcsvc-proto";
   version = "1.4.4";
 
   src = fetchFromGitHub {
     owner = "thkukuk";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-DEXzSSmjMeMsr1PoU/ljaY+6b4COUU2Z8MJkGImsgzk=";
+    repo = "rpcsvc-proto";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-DEXzSSmjMeMsr1PoU/ljaY+6b4COUU2Z8MJkGImsgzk=";
   };
 
   patches = [
@@ -36,21 +36,24 @@ stdenv.mkDerivation rec {
 
   nativeBuildInputs = [ autoreconfHook ];
 
-  RPCGEN_CPP = "${stdenv.cc.targetPrefix}cpp";
+  strictDeps = true;
 
-  postPatch =
-    ''
-      # replace fallback cpp with the target prefixed cpp
-      substituteInPlace rpcgen/rpc_main.c \
-        --replace 'CPP = "cpp"' \
-                  'CPP = "${targetPackages.stdenv.cc.targetPrefix}cpp"'
-    ''
-    + lib.optionalString (!stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
-      substituteInPlace rpcsvc/Makefile.am \
-        --replace '$(top_builddir)/rpcgen/rpcgen' '${buildPackages.rpcsvc-proto}/bin/rpcgen'
-    '';
+  env.RPCGEN_CPP = "${stdenv.cc.targetPrefix}cpp";
 
-  meta = with lib; {
+  postPatch = ''
+    # replace fallback cpp with the target prefixed cpp
+    substituteInPlace rpcgen/rpc_main.c \
+      --replace-fail 'CPP = "cpp"' \
+                     'CPP = "${targetPackages.stdenv.cc.targetPrefix}cpp"'
+  ''
+  + lib.optionalString (!stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
+    substituteInPlace rpcsvc/Makefile.am \
+      --replace-fail '$(top_builddir)/rpcgen/rpcgen' '${buildPackages.rpcsvc-proto}/bin/rpcgen'
+  '';
+
+  __structuredAttrs = true;
+
+  meta = {
     homepage = "https://github.com/thkukuk/rpcsvc-proto";
     description = "This package contains rpcsvc proto.x files from glibc, which are missing in libtirpc";
     longDescription = ''
@@ -58,8 +61,8 @@ stdenv.mkDerivation rec {
       (https://sourceware.org/pipermail/libc-announce/2020/000029.html) recommend to use
       `libtirpc` and this package instead.
     '';
-    license = licenses.mit;
-    maintainers = with maintainers; [ ma27 ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ ma27 ];
     mainProgram = "rpcgen";
   };
-}
+})

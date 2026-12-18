@@ -6,11 +6,11 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "qbe";
-  version = "1.2";
+  version = "1.3";
 
   src = fetchzip {
     url = "https://c9x.me/compile/release/qbe-${finalAttrs.version}.tar.xz";
-    hash = "sha256-UgtJnZF/YtD54OBy9HzGRAEHx5tC9Wo2YcUidGwrv+s=";
+    hash = "sha256-IzHO5GT81G7xwoDVhkvQlDwdQGm1ijpJ+dl+IH1P/1s=";
   };
 
   makeFlags = [
@@ -32,12 +32,12 @@ stdenv.mkDerivation (finalAttrs: {
     tests.can-run-hello-world = callPackage ./test-can-run-hello-world.nix { };
   };
 
-  meta = with lib; {
+  meta = {
     homepage = "https://c9x.me/compile/";
     description = "Small compiler backend written in C";
-    maintainers = with maintainers; [ fgaz ];
-    license = licenses.mit;
-    platforms = platforms.all;
+    maintainers = with lib.maintainers; [ fgaz ];
+    license = lib.licenses.mit;
+    platforms = lib.platforms.all;
     mainProgram = "qbe";
   };
 })

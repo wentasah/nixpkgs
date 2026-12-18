@@ -8,17 +8,18 @@
   systemdLibs,
   installShellFiles,
   nixosTests,
+  libseccomp,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "isolate";
-  version = "2.0";
+  version = "2.7";
 
   src = fetchFromGitHub {
     owner = "ioi";
     repo = "isolate";
-    rev = "v${version}";
-    hash = "sha256-kKXkXPVB9ojyIERvEdkHkXC//Agin8FPcpTBmTxh/ZE=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-ySs9AEsOzuoJxTv+bbcy7lYCuVU1lUN5aXYC2aZFhss=";
   };
 
   nativeBuildInputs = [
@@ -30,6 +31,7 @@ stdenv.mkDerivation rec {
   buildInputs = [
     libcap.dev
     systemdLibs.dev
+    libseccomp
   ];
 
   patches = [
@@ -56,6 +58,9 @@ stdenv.mkDerivation rec {
     mainProgram = "isolate";
     homepage = "https://github.com/ioi/isolate";
     license = lib.licenses.gpl2Plus;
-    maintainers = with lib.maintainers; [ virchau13 ];
+    maintainers = with lib.maintainers; [
+      virchau13
+      hey2022
+    ];
   };
-}
+})

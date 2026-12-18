@@ -3,24 +3,23 @@
   buildPythonPackage,
   fetchFromGitHub,
   pytestCheckHook,
-  pythonOlder,
   requests,
   setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "youless-api";
-  version = "2.1.2";
+  version = "2.2.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "gjong";
     repo = "youless-python-bridge";
-    tag = version;
-    hash = "sha256-MvGLIhkBbcGThKeqtlzVZct2o9PBLwcAELmn5pW3R6I=";
+    tag = finalAttrs.version;
+    hash = "sha256-uYKPn8P8AUtnFdgYEbxrQEgbviNRD8+2PBrO6ehMM1g=";
   };
+
+  env.PUBLISH_VERSION = finalAttrs.version;
 
   build-system = [ setuptools ];
 
@@ -30,11 +29,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "youless_api" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python library for YouLess sensors";
     homepage = "https://github.com/gjong/youless-python-bridge";
-    changelog = "https://github.com/gjong/youless-python-bridge/releases/tag/${version}";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/gjong/youless-python-bridge/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

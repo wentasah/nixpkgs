@@ -28,15 +28,16 @@ let
     chmod +w -R plugins/*
   '';
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "librime";
-  version = "1.12.0";
+  version = "1.18.0";
 
   src = fetchFromGitHub {
     owner = "rime";
-    repo = pname;
-    rev = version;
-    sha256 = "sha256-NwtWpH1FxIZP/+oOJbsaEmySLxXlxkCCIG+SEGo242Q=";
+    repo = "librime";
+    rev = finalAttrs.version;
+    hash = "sha256-pMnGuDT6EHyipBZnFYk+FUnoDp7VbtWTholnRV1jnnA=";
+    fetchSubmodules = true;
   };
 
   nativeBuildInputs = [
@@ -53,15 +54,16 @@ stdenv.mkDerivation rec {
     yaml-cpp
     gtest
     capnproto
-  ] ++ plugins; # for propagated build inputs
+  ]
+  ++ plugins; # for propagated build inputs
 
   preConfigure = copyPlugins;
 
-  meta = with lib; {
+  meta = {
     homepage = "https://rime.im/";
     description = "Rime Input Method Engine, the core library";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ vonfry ];
-    platforms = platforms.linux ++ platforms.darwin;
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ vonfry ];
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})

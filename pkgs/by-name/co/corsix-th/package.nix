@@ -7,24 +7,29 @@
   doxygen,
   ffmpeg,
   freetype,
-  lua,
+  libpng,
+  lua5_5,
   makeWrapper,
   SDL2,
   SDL2_mixer,
   timidity,
+  zlib,
   # Update
   nix-update-script,
 }:
 
+let
+  lua = lua5_5;
+in
 stdenv.mkDerivation (finalAttrs: {
   pname = "corsix-th";
-  version = "0.68.0";
+  version = "0.70.3";
 
   src = fetchFromGitHub {
     owner = "CorsixTH";
     repo = "CorsixTH";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-D8ks+fiFJxwClqW1aNtGGa5UxAFvuH2f2guwPxOEQwI=";
+    hash = "sha256-Uo1kLbsSlV86Hws7r8PCDgcDI7cjUq6nDG9LscGUKtM=";
   };
 
   patches = [
@@ -52,14 +57,19 @@ stdenv.mkDerivation (finalAttrs: {
       curl
       ffmpeg
       freetype
+      libpng
       lua
       luaEnv
       SDL2
       SDL2_mixer
       timidity
+      zlib
     ];
 
-  cmakeFlags = [ "-Wno-dev" ];
+  cmakeFlags = [
+    "-Wno-dev"
+    (lib.cmakeBool "WITH_MIDI_DEVICE" false)
+  ];
 
   postInstall =
     lib.optionalString stdenv.hostPlatform.isLinux ''
@@ -77,15 +87,15 @@ stdenv.mkDerivation (finalAttrs: {
 
   passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     description = "Reimplementation of the 1997 Bullfrog business sim Theme Hospital";
     mainProgram = "corsix-th";
     homepage = "https://corsixth.com/";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       hughobrien
       matteopacini
     ];
-    platforms = platforms.linux ++ platforms.darwin;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
 })

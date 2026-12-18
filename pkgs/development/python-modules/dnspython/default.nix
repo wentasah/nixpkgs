@@ -3,76 +3,73 @@
   lib,
   aioquic,
   buildPythonPackage,
-  cacert,
   cryptography,
-  curio,
-  fetchPypi,
+  fetchFromGitHub,
   h2,
   httpcore,
-  httpx,
+  httpx2,
   idna,
-  hatchling,
+  uv-build,
   pytestCheckHook,
-  pythonOlder,
-  requests,
-  requests-toolbelt,
-  sniffio,
   trio,
 }:
 
 buildPythonPackage rec {
   pname = "dnspython";
-  version = "2.7.0";
-  format = "pyproject";
+  version = "2.9.2";
+  pyproject = true;
 
-  disabled = pythonOlder "3.9";
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-zpxDLtoNyRz2GKXO3xpOFCZRGWu80sgOie1akH5c+vE=";
+  src = fetchFromGitHub {
+    owner = "rthalley";
+    repo = "dnspython";
+    tag = "v${version}";
+    hash = "sha256-SepJHOeSPixMeYKonfD3eWzaIvW+YaGgPyavUOWQdUo=";
   };
 
-  nativeBuildInputs = [ hatchling ];
+  build-system = [ uv-build ];
 
   optional-dependencies = {
-    DOH = [
-      httpx
+    doh = [
+      httpx2
       h2
-      requests
-      requests-toolbelt
       httpcore
     ];
-    IDNA = [ idna ];
-    DNSSEC = [ cryptography ];
+    idna = [ idna ];
+    dnssec = [ cryptography ];
     trio = [ trio ];
-    curio = [
-      curio
-      sniffio
-    ];
-    DOQ = [ aioquic ];
+    doq = [ aioquic ];
   };
 
-  nativeCheckInputs = [ pytestCheckHook ];
-
-  checkInputs = [ cacert ] ++ optional-dependencies.DNSSEC;
-
-  # don't run live tests
-  env = lib.optionalAttrs stdenv.hostPlatform.isDarwin {
-    NO_INTERNET = 1;
-  };
+  nativeCheckInputs = [
+    pytestCheckHook
+    idna
+  ];
 
   disabledTests = [
     # dns.exception.SyntaxError: protocol not found
     "test_misc_good_WKS_text"
-  ];
+    "test_wks_bounds"
+  ]
+  ++ lib.optional stdenv.hostPlatform.is32bit "test_valid_signature_calendar_time";
+
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail 'uv_build>=0.9.21,<0.14.0' "uv_build"
+  '';
+
+  # disable network on all builds (including darwin)
+  # see https://github.com/NixOS/nixpkgs/issues/356803
+  preCheck = ''
+    export NO_INTERNET=1
+  '';
 
   pythonImportsCheck = [ "dns" ];
 
-  meta = with lib; {
+  meta = {
     description = "DNS toolkit for Python";
     homepage = "https://www.dnspython.org";
     changelog = "https://github.com/rthalley/dnspython/blob/v${version}/doc/whatsnew.rst";
-    license = with licenses; [ isc ];
-    maintainers = with maintainers; [ gador ];
+    license = lib.licenses.isc;
+    maintainers = with lib.maintainers; [ gador ];
   };
 }

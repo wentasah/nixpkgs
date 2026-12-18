@@ -6,17 +6,18 @@
   dtc,
   libusb1,
   zlib,
+  unstableGitUpdater,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "sunxi-tools";
-  version = "unstable-2021-08-29";
+  version = "0-unstable-2026-11-24";
 
   src = fetchFromGitHub {
     owner = "linux-sunxi";
     repo = "sunxi-tools";
-    rev = "74273b671a3fc34048383c40c85c684423009fb9";
-    sha256 = "1gwamb64vr45iy2ry7jp1k3zc03q5sydmdflrbwr892f0ijh2wjl";
+    rev = "0237931bb3d66de17c441a3c94d0e4b39e1308d1";
+    sha256 = "sha256-RDjdoJD5qkYK0DAURiwGcUQL0jKheAJfUwTKkpO9fgM=";
   };
 
   nativeBuildInputs = [ pkg-config ];
@@ -38,11 +39,13 @@ stdenv.mkDerivation rec {
     "install-misc"
   ];
 
-  meta = with lib; {
+  passthru.updateScript = unstableGitUpdater { hardcodeZeroVersion = true; };
+
+  meta = {
     description = "Tools for Allwinner SoC devices";
     homepage = "http://linux-sunxi.org/";
-    license = licenses.gpl2Plus;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ elitak ];
+    license = lib.licenses.gpl2Plus;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    maintainers = [ ];
   };
 }

@@ -1,35 +1,34 @@
 {
   fetchFromGitHub,
-  pythonOlder,
+  setuptools,
   pytestCheckHook,
   torch,
   buildPythonPackage,
   lib,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "ttach";
   version = "0.0.3";
-  format = "setuptools";
-
-  disabled = pythonOlder "3.7";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "qubvel";
-    repo = pname;
-    tag = "v${version}";
+    repo = "ttach";
+    tag = "v${finalAttrs.version}";
     hash = "sha256-R6QO+9hv0eI7dZW5iJf096+LU1q+vnmOpveurgZemPc=";
   };
 
-  propagatedBuildInputs = [ torch ];
+  build-system = [ setuptools ];
+
+  dependencies = [ torch ];
 
   nativeCheckInputs = [ pytestCheckHook ];
   pythonImportsCheck = [ "ttach" ];
 
-  meta = with lib; {
+  meta = {
     description = "Image Test Time Augmentation with PyTorch";
     homepage = "https://github.com/qubvel/ttach";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ cfhammill ];
+    license = lib.licenses.mit;
   };
-}
+})

@@ -1,38 +1,31 @@
 {
   lib,
-  stdenv,
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
-  darwin,
   cmake,
+  aws-lc,
+  zstd,
 }:
-
-let
-  inherit (darwin.apple_sdk.frameworks) Security SystemConfiguration;
-in
 rustPlatform.buildRustPackage rec {
   pname = "lune";
-  version = "0.8.9";
+  version = "0.11.0";
 
   src = fetchFromGitHub {
-    owner = "filiptibell";
+    owner = "lune-org";
     repo = "lune";
-    rev = "v${version}";
-    hash = "sha256-KZt3w+nhJjz3ZLtLzJz0zpFTwQ28OmFWnCsLbo36Ryc=";
+    tag = "v${version}";
+    hash = "sha256-LOwLCA1j3lxj+jiphNlJxSnnN70w7NKhVKm6LdXFI5s=";
     fetchSubmodules = true;
   };
 
-  cargoHash = "sha256-yTpklksOV+AFuW3Bc0L6sbAiJsQ+mseF1yz37FcWt1k=";
+  cargoHash = "sha256-QnLpJK5ORrRySYEVQ+asRB2fXoPISMZ93pkN8NiZAfY=";
 
-  nativeBuildInputs = [
-    pkg-config
-    cmake # required for libz-ng-sys
-  ];
+  nativeBuildInputs = [ pkg-config ];
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isDarwin [
-    Security
-    SystemConfiguration
+  buildInputs = [
+    aws-lc
+    zstd
   ];
 
   # error: linker `aarch64-linux-gnu-gcc` not found
@@ -42,29 +35,30 @@ rustPlatform.buildRustPackage rec {
 
   checkFlags = [
     # require internet access
-    "--skip=tests::net_socket_basic"
     "--skip=tests::net_request_codes"
     "--skip=tests::net_request_compression"
+    "--skip=tests::net_request_https"
     "--skip=tests::net_request_methods"
     "--skip=tests::net_request_query"
     "--skip=tests::net_request_redirect"
+    "--skip=tests::net_socket_basic"
     "--skip=tests::net_socket_wss"
     "--skip=tests::net_socket_wss_rw"
+    "--skip=tests::net_tcp_basic"
+    "--skip=tests::net_tcp_info"
+    "--skip=tests::net_tcp_tls"
     "--skip=tests::roblox_instance_custom_async"
-    "--skip=tests::serde_json_decode"
 
     # uses root as the CWD
-    "--skip=tests::process_spawn_cwd"
+    "--skip=tests::process_exec_cwd"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Standalone Luau script runtime";
     mainProgram = "lune";
     homepage = "https://github.com/lune-org/lune";
     changelog = "https://github.com/lune-org/lune/blob/${src.rev}/CHANGELOG.md";
-    license = licenses.mpl20;
-    maintainers = with maintainers; [ lammermann ];
-    # note: Undefined symbols for architecture x86_64
-    broken = stdenv.hostPlatform.isDarwin;
+    license = lib.licenses.mpl20;
+    maintainers = with lib.maintainers; [ lammermann ];
   };
 }

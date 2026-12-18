@@ -2,24 +2,21 @@
   lib,
   python3Packages,
   fetchFromGitHub,
-  nix-update-script,
 }:
 
-python3Packages.buildPythonApplication rec {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "pgsrip";
-  version = "0.1.11";
+  version = "0.3.1";
   pyproject = true;
-
-  disabled = python3Packages.pythonOlder "3.9";
 
   src = fetchFromGitHub {
     owner = "ratoaq2";
     repo = "pgsrip";
-    rev = version;
-    hash = "sha256-H9gZXge+m/bCq25Fv91oFZ8Cq2SRNrKhOaDrLZkjazg=";
+    tag = finalAttrs.version;
+    hash = "sha256-gu+n1yzdZGT/LCXgSb1oioYaydG76iS40tiEJC15yIo=";
   };
 
-  build-system = [ python3Packages.poetry-core ];
+  build-system = with python3Packages; [ hatchling ];
 
   dependencies = with python3Packages; [
     babelfish
@@ -33,19 +30,25 @@ python3Packages.buildPythonApplication rec {
     trakit
   ];
 
-  pythonRelaxDeps = [
-    "numpy"
-    "setuptools"
+  __darwinAllowLocalNetworking = true;
+
+  nativeCheckInputs = with python3Packages; [
+    pytestCheckHook
   ];
 
-  passthru.updateScript = nix-update-script { };
+  disabledTests = [
+    # fails to find the `git` dir, which is removed by the fetcher
+    "test_repository_knowledge_is_consistent"
+  ];
+
+  pythonImportsCheck = [ "pgsrip" ];
 
   meta = {
     description = "Rip your PGS subtitles";
     homepage = "https://github.com/ratoaq2/pgsrip";
-    changelog = "https://github.com/ratoaq2/pgsrip/blob/${src.rev}/CHANGELOG.md";
+    changelog = "https://github.com/ratoaq2/pgsrip/blob/${finalAttrs.src.rev}/CHANGELOG.md";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ eljamm ];
     mainProgram = "pgsrip";
   };
-}
+})

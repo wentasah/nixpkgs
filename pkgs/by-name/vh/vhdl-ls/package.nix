@@ -4,18 +4,18 @@
   fetchFromGitHub,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "vhdl-ls";
-  version = "0.83.1";
+  version = "0.89.0";
 
   src = fetchFromGitHub {
     owner = "VHDL-LS";
     repo = "rust_hdl";
-    rev = "v${version}";
-    hash = "sha256-AO95J138d3m8CpJ7hWYeGP+rRd2009qQXwLxbuHDSDs=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-CoHt4hSqWi/U2g2EmO2YMrDXNI51aM3F3pnvq5SDd3g=";
   };
 
-  cargoHash = "sha256-L7Y5sJe/6xx0JIEyxPHyKWxHRnkNUek5U3X5BL5a0k8=";
+  cargoHash = "sha256-fjK0tdIiAUdKFZRVMucHb9AaN99M6gd8OivqMoqz9Ds=";
 
   postPatch = ''
     substituteInPlace vhdl_lang/src/config.rs \
@@ -34,4 +34,4 @@ rustPlatform.buildRustPackage rec {
     mainProgram = "vhdl_ls";
     maintainers = with lib.maintainers; [ doronbehar ];
   };
-}
+})

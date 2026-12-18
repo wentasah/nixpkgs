@@ -1,33 +1,31 @@
 {
   lib,
-  stdenv,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
   hatchling,
+  openssl,
   pytestCheckHook,
+  writableTmpDirAsHomeHook,
 }:
 
 let
   testing = fetchFromGitHub {
-    owner = "eclipse";
+    owner = "eclipse-paho";
     repo = "paho.mqtt.testing";
     rev = "a4dc694010217b291ee78ee13a6d1db812f9babd";
     hash = "sha256-SQoNdkWMjnasPjpXQF2yV97MUra8gb27pc3rNoA8Rjw=";
   };
 in
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "paho-mqtt";
-  version = "2.1.0";
+  version = "2.2.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
   src = fetchFromGitHub {
-    owner = "eclipse";
+    owner = "eclipse-paho";
     repo = "paho.mqtt.python";
-    rev = "v${version}";
-    hash = "sha256-VMq+WTW+njK34QUUTE6fR2j2OmHxVzR0wrC92zYb1rY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-gYCV8n+pNh62eDitfh4/mj4wu24GEthRtWV5Pa6M9bY=";
   };
 
   build-system = [
@@ -35,10 +33,12 @@ buildPythonPackage rec {
   ];
 
   nativeCheckInputs = [
+    openssl
     pytestCheckHook
+    writableTmpDirAsHomeHook
   ];
 
-  doCheck = !stdenv.hostPlatform.isDarwin;
+  __darwinAllowLocalNetworking = true;
 
   pythonImportsCheck = [ "paho.mqtt" ];
 
@@ -49,14 +49,19 @@ buildPythonPackage rec {
     export PYTHONPATH=".:$PYTHONPATH"
   '';
 
-  meta = with lib; {
-    changelog = "https://github.com/eclipse/paho.mqtt.python/blob/${src.rev}/ChangeLog.txt";
+  passthru = {
+    # bulk updater uses wrong tag
+    skipBulkUpdate = true;
+  };
+
+  meta = {
+    changelog = "https://github.com/eclipse-paho/paho.mqtt.python/blob/${finalAttrs.src.tag}/ChangeLog.txt";
     description = "MQTT version 5.0/3.1.1 client class";
     homepage = "https://eclipse.org/paho";
-    license = licenses.epl20;
-    maintainers = with maintainers; [
+    license = lib.licenses.epl20;
+    maintainers = with lib.maintainers; [
       mog
       dotlambda
     ];
   };
-}
+})

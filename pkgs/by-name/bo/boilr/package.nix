@@ -5,8 +5,13 @@
   rustPlatform,
   clangStdenv,
   gtk3,
-  xorg,
+  libxrandr,
+  libxi,
+  libxcursor,
+  libx11,
+  libxcb,
   perl,
+  pkg-config,
   openssl,
   speechd-minimal,
   libxkbcommon,
@@ -25,38 +30,38 @@ let
     wayland
 
     # WINIT_UNIX_BACKEND=x11
-    xorg.libXcursor
-    xorg.libXrandr
-    xorg.libXi
-    xorg.libX11
-    xorg.libxcb
+    libxcursor
+    libxrandr
+    libxi
+    libx11
+    libxcb
   ];
 in
 rustPlatform.buildRustPackage.override { stdenv = clangStdenv; } rec {
   pname = "BoilR";
-  version = "1.9.4";
+  version = "1.11.0";
 
   src = fetchFromGitHub {
     owner = "PhilipK";
     repo = "BoilR";
     tag = "v.${version}";
-    hash = "sha256-bwCTsoZ/9TeO3wyEcOqxKePnj9glsDXWUBCLd3nVT80=";
+    hash = "sha256-rCzcycoglUMd6j2Bnnt30nBsKGfGI48OlhQHX8v3xDI=";
   };
 
-  cargoPatches = [
-    ./0001-update-time.patch
+  cargoHash = "sha256-nDvHCW1LRMN9cSpOEFxrfl6Zwii5s9D1cpC2vLUSB8g=";
+
+  nativeBuildInputs = [
+    perl
+    pkg-config
   ];
-
-  cargoHash = "sha256-09vPP+kNrmk0nN3Bdn9T7QjvuZvJeqQ56lCQIFb+Zrs=";
-
-  nativeBuildInputs = [ perl ];
 
   buildInputs = rpathLibs;
 
   postInstall = ''
     patchelf --add-rpath "${lib.makeLibraryPath rpathLibs}" $out/bin/boilr
     install -Dpm 0644 flatpak/io.github.philipk.boilr.desktop $out/share/applications/boilr.desktop
-    install -Dpm 0644 resources/io.github.philipk.boilr.png $out/share/pixmaps/io.github.philipk.boilr.png
+    install -Dpm 0644 resources/io.github.philipk.boilr.png -t $out/share/icons/hicolor/32x32/apps
+    install -Dm644 flatpak/io.github.philipk.boilr.appdata.xml -t $out/share/metainfo
   '';
 
   dontPatchELF = true;

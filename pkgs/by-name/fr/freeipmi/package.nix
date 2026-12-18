@@ -3,29 +3,43 @@
   fetchurl,
   lib,
   stdenv,
+  argp-standalone,
+  bashNonInteractive,
   libgcrypt,
   readline,
   libgpg-error,
+  nixosTests,
 }:
 
-stdenv.mkDerivation rec {
-  version = "1.6.14";
+stdenv.mkDerivation (finalAttrs: {
+  version = "1.6.20";
   pname = "freeipmi";
 
   src = fetchurl {
-    url = "mirror://gnu/freeipmi/${pname}-${version}.tar.gz";
-    sha256 = "sha256-Gj2sXHa3zMTU+GqhK475shK673SJvwXombiau34U7bU=";
+    url = "mirror://gnu/freeipmi/freeipmi-${finalAttrs.version}.tar.gz";
+    sha256 = "sha256-nMZEUw7mKf+5TW/SCefLSouK5md/idLcRh7+2bLnCfI=";
   };
 
   depsBuildBuild = [ buildPackages.stdenv.cc ];
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   buildInputs = [
+    bashNonInteractive # Shebangs of the wrapper and init scripts
     libgcrypt
     readline
     libgpg-error
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    argp-standalone
   ];
 
-  configureFlags = lib.optionals (stdenv.buildPlatform != stdenv.hostPlatform) [
+  configureFlags = [
+    # Device permissions are set by udev/kernel, so don't restrict them unnecessarily
+    "--with-dont-check-for-root"
+  ]
+  ++ lib.optionals (stdenv.buildPlatform != stdenv.hostPlatform) [
     "ac_cv_file__dev_urandom=true"
     "ac_cv_file__dev_random=true"
   ];
@@ -35,6 +49,8 @@ stdenv.mkDerivation rec {
   env.NIX_CFLAGS_COMPILE = "-Wno-error=implicit-function-declaration";
 
   doCheck = true;
+
+  passthru.tests = { inherit (nixosTests.prometheus-exporters) ipmi; };
 
   meta = {
     description = "Implementation of the Intelligent Platform Management Interface";
@@ -58,7 +74,10 @@ stdenv.mkDerivation rec {
 
     license = lib.licenses.gpl3Plus;
 
-    maintainers = with lib.maintainers; [ raskin ];
-    platforms = lib.platforms.gnu ++ lib.platforms.linux; # arbitrary choice
+    maintainers = with lib.maintainers; [
+      booxter
+      raskin
+    ];
+    platforms = lib.platforms.gnu ++ lib.platforms.unix;
   };
-}
+})

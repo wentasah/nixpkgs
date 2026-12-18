@@ -3,16 +3,16 @@
   makeDesktopItem,
   copyDesktopItems,
   lib,
-  flutter,
+  flutter332,
   quickemu,
 }:
-flutter.buildFlutterApplication rec {
+flutter332.buildFlutterApplication (finalAttrs: {
   pname = "quickgui";
   version = "1.2.10";
   src = fetchFromGitHub {
     owner = "quickemu-project";
     repo = "quickgui";
-    rev = version;
+    tag = finalAttrs.version;
     hash = "sha256-M2Qy66RqsjXg7ZpHwaXCN8qXRIsisnIyaENx3KqmUfQ=";
   };
 
@@ -22,18 +22,20 @@ flutter.buildFlutterApplication rec {
     window_size = "sha256-XelNtp7tpZ91QCEcvewVphNUtgQX7xrp5QP0oFo6DgM=";
   };
 
-  extraWrapProgramArgs = "--prefix PATH : ${
-    lib.makeBinPath [
-      quickemu
-    ]
-  }";
+  extraWrapProgramArgs = [
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ quickemu ])
+  ];
 
   nativeBuildInputs = [ copyDesktopItems ];
 
   postFixup = ''
-    for SIZE in 16 32 48 64 128 256 512; do
-      mkdir -p $out/share/icons/hicolor/$SIZEx$SIZE/apps/
-      cp -av assets/resources/quickgui_$SIZE.png $out/share/icons/hicolor/$SIZEx$SIZE/apps/quickgui.png
+    for n in 16 32 48 64 128 256 512; do
+      size=$n"x"$n
+      mkdir -p $out/share/icons/hicolor/$size/apps/
+      cp -av assets/resources/quickgui_$n.png $out/share/icons/hicolor/$size/apps/quickgui.png
     done
   '';
 
@@ -51,16 +53,16 @@ flutter.buildFlutterApplication rec {
     })
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Elegant virtual machine manager for the desktop";
     homepage = "https://github.com/quickemu-project/quickgui";
     changelog = "https://github.com/quickemu-project/quickgui/releases/";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       flexiondotorg
       heyimnova
     ];
     platforms = [ "x86_64-linux" ];
     mainProgram = "quickgui";
   };
-}
+})

@@ -5,45 +5,66 @@
   pkg-config,
   libcap_ng,
   libnl,
+  bashNonInteractive,
   lz4,
   lzo,
   openssl,
   pam,
-  useSystemd ? lib.meta.availableOn stdenv.hostPlatform systemd,
+  useSystemd ? lib.meta.availableOn stdenv.hostPlatform systemdLibs,
   systemd,
+  systemdLibs,
   update-systemd-resolved,
   pkcs11Support ? false,
   pkcs11helper,
   nixosTests,
+  unixtools,
 }:
 
 let
-  inherit (lib) optional optionals optionalString;
+  inherit (lib)
+    optional
+    optionals
+    optionalString
+    optionalAttrs
+    ;
 in
 stdenv.mkDerivation (finalAttrs: {
   pname = "openvpn";
-  version = "2.6.12";
+  version = "2.6.23";
+
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  env = optionalAttrs useSystemd {
+    SYSTEMD_ASK_PASSWORD = "${systemd}/bin/systemd-ask-password";
+  };
 
   src = fetchurl {
     url = "https://swupdate.openvpn.net/community/releases/openvpn-${finalAttrs.version}.tar.gz";
-    hash = "sha256-HGEP3etobjTxNnw0fgJ+QY4HUjoQ9NjOSiwq8vYaGSk=";
+    hash = "sha256-QEHHCRYr7BMlq/WqjPJ6JVzEd8Y0sV7jEEEccB/ECpY=";
   };
 
-  nativeBuildInputs = [ pkg-config ];
+  nativeBuildInputs = [
+    pkg-config
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    unixtools.route
+    unixtools.ifconfig
+  ];
 
-  buildInputs =
-    [
-      lz4
-      lzo
-      openssl
-    ]
-    ++ optionals stdenv.hostPlatform.isLinux [
-      libcap_ng
-      libnl
-      pam
-    ]
-    ++ optional useSystemd systemd
-    ++ optional pkcs11Support pkcs11helper;
+  buildInputs = [
+    bashNonInteractive
+    lz4
+    lzo
+    openssl
+  ]
+  ++ optionals stdenv.hostPlatform.isLinux [
+    libcap_ng
+    libnl
+    pam
+  ]
+  ++ optional useSystemd systemdLibs
+  ++ optional pkcs11Support pkcs11helper;
 
   configureFlags =
     optional useSystemd "--enable-systemd"
@@ -54,28 +75,27 @@ stdenv.mkDerivation (finalAttrs: {
   # but a separate package was made, that uses libexec/openvpn. Copy it
   # into libexec in case any consumers expect it to be there even though
   # they should use the update-systemd-resolved package instead.
-  postInstall =
-    ''
-      mkdir -p $out/share/doc/openvpn/examples
-      cp -r sample/sample-{config-files,keys,scripts}/ $out/share/doc/openvpn/examples
-    ''
-    + optionalString useSystemd ''
-      install -Dm555 -t $out/libexec ${update-systemd-resolved}/libexec/openvpn/*
-    '';
+  postInstall = ''
+    mkdir -p $out/share/doc/openvpn/examples
+    cp -r sample/sample-{config-files,keys,scripts}/ $out/share/doc/openvpn/examples
+  ''
+  + optionalString useSystemd ''
+    install -Dm555 -t $out/libexec ${update-systemd-resolved}/libexec/openvpn/*
+  '';
 
   enableParallelBuilding = true;
 
   passthru.tests = {
-    inherit (nixosTests) initrd-network-openvpn systemd-initrd-networkd-openvpn;
+    inherit (nixosTests) initrd-network-openvpn;
   };
 
-  meta = with lib; {
+  meta = {
     description = "Robust and highly flexible tunneling application";
     downloadPage = "https://openvpn.net/community-downloads/";
     homepage = "https://openvpn.net/";
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [ peterhoeg ];
-    platforms = platforms.unix;
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [ peterhoeg ];
+    platforms = lib.platforms.unix;
     mainProgram = "openvpn";
   };
 })

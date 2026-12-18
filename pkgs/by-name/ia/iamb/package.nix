@@ -1,53 +1,50 @@
 {
   lib,
-  stdenv,
   rustPlatform,
   fetchFromGitHub,
   installShellFiles,
   versionCheckHook,
   nix-update-script,
+  aws-lc,
+  pkg-config,
+  sqlite,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "iamb";
-  version = "0.0.10";
+  version = "0.13.1";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "ulyssa";
     repo = "iamb";
-    tag = "v${version}";
-    hash = "sha256-cjBSWUBgfwdLnpneJ5XW2TdOFkNc+Rc/wyUp9arZzwg=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Bu/BDaf9KPoevx/yTQktWUF36REGVyJamuPdrXdMZ/A=";
   };
 
-  cargoHash = "sha256-a5y8nNFixOxJPNDOzvFFRqVrY2jsirCud2ZJJ8OvRhQ=";
+  cargoHash = "sha256-GZQk7bw8VFq6gEiJ2sLgbkvTACKxZlNbkI54cHt5dVc=";
 
-  nativeBuildInputs = [ installShellFiles ];
+  nativeBuildInputs = [
+    pkg-config
+    installShellFiles
+  ];
 
-  preBuild = ''
-    export HOME=$(mktemp -d)
-  '';
-
-  checkFlags = lib.optionals stdenv.isDarwin [
-    # Attempted to create a NULL object.
-    "--skip=base::tests::test_complete_cmdbar"
-    "--skip=base::tests::test_complete_msgbar"
-
-    # Attempted to create a NULL object.
-    "--skip=windows::room::scrollback::tests::test_cursorpos"
-    "--skip=windows::room::scrollback::tests::test_dirscroll"
-    "--skip=windows::room::scrollback::tests::test_movement"
-    "--skip=windows::room::scrollback::tests::test_search_messages"
+  buildInputs = [
+    aws-lc
+    sqlite
   ];
 
   postInstall = ''
-    OUT_DIR=$releaseDir/build/iamb-*/out
-    installManPage $OUT_DIR/iamb.{1,5}
+    installManPage $src/docs/iamb.{1,5}
+    install -D $src/docs/iamb.svg -t $out/share/icons/hicolor/scalable/apps
+    install -D $src/docs/iamb.metainfo.xml $out/share/appdata/chat.iamb.iamb.appdata.xml
+    install -D $src/iamb.desktop -t $out/share/applications
   '';
 
   nativeInstallCheckInputs = [
     versionCheckHook
   ];
-  versionCheckProgramArg = [ "--version" ];
   doInstallCheck = true;
 
   passthru.updateScript = nix-update-script { };
@@ -56,8 +53,8 @@ rustPlatform.buildRustPackage rec {
     description = "Matrix client for Vim addicts";
     mainProgram = "iamb";
     homepage = "https://github.com/ulyssa/iamb";
-    changelog = "https://github.com/ulyssa/iamb/releases/tag/${src.tag}";
+    changelog = "https://github.com/ulyssa/iamb/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [ meain ];
   };
-}
+})

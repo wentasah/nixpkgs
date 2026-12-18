@@ -3,32 +3,39 @@
   stdenv,
   rustPlatform,
   fetchFromGitHub,
+  versionCheckHook,
+  nix-update-script,
 }:
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "batmon";
-  version = "0.0.1";
+  version = "1.0.0";
 
   src = fetchFromGitHub {
     owner = "6543";
     repo = "batmon";
-    tag = "v${version}";
-    hash = "sha256-+kjDNQKlaoI5fQ5FqYF6IPCKeE92WKxIhVCKafqfE0o=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-rmZ5mgZXLtX+Mx/1wC30pyVcZZK2UUQYbjHvGhMsJKk=";
   };
 
-  cargoHash = "sha256-DJpWBset6SW7Ahg60+Tu1VpH34LcVOyrEs9suKyTE9g=";
+  cargoHash = "sha256-cpvlMPykWQblLLzQq8+GxC3l5bzz/f4lqcJvBYv5hsc=";
 
-  meta = with lib; {
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Interactive batteries viewer";
     longDescription = ''
       An interactive viewer, similar to top, htop and other *top utilities,
       but about the batteries installed in your notebook.
     '';
     homepage = "https://github.com/6543/batmon/";
-    changelog = "https://github.com/6543/batmon/releases/tag/v${version}";
-    license = licenses.asl20;
+    changelog = "https://github.com/6543/batmon/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.asl20;
     mainProgram = "batmon";
-    platforms = with platforms; unix ++ windows;
-    broken = stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64;
-    maintainers = with maintainers; [ _6543 ];
+    platforms = with lib.platforms; unix ++ windows;
+    broken = stdenv.hostPlatform.isDarwin;
+    maintainers = with lib.maintainers; [ _6543 ];
   };
-}
+})

@@ -6,18 +6,18 @@
   gosu,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "gosu";
-  version = "1.17";
+  version = "1.20";
 
   src = fetchFromGitHub {
     owner = "tianon";
     repo = "gosu";
-    rev = version;
-    hash = "sha256-ziviUXqCpCGECewyZNLDKSjnpmz/3i5DKrIKZlLwl4o=";
+    rev = finalAttrs.version;
+    hash = "sha256-uF7ZxW56NqFbTizXrttXT+l6yq+6ptSc1csYDNu1Gnw=";
   };
 
-  vendorHash = "sha256-fygLYSO0kpMFJd6WQp/uLYkELkyaOPZ9V8BrJcIcMuU=";
+  vendorHash = "sha256-wu5xczAvRH3CqsE+1+0w4aoxrM5RYm/yZSeXilKH1Jc=";
 
   ldflags = [
     "-d"
@@ -29,12 +29,12 @@ buildGoModule rec {
     package = gosu;
   };
 
-  meta = with lib; {
+  meta = {
     description = "Tool that avoids TTY and signal-forwarding behavior of sudo and su";
     mainProgram = "gosu";
     homepage = "https://github.com/tianon/gosu";
-    license = licenses.asl20;
+    license = lib.licenses.asl20;
     maintainers = [ ];
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
-}
+})

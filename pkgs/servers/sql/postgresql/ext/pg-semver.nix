@@ -1,25 +1,23 @@
 {
-  lib,
   fetchFromGitHub,
+  lib,
   postgresql,
+  postgresqlBuildExtension,
   postgresqlTestExtension,
-  testers,
-  buildPostgresqlExtension,
 }:
 
-buildPostgresqlExtension (finalAttrs: {
+postgresqlBuildExtension (finalAttrs: {
   pname = "pg-semver";
-  version = "0.40.0";
+  version = "0.43.0";
 
   src = fetchFromGitHub {
     owner = "theory";
     repo = "pg-semver";
-    rev = "refs/tags/v${finalAttrs.version}";
-    hash = "sha256-9f+QuGupjTUK3cQk7DFDrL7MOIwDE9SAUyVZ9RfrdDM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-izSKh03+oXNtMWba1XAs8Ib+mnIuqD4FRJaFAHWYAB0=";
   };
 
   passthru.tests = {
-    version = testers.testVersion { package = finalAttrs.finalPackage; };
     extension = postgresqlTestExtension {
       inherit (finalAttrs) finalPackage;
       sql = "CREATE EXTENSION semver;";

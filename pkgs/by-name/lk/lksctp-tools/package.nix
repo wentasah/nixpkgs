@@ -3,30 +3,37 @@
   stdenv,
   fetchFromGitHub,
   autoreconfHook,
+  bashNonInteractive,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "lksctp-tools";
   version = "1.0.21";
 
   src = fetchFromGitHub {
     owner = "sctp";
     repo = "lksctp-tools";
-    rev = "v${version}";
+    tag = "v${finalAttrs.version}";
     hash = "sha256-+vbdNvHuJLYp901QgtBzMejlbzMyr9Z1eXxR3Zy7eAE=";
   };
 
   nativeBuildInputs = [ autoreconfHook ];
 
+  buildInputs = [ bashNonInteractive ];
+
+  strictDeps = true;
+
   enableParallelBuilding = true;
 
-  meta = with lib; {
+  __structuredAttrs = true;
+
+  meta = {
     description = "Linux Kernel Stream Control Transmission Protocol Tools";
     homepage = "https://github.com/sctp/lksctp-tools/wiki";
-    license = with licenses; [
+    license = with lib.licenses; [
       gpl2Plus
       lgpl21
     ]; # library is lgpl21
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
-}
+})

@@ -1,35 +1,45 @@
 {
   lib,
+  writeShellScript,
   vscode-utils,
   jq,
   moreutils,
-  python311Packages,
-  R,
+  languageserver ? rPackages.languageserver,
+  rWrapper,
+  radian,
   rPackages,
 }:
 
+let
+  rWithLanguageServer = rWrapper.override { packages = [ languageserver ]; };
+  preferPath =
+    pkg: name:
+    writeShellScript "${name}-path-first" ''
+      if command -v ${lib.escapeShellArg name} > /dev/null 2>&1; then
+        exec ${lib.escapeShellArg name} "$@"
+      fi
+      exec ${lib.escapeShellArg (lib.getExe' pkg name)} "$@"
+    '';
+  rPathFirst = preferPath rWithLanguageServer "R";
+  radianPathFirst = preferPath radian "radian";
+in
 vscode-utils.buildVscodeMarketplaceExtension {
   mktplcRef = {
     name = "r";
     publisher = "reditorsupport";
-    version = "2.8.4";
-    hash = "sha256-wVT9/JUuqP8whW99q1gwVMf7PRzgZNLoIdlXsclpbck=";
+    version = "3.2.0";
+    hash = "sha256-+/0drSLFq2lnUNIB1HMs4wwDLyImXU7+KyIOtDYe/R4=";
   };
   nativeBuildInputs = [
     jq
     moreutils
   ];
-  buildInputs = [
-    python311Packages.radian
-    R
-    rPackages.languageserver
-  ];
   postInstall = ''
     cd "$out/$installPrefix"
-    jq '.contributes.configuration.properties."r.rpath.mac".default = "${lib.getExe' R "R"}"' package.json | sponge package.json
-    jq '.contributes.configuration.properties."r.rpath.linux".default = "${lib.getExe' R "R"}"' package.json | sponge package.json
-    jq '.contributes.configuration.properties."r.rterm.mac".default = "${lib.getExe python311Packages.radian}"' package.json | sponge package.json
-    jq '.contributes.configuration.properties."r.rterm.linux".default = "${lib.getExe python311Packages.radian}"' package.json | sponge package.json
+    jq '.contributes.configuration.properties."r.rpath.mac".default = "${rPathFirst}"' package.json | sponge package.json
+    jq '.contributes.configuration.properties."r.rpath.linux".default = "${rPathFirst}"' package.json | sponge package.json
+    jq '.contributes.configuration.properties."r.rterm.mac".default = "${radianPathFirst}"' package.json | sponge package.json
+    jq '.contributes.configuration.properties."r.rterm.linux".default = "${radianPathFirst}"' package.json | sponge package.json
   '';
   meta = {
     changelog = "https://marketplace.visualstudio.com/items/REditorSupport.r/changelog";
@@ -37,6 +47,9 @@ vscode-utils.buildVscodeMarketplaceExtension {
     downloadPage = "https://marketplace.visualstudio.com/items?itemName=REditorSupport.r";
     homepage = "https://github.com/REditorSupport/vscode-R";
     license = lib.licenses.mit;
-    maintainers = [ lib.maintainers.pandapip1 ];
+    maintainers = [
+      lib.maintainers.pandapip1
+      lib.maintainers.ivyfanchiang
+    ];
   };
 }

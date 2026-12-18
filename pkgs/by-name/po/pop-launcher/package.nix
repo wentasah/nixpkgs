@@ -6,40 +6,43 @@
   just,
   pkg-config,
   fd,
+  aws-lc,
   libqalculate,
   libxkbcommon,
+  nixosTests,
+  nix-update-script,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "pop-launcher";
-  version = "1.2.4";
+  version = "1.12.0";
 
   src = fetchFromGitHub {
     owner = "pop-os";
     repo = "launcher";
-    rev = version;
-    hash = "sha256-CLpquNgdtnGMlMpGLv72WZmizalvYPfMWlE/qLprVrs=";
+    tag = "epoch-${finalAttrs.version}";
+    hash = "sha256-x1QhMVlVvGA+S4LVlk0rPYSUcXV5w3DHGu3nzFaFnfA=";
   };
+
+  __structuredAttrs = true;
 
   nativeBuildInputs = [
     just
     pkg-config
   ];
+
   buildInputs = [
+    aws-lc
     libxkbcommon
   ];
 
-  cargoLock = {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "cosmic-client-toolkit-0.1.0" = "sha256-6XM6kcM2CEGAziCkal4uO0EL1nEWOKb3rFs7hFh6r7Y=";
-      "switcheroo-control-0.1.0" = "sha256-mklNPKVMO6iFrxki2DwiL5K78KiWpGxksisYldaASIE=";
-    };
-  };
+  cargoHash = "sha256-hNDmj31bjdz1UgUiyEzyg1yr8zVwTqtJKDEzh30I3zw=";
+
   cargoBuildFlags = [
     "--package"
     "pop-launcher-bin"
   ];
+
   cargoTestFlags = [
     "--package"
     "pop-launcher-bin"
@@ -71,12 +74,31 @@ rustPlatform.buildRustPackage rec {
         --replace-fail '/usr/bin/gnome-terminal' 'gnome-terminal'
   '';
 
-  meta = with lib; {
+  passthru = {
+    tests = {
+      inherit (nixosTests)
+        cosmic
+        cosmic-autologin
+        cosmic-noxwayland
+        cosmic-autologin-noxwayland
+        ;
+    };
+
+    updateScript = nix-update-script {
+      extraArgs = [
+        "--version-regex"
+        "epoch-(.*)"
+      ];
+    };
+  };
+
+  meta = {
     description = "Modular IPC-based desktop launcher service";
     homepage = "https://github.com/pop-os/launcher";
-    platforms = platforms.linux;
-    license = licenses.mpl20;
-    maintainers = with maintainers; [ samhug ];
+    platforms = lib.platforms.linux;
+    license = lib.licenses.mpl20;
+    maintainers = with lib.maintainers; [ samhug ];
     mainProgram = "pop-launcher";
+    teams = [ lib.teams.cosmic ];
   };
-}
+})

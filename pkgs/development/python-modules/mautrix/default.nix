@@ -2,13 +2,13 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
   # deps
   setuptools,
   aiohttp,
   attrs,
   yarl,
   # optional deps
+  base58,
   python-magic,
   python-olm,
   unpaddedbase64,
@@ -25,16 +25,14 @@
 
 buildPythonPackage rec {
   pname = "mautrix";
-  version = "0.20.6";
+  version = "0.21.2";
   pyproject = true;
-
-  disabled = pythonOlder "3.10";
 
   src = fetchFromGitHub {
     owner = "mautrix";
     repo = "python";
     tag = "v${version}";
-    hash = "sha256-g6y2u3ipSp5HoakHqd/ryPlyA+kR7zO6uY4AqfqbwiE=";
+    hash = "sha256-pFOuM8N9+GW+9u0rFA8ubDs+x8M2BkYx/ib3Z2WzWkU=";
   };
 
   build-system = [ setuptools ];
@@ -43,11 +41,13 @@ buildPythonPackage rec {
     aiohttp
     attrs
     yarl
-  ] ++ lib.optionals withOlm optional-dependencies.encryption;
+  ]
+  ++ lib.optionals withOlm optional-dependencies.encryption;
 
   optional-dependencies = {
     detect_mimetype = [ python-magic ];
     encryption = [
+      base58
       python-olm
       unpaddedbase64
       pycryptodome
@@ -66,14 +66,13 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "mautrix" ];
 
-  meta = with lib; {
+  meta = {
     description = "Asyncio Matrix framework";
     homepage = "https://github.com/tulir/mautrix-python";
-    changelog = "https://github.com/mautrix/python/releases/tag/v${version}";
-    license = licenses.mpl20;
-    maintainers = with maintainers; [
+    changelog = "https://github.com/mautrix/python/releases/tag/${src.tag}";
+    license = lib.licenses.mpl20;
+    maintainers = with lib.maintainers; [
       nyanloutre
-      ma27
       sumnerevans
       nickcao
     ];

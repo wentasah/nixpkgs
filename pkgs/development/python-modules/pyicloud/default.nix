@@ -1,63 +1,109 @@
 {
   lib,
   buildPythonPackage,
-  fetchFromGitHub,
-  pythonAtLeast,
-  setuptools,
   certifi,
   click,
+  cryptography,
+  fetchFromGitHub,
+  fido2,
   keyring,
   keyrings-alt,
-  pytz,
-  requests,
-  six,
-  tzlocal,
-  pytest-mock,
+  mcp,
+  protobuf,
+  pydantic,
+  pytest-asyncio,
+  pytest-socket,
   pytestCheckHook,
-  future,
+  pythonAtLeast,
+  requests,
+  rich,
+  setuptools,
+  setuptools-scm,
+  srp,
+  tinyhtml,
+  typer,
+  typing-extensions,
+  tzlocal,
+  urllib3,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pyicloud";
-  version = "1.0.0";
+  version = "2026.11.2";
   pyproject = true;
 
   src = fetchFromGitHub {
-    owner = "picklepete";
-    repo = pname;
-    rev = version;
-    hash = "sha256-2E1pdHHt8o7CGpdG+u4xy5OyNCueUGVw5CY8oicYd5w=";
+    owner = "timlaing";
+    repo = "pyicloud";
+    tag = finalAttrs.version;
+    hash = "sha256-zAyitxluJcpumGPNhpnFoMpkJet+yfq+609WboKMKF4=";
   };
 
-  nativeBuildInputs = [ setuptools ];
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail ', "--timeout=2"' ""
+  '';
 
-  propagatedBuildInputs = [
+  build-system = [
+    setuptools
+    setuptools-scm
+  ];
+
+  dependencies = [
     certifi
-    click
-    future
+    cryptography
+    fido2
     keyring
     keyrings-alt
-    pytz
+    protobuf
+    pydantic
     requests
-    six
+    srp
+    tinyhtml
+    typing-extensions
     tzlocal
   ];
 
-  nativeCheckInputs = [
-    pytest-mock
-    pytestCheckHook
+  pythonRelaxDeps = [
+    "pydantic"
+    "tzlocal"
   ];
 
-  disabledTests = lib.optionals (pythonAtLeast "3.12") [
-    # https://github.com/picklepete/pyicloud/issues/446
-    "test_storage"
-  ];
-
-  meta = with lib; {
-    description = "PyiCloud is a module which allows pythonistas to interact with iCloud webservices";
-    mainProgram = "icloud";
-    homepage = "https://github.com/picklepete/pyicloud";
-    license = licenses.mit;
-    maintainers = [ maintainers.mic92 ];
+  optional-dependencies = {
+    all = lib.concatAttrValues (lib.removeAttrs finalAttrs.passthru.optional-dependencies [ "all" ]);
+    cli = [
+      click
+      rich
+      typer
+    ];
+    mcp = [
+      mcp
+      urllib3
+    ];
   };
-}
+
+  nativeCheckInputs = [
+    pytest-asyncio
+    pytest-socket
+    pytestCheckHook
+  ]
+  ++ finalAttrs.passthru.optional-dependencies.all;
+
+  disabledTestPaths = [
+    # requires directory owned by root
+    #     pyicloud.services.mail.exceptions.UnsafeSyncStorage: Mail state requires trusted parent directories
+    "tests/test_mail_sync_cli.py"
+    "tests/test_mail_sync_storage.py"
+  ];
+
+  pythonImportsCheck = [ "pyicloud" ];
+
+  meta = {
+    description = "Module to interact with iCloud webservices";
+    mainProgram = "icloud";
+    homepage = "https://github.com/timlaing/pyicloud";
+    changelog = "https://github.com/timlaing/pyicloud/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = [ lib.maintainers.mic92 ];
+  };
+})

@@ -1,34 +1,64 @@
 {
   lib,
   buildPythonPackage,
+  click,
   fetchFromGitHub,
-  requests,
+  hatchling,
+  httpx,
+  pytest-asyncio,
+  pytest-recording,
   pytestCheckHook,
+  respx,
+  tenacity,
 }:
 
 buildPythonPackage rec {
   pname = "wikipedia-api";
-  version = "0.7.3";
-  format = "setuptools";
+  version = "0.16.0";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "martin-majlis";
     repo = "Wikipedia-API";
     tag = "v${version}";
-    hash = "sha256-2vU4X8Qjv13e2aBiKJdZDgUKnmyp7vZ0U5BZVLhbc80=";
+    hash = "sha256-UpRC/Itt//lFhXXtxAlzpqKwj54TZ8MSNm6pYnpyzzU=";
   };
 
-  propagatedBuildInputs = [ requests ];
+  build-system = [ hatchling ];
 
-  nativeCheckInputs = [ pytestCheckHook ];
+  preConfigure = ''
+    make process-readme
+  '';
+
+  pythonRelaxDeps = true;
+
+  dependencies = [
+    click
+    httpx
+    tenacity
+  ];
+
+  nativeCheckInputs = [
+    pytest-asyncio
+    pytest-recording
+    pytestCheckHook
+    respx
+  ];
+
+  disabledTests = [
+    # wikipediaapi.exceptions.wiki_connection_error.WikiConnectionError: https://en.wikipedia.org/w/api.php
+    "test_search_with_enum_parameters"
+    "test_search_with_mixed_parameters"
+    "test_search_with_string_parameters"
+  ];
 
   pythonImportsCheck = [ "wikipediaapi" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python wrapper for Wikipedia";
     homepage = "https://github.com/martin-majlis/Wikipedia-API";
-    changelog = "https://github.com/martin-majlis/Wikipedia-API/blob/${src.rev}/CHANGES.rst";
-    license = licenses.mit;
-    maintainers = with maintainers; [ mbalatsko ];
+    changelog = "https://github.com/martin-majlis/Wikipedia-API/blob/${src.tag}/CHANGES.rst";
+    license = lib.licenses.mit;
+    maintainers = [ ];
   };
 }

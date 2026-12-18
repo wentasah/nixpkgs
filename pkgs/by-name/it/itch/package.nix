@@ -3,46 +3,30 @@
   stdenvNoCC,
   fetchzip,
   fetchFromGitHub,
+  butler,
   electron,
   steam-run,
   makeWrapper,
   copyDesktopItems,
   makeDesktopItem,
+  writeScript,
 }:
 
-let
-  version = "26.1.9";
-  butler = fetchzip {
-    url = "https://broth.itch.zone/butler/linux-amd64/15.21.0/butler.zip";
+stdenvNoCC.mkDerivation (finalAttrs: {
+  pname = "itch";
+  version = "26.22.0";
+  setupVersion = "1.31.0";
+
+  src = fetchzip {
+    url = "https://github.com/itchio/itch/releases/download/v${finalAttrs.version}/itch-v${finalAttrs.version}-linux-amd64.tar.gz";
     stripRoot = false;
-    hash = "sha256-jHni/5qf7xST6RRonP2EW8fJ6647jobzrnHe8VMx4IA=";
+    hash = "sha256-thje9qhdG+WuZs8HD9Fvq+sdIRh69bcaZwnZocJntmc=";
   };
 
   itch-setup = fetchzip {
-    url = "https://broth.itch.ovh/itch-setup/linux-amd64/1.26.0/itch-setup.zip";
+    url = "https://broth.itch.zone/itch-setup/linux-amd64/${finalAttrs.setupVersion}/archive.zip";
     stripRoot = false;
-    hash = "sha256-5MP6X33Jfu97o5R1n6Og64Bv4ZMxVM0A8lXeQug+bNA=";
-  };
-
-  sparseCheckout = "/release/images/itch-icons";
-  icons =
-    fetchFromGitHub {
-      owner = "itchio";
-      repo = "itch";
-      rev = "v${version}";
-      hash = "sha256-jugg+hdP0y0OkFhdQuEI9neWDuNf2p3+DQuwxe09Zck=";
-      sparseCheckout = [ sparseCheckout ];
-    }
-    + sparseCheckout;
-in
-stdenvNoCC.mkDerivation (finalAttrs: {
-  pname = "itch";
-  inherit version;
-
-  src = fetchzip {
-    url = "https://broth.itch.ovh/itch/linux-amd64/${finalAttrs.version}/archive/default#.zip";
-    stripRoot = false;
-    hash = "sha256-4k6afBgOKGs7rzXAtIBpmuQeeT/Va8/0bZgNYjuJhgI=";
+    hash = "sha256-VMwDPcoZ5+oChD4ftl4Tj+dSmwu2X0AZV0uTRHmZib4=";
   };
 
   nativeBuildInputs = [
@@ -76,9 +60,9 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     install -Dm644 LICENSE -t "$out/share/licenses/$pkgname/"
     install -Dm644 LICENSES.chromium.html -t "$out/share/licenses/$pkgname/"
 
-    for icon in ${icons}/icon*.png
+    for icon in ${finalAttrs.src}/release/images/itch-icons/icon*.png
     do
-      iconsize="''${icon#${icons}/icon}"
+      iconsize="''${icon#${finalAttrs.src}/release/images/itch-icons/icon}"
       iconsize="''${iconsize%.png}"
       icondir="$out/share/icons/hicolor/''${iconsize}x''${iconsize}/apps/"
       install -Dm644 "$icon" "$icondir/itch.png"
@@ -91,17 +75,25 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     makeWrapper ${steam-run}/bin/steam-run $out/bin/itch \
       --add-flags ${electron}/bin/electron \
       --add-flags $out/share/itch/resources/app \
-      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
       --set BROTH_USE_LOCAL butler,itch-setup \
-      --prefix PATH : ${butler}:${itch-setup}
+      --prefix PATH : ${butler}/bin/:${finalAttrs.itch-setup}
+  '';
+
+  passthru.updateScript = writeScript "update-${finalAttrs.pname}" ''
+    #!/usr/bin/env nix-shell
+    #!nix-shell -i bash -p common-updater-scripts curl
+    version="$(curl -s https://broth.itch.zone/itch/linux-amd64/LATEST)"
+    setupversion="$(curl -s https://broth.itch.zone/itch-setup/linux-amd64/LATEST)"
+    update-source-version ${finalAttrs.pname} "$version"
+    update-source-version ${finalAttrs.pname} "$setupversion" --version-key=setupVersion --source-key=itch-setup
   '';
 
   meta = {
     description = "Best way to play itch.io games";
     homepage = "https://github.com/itchio/itch";
-    changelog = "https://github.com/itchio/itch/releases/tag/v${version}-canary";
+    changelog = "https://github.com/itchio/itch/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
-    platforms = lib.platforms.linux;
+    platforms = [ "x86_64-linux" ];
     sourceProvenance = [ lib.sourceTypes.binaryBytecode ];
     maintainers = with lib.maintainers; [ pasqui23 ];
     mainProgram = "itch";

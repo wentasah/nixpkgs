@@ -4,22 +4,19 @@
   async-timeout,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
   setuptools,
 }:
 
 buildPythonPackage rec {
   pname = "pyemby";
-  version = "1.10";
+  version = "1.11";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "mezz64";
     repo = "pyemby";
     tag = version;
-    hash = "sha256-+A/SNMCUqo9TwWsQXwOKJCqmYhbilIdHYazLNQY+NkU=";
+    hash = "sha256-zKqeJwQ/MG5TzZ0WzYSRsSlFd5u0R0sAQmSEi5x+BNE=";
   };
 
   build-system = [ setuptools ];
@@ -34,10 +31,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pyemby" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python library to interface with the Emby API";
     homepage = "https://github.com/mezz64/pyemby";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
 }

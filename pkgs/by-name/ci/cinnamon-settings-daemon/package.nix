@@ -8,21 +8,20 @@
   gtk3,
   lcms2,
   libcanberra-gtk3,
-  libgnomekbd,
   libnotify,
-  libxklavier,
   wrapGAppsHook3,
   pkg-config,
   lib,
   stdenv,
-  systemd,
+  systemdLibs,
   upower,
-  dconf,
   cups,
   polkit,
   librsvg,
   libwacom,
-  xorg,
+  libxi,
+  libxext,
+  libx11,
   fontconfig,
   tzdata,
   nss,
@@ -31,20 +30,16 @@
   ninja,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cinnamon-settings-daemon";
-  version = "6.4.3";
+  version = "6.8.4";
 
   src = fetchFromGitHub {
     owner = "linuxmint";
-    repo = pname;
-    rev = version;
-    hash = "sha256-L7+OgymYoYBdprw66RW8tiGA7XGWjTBpDpXhli8Fjoo=";
+    repo = "cinnamon-settings-daemon";
+    tag = finalAttrs.version;
+    hash = "sha256-u5kP5sPhLdsblc/fAwNHMHLjCBE2xxQCkCT6wNx2npA=";
   };
-
-  patches = [
-    ./csd-backlight-helper-fix.patch
-  ];
 
   buildInputs = [
     cinnamon-desktop
@@ -54,20 +49,16 @@ stdenv.mkDerivation rec {
     gsettings-desktop-schemas
     lcms2
     libcanberra-gtk3
-    libgnomekbd
     libnotify
-    libxklavier
-    systemd
+    systemdLibs
     upower
-    dconf
     cups
     polkit
     librsvg
     libwacom
-    xorg.libXext
-    xorg.libX11
-    xorg.libXi
-    xorg.libXfixes
+    libxext
+    libx11
+    libxi
     fontconfig
     nss
     libgudev
@@ -94,17 +85,11 @@ stdenv.mkDerivation rec {
     ln -s ${cinnamon-translations}/share/locale $out/share/locale
   '';
 
-  # So the polkit policy can reference /run/current-system/sw/bin/cinnamon-settings-daemon/csd-backlight-helper
-  postFixup = ''
-    mkdir -p $out/bin/cinnamon-settings-daemon
-    ln -s $out/libexec/csd-backlight-helper $out/bin/cinnamon-settings-daemon/csd-backlight-helper
-  '';
-
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/linuxmint/cinnamon-settings-daemon";
     description = "Settings daemon for the Cinnamon desktop";
-    license = licenses.gpl2;
-    platforms = platforms.linux;
-    maintainers = teams.cinnamon.members;
+    license = lib.licenses.gpl2;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.cinnamon ];
   };
-}
+})

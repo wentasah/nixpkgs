@@ -4,36 +4,32 @@
   fetchFromGitHub,
   pkg-config,
   rustup,
-  openssl,
-  stdenv,
+  aws-lc,
   makeWrapper,
-  gitUpdater,
+  nix-update-script,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cargo-msrv";
-  version = "0.17.1";
+  version = "0.19.6";
 
   src = fetchFromGitHub {
     owner = "foresterre";
-    repo = pname;
-    tag = "v${version}";
-    sha256 = "sha256-cRdnx9K+EkVEKtPxQk+gXK6nkgkpWhpYij/5e7pFzMU=";
+    repo = "cargo-msrv";
+    tag = "v${finalAttrs.version}";
+    sha256 = "sha256-K8IaDPMZg2IxHesZXonM1Wh7XmAQfGjvwD1X5W2TwYc=";
   };
 
-  cargoHash = "sha256-Hs/bdDpJFQ0w+Ds2L5at06Sw3F+5bXu5HU798gR9/9Q=";
+  cargoHash = "sha256-I5X6Mkqy/0cXvpO1NtQrr7Tlpxmp9NIuvVGp3C9/XfU=";
 
-  passthru = {
-    updateScript = gitUpdater {
-      rev-prefix = "v";
-      ignoredVersions = ".(rc|beta).*";
-    };
+  passthru.updateScript = nix-update-script {
+    extraArgs = [ "--version-regex=^v([0-9.]+)$" ];
   };
 
   # Integration tests fail
   doCheck = false;
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ openssl ];
+  buildInputs = [ aws-lc ];
 
   nativeBuildInputs = [
     pkg-config
@@ -45,17 +41,20 @@ rustPlatform.buildRustPackage rec {
     wrapProgram $out/bin/cargo-msrv --prefix PATH : ${lib.makeBinPath [ rustup ]};
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Cargo subcommand \"msrv\": assists with finding your minimum supported Rust version (MSRV)";
     mainProgram = "cargo-msrv";
     homepage = "https://github.com/foresterre/cargo-msrv";
-    license = with licenses; [
-      asl20 # or
-      mit
-    ];
-    maintainers = with maintainers; [
+    license =
+      with lib.licenses;
+      OR [
+        asl20
+        mit
+      ];
+    maintainers = with lib.maintainers; [
       otavio
       matthiasbeyer
+      chrjabs
     ];
   };
-}
+})

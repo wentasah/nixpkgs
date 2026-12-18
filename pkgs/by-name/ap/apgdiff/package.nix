@@ -23,7 +23,7 @@ maven.buildMavenPackage rec {
       src/main/resources/cz/startnet/utils/pgdiff/Resources.properties
   '';
 
-  mvnHash = "sha256-zJQirS8sVqHKZsBukEOf7ox5IeiAVOP6wEHWb4CAyxc=";
+  mvnHash = "sha256-xfXD/YnK3v++YJA6EJC/F7xz6G4J65gyB1Kf50Jsug4=";
 
   nativeBuildInputs = [ makeWrapper ];
 
@@ -36,12 +36,12 @@ maven.buildMavenPackage rec {
       --add-flags "-jar $out/lib/apgdiff.jar"
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Another PostgreSQL diff tool";
     mainProgram = "apgdiff";
     homepage = "https://apgdiff.com";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     inherit (jre.meta) platforms;
-    maintainers = [ maintainers.misterio77 ];
+    maintainers = [ lib.maintainers.misterio77 ];
   };
 }

@@ -4,26 +4,26 @@
   python3,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "terraform-compliance";
-  version = "1.3.49";
-  format = "setuptools";
+  version = "1.16.0";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "terraform-compliance";
     repo = "cli";
-    tag = version;
-    hash = "sha256-wg9n7x7KDqFecZZVmJwpE1kP0eKt1Gmld6XEcavcyU0=";
+    tag = finalAttrs.version;
+    hash = "sha256-QpRWRQ2BsJEwdQ+8i1NyvpGF8zx/PrzVdGV+ZWR50pU=";
   };
 
-  postPatch = ''
-    substituteInPlace setup.py \
-      --replace "IPython==7.16.1" "IPython" \
-      --replace "diskcache==5.1.0" "diskcache>=5.1.0" \
-      --replace "radish-bdd==0.13.1" "radish-bdd" \
-  '';
+  build-system = with python3.pkgs; [ setuptools ];
 
-  propagatedBuildInputs = with python3.pkgs; [
+  pythonRelaxDeps = [
+    "radish-bdd"
+    "IPython"
+  ];
+
+  dependencies = with python3.pkgs; [
     diskcache
     emoji
     filetype
@@ -40,6 +40,7 @@ python3.pkgs.buildPythonApplication rec {
 
   nativeCheckInputs = with python3.pkgs; [
     pytestCheckHook
+    ddt
   ];
 
   disabledTests = [
@@ -51,15 +52,15 @@ python3.pkgs.buildPythonApplication rec {
     "terraform_compliance"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "BDD test framework for terraform";
     mainProgram = "terraform-compliance";
     homepage = "https://github.com/terraform-compliance/cli";
-    changelog = "https://github.com/terraform-compliance/cli/releases/tag/${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    changelog = "https://github.com/terraform-compliance/cli/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       kalbasit
       kashw2
     ];
   };
-}
+})

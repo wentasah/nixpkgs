@@ -1,27 +1,64 @@
-{ lib
-, fetchFromGitHub
-, php
-, nixosTests
-, nix-update-script
-, dataDir ? "/var/lib/pixelfed"
-, runtimeDir ? "/run/pixelfed"
+{
+  lib,
+  fetchFromGitHub,
+  fetchpatch2,
+  php,
+  nixosTests,
+  nix-update-script,
+  dataDir ? "/var/lib/pixelfed",
+  runtimeDir ? "/run/pixelfed",
 }:
-
-php.buildComposerProject (finalAttrs: {
+let
+  # Ensure php extensions
+  # https://github.com/pixelfed/pixelfed/blob/dev/app/Console/Commands/Installer.php#L135-L147
+  phpPackage = php.buildEnv {
+    extensions =
+      { enabled, all }:
+      enabled
+      ++ (with all; [
+        bcmath
+        ctype
+        curl
+        mbstring
+        gd
+        intl
+        zip
+        redis
+        imagick
+        ffi
+      ]);
+  };
+in
+phpPackage.buildComposerProject2 (finalAttrs: {
   pname = "pixelfed";
-  version = "0.12.3";
+  version = "0.15.2";
 
   src = fetchFromGitHub {
     owner = "pixelfed";
     repo = "pixelfed";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-CKjqnxp7p2z/13zfp4HQ1OAmaoUtqBKS6HFm6TV8Jwg=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-50SjsCPCNmErBfAe0dYl0bpaWoJ3v2qikABcpCgEkmQ=";
   };
 
-  vendorHash = "sha256-zjIjGkR9MCnjRho/ViqZ5EbS9MJ7OQ1kkg93jBssuZU=";
+  patches = [
+    # https://github.com/NixOS/nixpkgs/issues/599352
+    (fetchpatch2 {
+      name = "CVE-2026-144668_matches-actor-url-concern.patch";
+      url = "https://github.com/pixelfed/pixelfed/commit/d9d2a9d2e6891f6c1269da9c9c4051676e4c7098.patch?full_index=1";
+      hash = "sha256-5Ob6CcDD4f8lcaCoGj7WU9ZfW2DInDCXqu9xM99RvJM=";
+    })
+    (fetchpatch2 {
+      name = "CVE-2026-144668_update-deleteWorker-job.patch";
+      url = "https://github.com/pixelfed/pixelfed/commit/a782bba6363838a04883de8685499576ad8ba3ce.patch?full_index=1";
+      hash = "sha256-44gzxWCdGYA9ndfqpZBDzbpz7dJnwzrAduK0vO5SAw4=";
+    })
+  ];
+
+  vendorHash = "sha256-QCfbArftb6+SZXsvaDET/IyyyaSV+HosU9ckBrnnm3s=";
 
   postInstall = ''
-    mv "$out/share/php/${finalAttrs.pname}"/* $out
+    chmod -R u+w $out/share
+    mv "$out/share/php/pixelfed"/* $out
     rm -R $out/bootstrap/cache
     # Move static contents for the NixOS module to pick it up, if needed.
     mv $out/bootstrap $out/bootstrap-static
@@ -34,15 +71,16 @@ php.buildComposerProject (finalAttrs: {
   '';
 
   passthru = {
-    tests = { inherit (nixosTests) pixelfed; };
+    inherit phpPackage;
+    tests = { inherit (nixosTests.pixelfed) standard; };
     updateScript = nix-update-script { };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Federated image sharing platform";
-    license = licenses.agpl3Only;
+    license = lib.licenses.agpl3Only;
     homepage = "https://pixelfed.org/";
-    maintainers = [ ];
+    teams = with lib.teams; [ ngi ];
     platforms = php.meta.platforms;
   };
 })

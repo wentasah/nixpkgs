@@ -3,29 +3,30 @@
   buildPythonPackage,
   fetchPypi,
   llama-index-core,
+  llama-index-embeddings-openai,
   llama-index-readers-file,
-  poetry-core,
-  pythonOlder,
+  hatchling,
   s3fs,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "llama-index-readers-s3";
-  version = "0.4.0";
+  version = "0.8.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchPypi {
     pname = "llama_index_readers_s3";
-    inherit version;
-    hash = "sha256-oCXpLZyIrZKNNDg8hkEh5xxXEqz7B1hLjE5OUwEIozg=";
+    inherit (finalAttrs) version;
+    hash = "sha256-9/9mOW4TivdnpCOs4n7U25f2YexKVy0dPQioZ0hgQak=";
   };
 
-  build-system = [ poetry-core ];
+  pythonRelaxDeps = [ "llama-index-embeddings-openai" ];
+
+  build-system = [ hatchling ];
 
   dependencies = [
     llama-index-core
+    llama-index-embeddings-openai
     llama-index-readers-file
     s3fs
   ];
@@ -35,10 +36,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "llama_index.readers.s3" ];
 
-  meta = with lib; {
+  meta = {
     description = "LlamaIndex Readers Integration for S3";
     homepage = "https://github.com/run-llama/llama_index/tree/main/llama-index-integrations/readers/llama-index-readers-s3";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

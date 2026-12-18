@@ -5,23 +5,23 @@
   nixosTests,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "writefreely";
-  version = "0.15.1";
+  version = "0.17.3";
 
   src = fetchFromGitHub {
     owner = "writefreely";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-Qr31XSbAckLElD81yxD+K7tngWECQ+wyuESC+biAbyw=";
+    repo = "writefreely";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-XeLpPe5RKyMAzfl5JV6J1VzNXivXFM/Gd3HoFPNcyvQ=";
   };
 
-  vendorHash = "sha256-HmEh8WmKbdAimvzsAiaXcqSXoU1DJx06+s1EH1JZmwo=";
+  vendorHash = "sha256-KQRd5KvtBIqsvtBC5i2Rje4fVPu1ZsHLkH736H5WTPE=";
 
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/writefreely/writefreely.softwareVer=${version}"
+    "-X github.com/writefreely/writefreely.softwareVer=${finalAttrs.version}"
   ];
 
   tags = [ "sqlite" ];
@@ -32,11 +32,11 @@ buildGoModule rec {
     inherit (nixosTests) writefreely;
   };
 
-  meta = with lib; {
+  meta = {
     description = "Build a digital writing community";
     homepage = "https://github.com/writefreely/writefreely";
-    license = licenses.agpl3Only;
-    maintainers = with maintainers; [ soopyc ];
+    license = lib.licenses.agpl3Only;
+    maintainers = with lib.maintainers; [ soopyc ];
     mainProgram = "writefreely";
   };
-}
+})

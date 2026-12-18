@@ -1,47 +1,45 @@
 {
   lib,
-  rustPlatform,
+  aws-lc,
   fetchFromGitHub,
   installShellFiles,
-  pkg-config,
+  nix-update-script,
   openssl,
-  stdenv,
-  darwin,
+  pkg-config,
+  rustPlatform,
+  rustfmt,
+  sqlite,
+  versionCheckHook,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "findomain";
-  version = "9.0.3";
+  version = "11.0.0";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "findomain";
-    repo = pname;
-    tag = version;
-    hash = "sha256-M6i62JI4HjaM0C2rSK8P5O19JeugFP5xIy1E6vE8KP4=";
+    repo = "findomain";
+    tag = finalAttrs.version;
+    hash = "sha256-rFEBvbX/mC7D3RyYNqZs5ikqKS14ObUJbDX5bYmPsEU=";
   };
 
-  cargoLock = {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "fhc-0.7.1" = "sha256-gSAwpuVL+5vLkHTsh60qyza7IoxgUWBQcWl2N7md51s=";
-      "headless_chrome-0.9.0" = "sha256-0BMm0tmCbUL1BSdD6rJLG735FYJsmkSrPQBs2zWx414=";
-      "rusolver-0.9.1" = "sha256-84qe/A+FN8Q+r8tk0waOq+sBgnDpG9bwoQI+K5pE4Wc=";
-      "trust-dns-proto-0.20.4" = "sha256-+oAjyyTXbKir8e5kn8CUmQy5qmzQ47ryvBBdZtzj1TY=";
-    };
-  };
+  cargoHash = "sha256-foEngHn/TAuOkkIwI258mEu23bSU4UYgEDSxNQIBPGc=";
 
   nativeBuildInputs = [
     installShellFiles
     pkg-config
+    rustfmt
   ];
 
-  buildInputs =
-    [
-      openssl
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk.frameworks.SystemConfiguration
-    ];
+  buildInputs = [
+    aws-lc
+    openssl
+    sqlite
+  ];
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
 
   env = {
     OPENSSL_NO_VENDOR = true;
@@ -51,15 +49,16 @@ rustPlatform.buildRustPackage rec {
     installManPage findomain.1
   '';
 
-  meta = with lib; {
+  doInstallCheck = true;
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Fastest and cross-platform subdomain enumerator";
     homepage = "https://github.com/Findomain/Findomain";
-    changelog = "https://github.com/Findomain/Findomain/releases/tag/${version}";
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [
-      Br1ght0ne
-      figsoda
-    ];
+    changelog = "https://github.com/Findomain/Findomain/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [ fab ];
     mainProgram = "findomain";
   };
-}
+})

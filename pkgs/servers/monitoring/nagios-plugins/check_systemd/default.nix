@@ -6,14 +6,14 @@
 
 python3Packages.buildPythonApplication rec {
   pname = "check-systemd";
-  version = "4.1.0";
+  version = "5.0.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Josef-Friedrich";
     repo = "check_systemd";
     tag = "v${version}";
-    hash = "sha256-1e1WtWRTmOxozuOP2ndfsozuiy9LCT/Lsvb+yKH+8eY=";
+    hash = "sha256-i9lMF8SZwTxVCQaHQcEWqdKiOQ4ghcp5H/S+frfZXRw=";
   };
 
   postPatch = ''
@@ -42,7 +42,7 @@ python3Packages.buildPythonApplication rec {
     changelog = "https://github.com/Josef-Friedrich/check_systemd/releases";
     description = "Nagios / Icinga monitoring plugin to check systemd for failed units";
     homepage = "https://github.com/Josef-Friedrich/check_systemd";
-    license = lib.licenses.lgpl2Only;
+    license = lib.licenses.lgpl21Only;
     mainProgram = "check_systemd";
     maintainers = with lib.maintainers; [ symphorien ];
     platforms = lib.platforms.linux;

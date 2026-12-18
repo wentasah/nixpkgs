@@ -2,50 +2,53 @@
   lib,
   stdenv,
   buildPythonPackage,
-  fetchPypi,
-  fetchpatch,
+  fetchFromGitHub,
   pytestCheckHook,
-  pythonOlder,
 
-  cython_0,
+  # build deps
+  cython,
+  meson-python,
+  pkg-config,
+
+  # runtime deps
   geos,
   numpy,
   oldest-supported-numpy,
-  setuptools,
-  wheel,
 }:
 
 buildPythonPackage rec {
   pname = "shapely";
-  version = "2.0.6";
+  version = "2.2.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-mX9hWbFIQFnsI5ysqlNGf9i1Vk2r4YbNhKwpRGY7C/Y=";
+  src = fetchFromGitHub {
+    owner = "shapely";
+    repo = "shapely";
+    tag = version;
+    hash = "sha256-ddBbNAahYK1/+VtCYVqjrhOfRAtZERv7axTHrYlYBfA=";
   };
 
-  patches = [
-    # fixes build error with GCC 14
-    (fetchpatch {
-      url = "https://github.com/shapely/shapely/commit/05455886750680728dc751dc5888cd02086d908e.patch";
-      hash = "sha256-YnmiWFfjHHFZCxrmabBINM4phqfLQ+6xEc30EoV5d98=";
-    })
+  # Add missing version file; shapely reports unknown version otherwise
+  postPatch = ''
+    cat > _version.py <<EOF
+    __version__ = "${version}"
+    __git_version__ = "${src.tag}"
+    EOF
+  '';
+
+  nativeBuildInputs = [ pkg-config ];
+
+  build-system = [
+    meson-python
+    cython
   ];
 
-  nativeBuildInputs = [
-    cython_0
-    geos # for geos-config
+  buildInputs = [
     oldest-supported-numpy
-    setuptools
-    wheel
+    geos
   ];
 
-  buildInputs = [ geos ];
-
-  propagatedBuildInputs = [ numpy ];
+  dependencies = [ numpy ];
 
   nativeCheckInputs = [ pytestCheckHook ];
 
@@ -55,7 +58,7 @@ buildPythonPackage rec {
     cd $out
   '';
 
-  disabledTests = lib.optionals (stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64) [
+  disabledTests = lib.optionals stdenv.hostPlatform.isDarwin [
     # FIXME(lf-): these logging tests are broken, which is definitely our
     # fault. I've tried figuring out the cause and failed.
     #
@@ -68,11 +71,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "shapely" ];
 
-  meta = with lib; {
-    changelog = "https://github.com/shapely/shapely/blob/${version}/CHANGES.txt";
+  meta = {
+    changelog = "https://github.com/shapely/shapely/blob/${src.tag}/CHANGES.txt";
     description = "Manipulation and analysis of geometric objects";
     homepage = "https://github.com/shapely/shapely";
-    license = licenses.bsd3;
-    maintainers = teams.geospatial.members;
+    license = lib.licenses.bsd3;
+    teams = [ lib.teams.geospatial ];
   };
 }

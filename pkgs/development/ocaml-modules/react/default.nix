@@ -14,7 +14,7 @@ stdenv.mkDerivation rec {
 
   src = fetchurl {
     url = "https://erratique.ch/software/react/releases/react-${version}.tbz";
-    sha256 = "sha256-xK3TFdbx8VPRFe58qN1gwSZf9NQIwmYSX8tRJP0ij5k=";
+    hash = "sha256-xK3TFdbx8VPRFe58qN1gwSZf9NQIwmYSX8tRJP0ij5k=";
   };
 
   nativeBuildInputs = [
@@ -28,14 +28,12 @@ stdenv.mkDerivation rec {
 
   inherit (topkg) buildPhase installPhase;
 
-  meta = with lib; {
+  meta = {
     homepage = "https://erratique.ch/software/react";
     description = "Applicative events and signals for OCaml";
-    license = licenses.bsd3;
+    license = lib.licenses.bsd3;
     inherit (ocaml.meta) platforms;
-    maintainers = with maintainers; [
-      maggesi
-      vbmithr
+    maintainers = with lib.maintainers; [
       gal_bolle
     ];
   };

@@ -16,11 +16,12 @@
   docbook_xml_dtd_45,
   docbook-xsl-nons,
   glib,
-  systemd,
+  systemdLibs,
   polkit,
+  udevCheckHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "bolt";
   version = "0.9.8";
 
@@ -28,7 +29,7 @@ stdenv.mkDerivation rec {
     domain = "gitlab.freedesktop.org";
     owner = "bolt";
     repo = "bolt";
-    rev = version;
+    tag = finalAttrs.version;
     hash = "sha256-sDPipSIT2MJMdsOjOQSB+uOe6KXzVnyAqcQxPPr2NsU=";
   };
 
@@ -56,11 +57,12 @@ stdenv.mkDerivation rec {
     ninja
     pkg-config
     glib
+    udevCheckHook
   ];
 
   buildInputs = [
     polkit
-    systemd
+    systemdLibs
   ];
 
   preCheck = ''
@@ -86,15 +88,19 @@ stdenv.mkDerivation rec {
     "-Dlocalstatedir=/var"
   ];
 
-  PKG_CONFIG_SYSTEMD_SYSTEMDSYSTEMUNITDIR = "${placeholder "out"}/lib/systemd/system";
-  PKG_CONFIG_UDEV_UDEVDIR = "${placeholder "out"}/lib/udev";
+  doInstallCheck = true;
 
-  meta = with lib; {
+  env = {
+    PKG_CONFIG_SYSTEMD_SYSTEMDSYSTEMUNITDIR = "${placeholder "out"}/lib/systemd/system";
+    PKG_CONFIG_UDEV_UDEVDIR = "${placeholder "out"}/lib/udev";
+  };
+
+  meta = {
     description = "Thunderbolt 3 device management daemon";
     mainProgram = "boltctl";
     homepage = "https://gitlab.freedesktop.org/bolt/bolt";
-    license = licenses.lgpl21Plus;
-    maintainers = with maintainers; [ callahad ];
-    platforms = platforms.linux;
+    license = lib.licenses.lgpl21Plus;
+    maintainers = [ ];
+    platforms = lib.platforms.linux;
   };
-}
+})

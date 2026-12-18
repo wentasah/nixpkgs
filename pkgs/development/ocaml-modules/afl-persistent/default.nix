@@ -15,8 +15,8 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "stedolan";
     repo = "ocaml-${pname}";
-    rev = "v${version}";
-    sha256 = "06yyds2vcwlfr2nd3gvyrazlijjcrd1abnvkfpkaadgwdw3qam1i";
+    tag = "v${version}";
+    hash = "sha256-MVSFB2/8NaXmdXPbpULLTMpIv8p+v9GsyI5ytoVu3hs=";
   };
 
   strictDeps = true;
@@ -42,10 +42,10 @@ stdenv.mkDerivation rec {
   doCheck = true;
   checkPhase = "./_build/test && ./_build/test2";
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/stedolan/ocaml-afl-persistent";
-    description = "persistent-mode afl-fuzz for ocaml";
-    license = licenses.mit;
-    maintainers = [ maintainers.sternenseemann ];
+    description = "Persistent-mode afl-fuzz for ocaml";
+    license = lib.licenses.mit;
+    maintainers = [ lib.maintainers.sternenseemann ];
   };
 }

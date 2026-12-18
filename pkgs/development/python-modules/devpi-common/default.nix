@@ -1,57 +1,74 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
+  nix-update-script,
+
+  # build-system
+  setuptools,
+
+  # dependencies
   lazy,
   packaging-legacy,
-  pytestCheckHook,
-  pythonOlder,
   requests,
-  setuptools-changelog-shortener,
-  setuptools,
-  tomli,
-  nix-update-script,
+
+  # tests
+  pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "devpi-common";
-  version = "4.0.4";
+  version = "4.1.2";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
-  src = fetchPypi {
-    pname = "devpi_common";
-    inherit version;
-    hash = "sha256-I1oKmkXJblTGC6a6L3fYVs+Q8aacG+6UmIfp7cA6Qcw=";
+  src = fetchFromGitHub {
+    owner = "devpi";
+    repo = "devpi";
+    tag = "common-${finalAttrs.version}";
+    hash = "sha256-QDs3Ue4F5NzkqvB44R9PXctcMh1+2+CNING1l4yG2MU=";
   };
+
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail '"setuptools_changelog_shortener",' ""
+  '';
+
+  sourceRoot = "${finalAttrs.src.name}/common";
 
   build-system = [
     setuptools
-    setuptools-changelog-shortener
   ];
 
   dependencies = [
     lazy
     packaging-legacy
     requests
-    tomli
   ];
 
-  nativeCheckInputs = [ pytestCheckHook ];
+  nativeCheckInputs = [
+    pytestCheckHook
+  ];
 
   pythonImportsCheck = [ "devpi_common" ];
 
-  passthru.updateScript = nix-update-script { };
+  passthru.skipBulkUpdate = true;
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "common-[0-9.]+"
+    ];
+  };
+
+  meta = {
     homepage = "https://github.com/devpi/devpi";
     description = "Utilities jointly used by devpi-server and devpi-client";
-    changelog = "https://github.com/devpi/devpi/blob/common-${version}/common/CHANGELOG";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    changelog = "https://github.com/devpi/devpi/blob/common-${finalAttrs.version}/common/CHANGELOG";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      confus
       lewo
       makefu
     ];
   };
-}
+})

@@ -38,6 +38,7 @@ let
       # Unfortunately, dotnet has no method for doing this automatically.
       # If unset, all executables in the projects root will get installed. This may cause bloat!
       executables ? null,
+      dontPublish ? false,
       # Packs a project as a `nupkg`, and installs it to `$out/share`. If set to `true`, the derivation can be used as a dependency for another dotnet project by adding it to `projectReferences`.
       packNupkg ? false,
       # The packages project file, which contains instructions on how to compile it. This can be an array of multiple project files as well.
@@ -98,13 +99,7 @@ let
         else
           dotnet-sdk.meta.platforms;
 
-      inherit (callPackage ./hooks { inherit dotnet-sdk dotnet-runtime; })
-        dotnetConfigureHook
-        dotnetBuildHook
-        dotnetCheckHook
-        dotnetInstallHook
-        dotnetFixupHook
-        ;
+      hook = callPackage ./hook { inherit dotnet-runtime; };
 
       inherit (dotnetCorePackages) systemToDotnetRid;
     in
@@ -124,11 +119,17 @@ let
       dotnetSelfContainedBuild = selfContainedBuild;
       dotnetUseAppHost = useAppHost;
 
+      # https://github.com/microsoft/vstest/issues/16758
+      dotnetTestFlags =
+        lib.optional (
+          stdenvNoCC.buildPlatform.isDarwin && finalAttrs.__darwinAllowLocalNetworking or false
+        ) "--environment:DOTNET_SYSTEM_NET_DISABLEIPV6=1"
+        ++ dotnetTestFlags;
+
       inherit
         enableParallelBuilding
         dotnetRestoreFlags
         dotnetBuildFlags
-        dotnetTestFlags
         dotnetInstallFlags
         dotnetPackFlags
         dotnetFlags
@@ -140,11 +141,7 @@ let
         ;
 
       nativeBuildInputs = args.nativeBuildInputs or [ ] ++ [
-        dotnetConfigureHook
-        dotnetBuildHook
-        dotnetCheckHook
-        dotnetInstallHook
-        dotnetFixupHook
+        hook
 
         cacert
         makeWrapper

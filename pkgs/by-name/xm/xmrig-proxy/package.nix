@@ -6,17 +6,18 @@
   libuv,
   libmicrohttpd,
   openssl,
+  versionCheckHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "xmrig-proxy";
-  version = "6.22.0";
+  version = "6.27.0";
 
   src = fetchFromGitHub {
     owner = "xmrig";
     repo = "xmrig-proxy";
-    rev = "v${version}";
-    hash = "sha256-qRn/FiYvogGFUIUj3CojtfO6fXRZghH+bgRP+ysI6mc=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-D+DViIrS23jr45D0TchIGlNOBFx1yKXmOeAFM3Iw7Uc=";
   };
 
   postPatch = ''
@@ -45,11 +46,15 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
 
-  meta = with lib; {
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+
+  meta = {
+    changelog = "https://github.com/xmrig/xmrig-proxy/blob/v${finalAttrs.version}/CHANGELOG.md";
     description = "Monero (XMR) Stratum protocol proxy";
     mainProgram = "xmrig-proxy";
     homepage = "https://github.com/xmrig/xmrig-proxy";
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [ aij ];
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [ kamadorueda ];
   };
-}
+})

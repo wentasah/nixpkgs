@@ -6,22 +6,31 @@
   autoreconfHook,
   enablePsm2 ? (stdenv.hostPlatform.isx86_64 && stdenv.hostPlatform.isLinux),
   libpsm2,
-  enableOpx ? (stdenv.hostPlatform.isx86_64 && stdenv.hostPlatform.isLinux),
+  enableOpx ? (stdenv.hostPlatform.isx86_64 && stdenv.hostPlatform.isLinux && !cudaSupport),
   libuuid,
   numactl,
+  rdma-core,
+  enableEfa ? stdenv.hostPlatform.isLinux,
+  config,
+  cudaSupport ? config.cudaSupport,
+  cudaPackages,
+  versionCheckHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "libfabric";
-  version = "2.0.0";
+  version = "2.7.0";
 
   enableParallelBuilding = true;
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   src = fetchFromGitHub {
     owner = "ofiwg";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-W86hsxhbaUbB1sb0l1J0e/9IBnc5eZLQ1m4/SuyXZG0=";
+    repo = "libfabric";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-YDqCgRW+ZJSyf6+9aZebVEA5SAQHMwxofwuYkfGhT4M=";
   };
 
   outputs = [
@@ -40,21 +49,37 @@ stdenv.mkDerivation rec {
       libuuid
       numactl
     ]
-    ++ lib.optionals enablePsm2 [ libpsm2 ];
+    ++ lib.optionals enablePsm2 [ libpsm2 ]
+    ++ lib.optionals enableEfa [ rdma-core ]
+    ++ lib.optionals cudaSupport (
+      with cudaPackages;
+      [
+        cuda_cudart
+        cuda_nvml_dev
+      ]
+      ++ lib.optionals (cudaOlder "13.0") [ (lib.getInclude cuda_nvcc) ]
+    );
 
   configureFlags = [
-    (if enablePsm2 then "--enable-psm2=${libpsm2}" else "--disable-psm2")
-    (if enableOpx then "--enable-opx" else "--disable-opx")
+    (lib.enableFeatureAs enablePsm2 "psm2" libpsm2)
+    (lib.enableFeature enableOpx "opx")
+    (lib.enableFeature enableEfa "efa")
+    (lib.enableFeature cudaSupport "cuda-dlopen")
+    (lib.withFeatureAs cudaSupport "cuda" (lib.getDev cudaPackages.cuda_cudart))
   ];
 
-  meta = with lib; {
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+
+  meta = {
     homepage = "https://ofiwg.github.io/libfabric/";
     description = "Open Fabric Interfaces";
-    license = with licenses; [
+    license = with lib.licenses; [
       gpl2
       bsd2
     ];
-    platforms = platforms.all;
-    maintainers = [ maintainers.bzizou ];
+    platforms = lib.platforms.all;
+    maintainers = [ lib.maintainers.bzizou ];
+    mainProgram = "fi_info";
   };
-}
+})

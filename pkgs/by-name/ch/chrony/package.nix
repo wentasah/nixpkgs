@@ -5,20 +5,19 @@
   pkg-config,
   gnutls,
   libedit,
-  texinfo,
   libcap,
   libseccomp,
   pps-tools,
   nixosTests,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "chrony";
-  version = "4.6.1";
+  version = "4.9";
 
   src = fetchurl {
-    url = "https://chrony-project.org/releases/${pname}-${version}.tar.gz";
-    hash = "sha256-Vx/3P78K4wl/BgTsouALHYuy6Rr/4aNJR4X/IdYZnFw=";
+    url = "https://chrony-project.org/releases/chrony-${finalAttrs.version}.tar.gz";
+    hash = "sha256-SSTG9TAQW81bnp4zxIoq4b/YiSIshIC8QWAREO/IZNA=";
   };
 
   outputs = [
@@ -28,23 +27,22 @@ stdenv.mkDerivation rec {
 
   nativeBuildInputs = [ pkg-config ];
 
-  buildInputs =
-    [
-      gnutls
-      libedit
-      texinfo
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      libcap
-      libseccomp
-      pps-tools
-    ];
+  buildInputs = [
+    gnutls
+    libedit
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    libcap
+    libseccomp
+    pps-tools
+  ];
 
   configureFlags = [
     "--enable-ntp-signd"
     "--sbindir=$(out)/bin"
     "--chronyrundir=/run/chrony"
-  ] ++ lib.optional stdenv.hostPlatform.isLinux "--enable-scfilter";
+  ]
+  ++ lib.optional stdenv.hostPlatform.isLinux "--enable-scfilter";
 
   patches = [
     # Cleanup the installation script
@@ -62,11 +60,11 @@ stdenv.mkDerivation rec {
   enableParallelBuilding = true;
   doCheck = true;
 
-  hardeningEnable = lib.optionals (!stdenv.hostPlatform.isDarwin) [ "pie" ];
-
   passthru.tests = {
     inherit (nixosTests) chrony chrony-ptp;
   };
+
+  __darwinAllowLocalNetworking = true;
 
   meta = {
     description = "Sets your computer's clock from time servers on the Net";
@@ -82,7 +80,6 @@ stdenv.mkDerivation rec {
         illumos
       ];
     maintainers = with lib.maintainers; [
-      fpletz
       thoughtpolice
       vifino
     ];
@@ -102,4 +99,4 @@ stdenv.mkDerivation rec {
       different computer.
     '';
   };
-}
+})

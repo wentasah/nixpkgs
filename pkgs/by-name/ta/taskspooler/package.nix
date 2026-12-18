@@ -4,9 +4,10 @@
   fetchurl,
   makeWrapper,
   coreutils,
+  versionCheckHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "taskspooler";
   version = "1.0.1";
 
@@ -22,17 +23,16 @@ stdenv.mkDerivation rec {
       --replace "PREFIX?=/usr/local" "PREFIX=$out"
   '';
 
-  postFixup = ''
-    wrapProgram $out/bin/ts \
-      --set-default TS_SLOTS "$(${coreutils}/bin/nproc --all)"
-  '';
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgramArg = "-V";
+  doInstallCheck = true;
 
-  meta = with lib; {
+  meta = {
     description = "Simple single node task scheduler";
     homepage = "https://vicerveza.homeunix.net/~viric/wsgi-bin/hgweb.wsgi/ts";
-    license = licenses.gpl2Plus;
-    maintainers = [ maintainers.sheepforce ];
+    license = lib.licenses.gpl2Plus;
+    maintainers = [ lib.maintainers.sheepforce ];
     mainProgram = "ts";
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
 }

@@ -5,25 +5,25 @@
   setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "types-markdown";
-  version = "3.7.0.20240822";
+  version = "3.11.4.20261206";
   pyproject = true;
 
   src = fetchPypi {
-    pname = "types-Markdown";
-    inherit version;
-    hash = "sha256-GDVXyfT4Zb3v2PX5ajgUXDGBknHN4RHTVVfDvSBp540=";
+    pname = "types_markdown";
+    inherit (finalAttrs) version;
+    hash = "sha256-vMSVKWJYc2/Gat47VcwXkauCNNPegnJSTCUoFHIsUrw=";
   };
 
-  nativeBuildInputs = [ setuptools ];
+  build-system = [ setuptools ];
 
   pythonImportsCheck = [ "markdown-stubs" ];
 
-  meta = with lib; {
+  meta = {
     description = "Typing stubs for Markdown";
     homepage = "https://pypi.org/project/types-Markdown/";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

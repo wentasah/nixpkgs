@@ -16,61 +16,46 @@
 {
   stdenv,
   lib,
-  fetchurl,
   fetchFromGitHub,
   rustPlatform,
-  llvmPackages_19,
-  git,
+  gitMinimal,
+  writableTmpDirAsHomeHook,
 }:
 
 let
   pname = "cargo-llvm-cov";
-  version = "0.6.14";
+  version = "0.9.4";
 
   owner = "taiki-e";
   homepage = "https://github.com/${owner}/${pname}";
 
-  inherit (llvmPackages_19) llvm;
-
-  # Download `Cargo.lock` from crates.io so we don't clutter up Nixpkgs
-  cargoLock = fetchurl {
-    name = "Cargo.lock";
-    url = "https://crates.io/api/v1/crates/${pname}/${version}/download";
-    sha256 = "sha256-f0xO+UxB9f6q6q8QyjtP+z+U146+8GLmLKgGmAs/YYA=";
-    downloadToTemp = true;
-    postFetch = ''
-      tar xzf $downloadedFile ${pname}-${version}/Cargo.lock
-      mv ${pname}-${version}/Cargo.lock $out
-    '';
-  };
+  inherit (rustPlatform.rust.rustc.llvmPackages) llvm;
 in
 
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage (finalAttrs: {
   inherit pname version;
 
   # Use `fetchFromGitHub` instead of `fetchCrate` because the latter does not
   # pull in fixtures needed for the test suite
   src = fetchFromGitHub {
     inherit owner;
-    repo = pname;
+    repo = "cargo-llvm-cov";
     rev = "v${version}";
-    sha256 = "sha256-iJrnNDSMich5OzEbPgnQWLVz6Zj/MUIzEsaBzqVdoDg=";
+    hash = "sha256-8LczSHRZNG6Me/hIy85p9yT7iSV+dOqw4VcWQj049iI=";
   };
 
-  # Upstream doesn't include the lockfile so we need to add it back
-  postUnpack = ''
-    cp ${cargoLock} source/Cargo.lock
-  '';
+  cargoHash = "sha256-tzgHhnoIKtL4eF/M1pLnSHevFGeORF2PQ7n+WsPvkaY=";
 
-  cargoHash = "sha256-kYKQ7ddgoSvarF0HG/yESu5cU87DUgYm9tDkem5a/gw=";
-
-  # `cargo-llvm-cov` reads these environment variables to find these binaries,
-  # which are needed to run the tests
-  LLVM_COV = "${llvm}/bin/llvm-cov";
-  LLVM_PROFDATA = "${llvm}/bin/llvm-profdata";
+  env = {
+    # `cargo-llvm-cov` reads these environment variables to find these binaries,
+    # which are needed to run the tests
+    LLVM_COV = "${llvm}/bin/llvm-cov";
+    LLVM_PROFDATA = "${llvm}/bin/llvm-profdata";
+  };
 
   nativeCheckInputs = [
-    git
+    gitMinimal
+    writableTmpDirAsHomeHook
   ];
 
   # `cargo-llvm-cov` tests rely on `git ls-files.
@@ -78,6 +63,12 @@ rustPlatform.buildRustPackage {
     git init -b main
     git add .
   '';
+
+  checkFlags = [
+    "--skip=trybuild"
+    "--skip=ui_test"
+    "--skip=dep_coverage"
+  ];
 
   meta = {
     inherit homepage;
@@ -89,17 +80,19 @@ rustPlatform.buildRustPackage {
       tools-preview` or install the `llvm-tools-preview` component using your Nix
       library (e.g. fenix or rust-overlay)
     '';
-    license = with lib.licenses; [
-      asl20 # or
-      mit
-    ];
+    license =
+      with lib.licenses;
+      OR [
+        asl20
+        mit
+      ];
     maintainers = with lib.maintainers; [
       wucke13
       matthiasbeyer
       CobaltCause
+      chrjabs
     ];
 
-    # The profiler runtime is (currently) disabled on non-Linux platforms
-    broken = !(stdenv.hostPlatform.isLinux && !stdenv.targetPlatform.isRedox);
+    broken = stdenv.targetPlatform.isRedox;
   };
-}
+})

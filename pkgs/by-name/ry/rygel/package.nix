@@ -10,8 +10,9 @@
   gettext,
   libxml2,
   libxslt,
+  docutils,
   gobject-introspection,
-  wrapGAppsHook3,
+  wrapGAppsHook4,
   wrapGAppsNoGuiHook,
   python3,
   gdk-pixbuf,
@@ -23,13 +24,13 @@
   gst_all_1,
   libgee,
   libsoup_3,
-  libX11,
+  libx11,
   withGtk ? true,
-  gtk3,
+  gtk4,
   libmediaart,
   pipewire,
   sqlite,
-  systemd,
+  systemdLibs,
   tinysparql,
   shared-mime-info,
   gnome,
@@ -38,7 +39,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "rygel";
-  version = "0.44.1";
+  version = "46.1";
 
   # TODO: split out lib
   outputs = [
@@ -47,8 +48,8 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   src = fetchurl {
-    url = "mirror://gnome/sources/rygel/${lib.versions.majorMinor finalAttrs.version}/rygel-${finalAttrs.version}.tar.xz";
-    hash = "sha256-eyxjG4QkCNonpUJC+Agqukm9HKAgQeeeHu+6DHAJqHs=";
+    url = "mirror://gnome/sources/rygel/${lib.versions.major finalAttrs.version}/rygel-${finalAttrs.version}.tar.xz";
+    hash = "sha256-bivY1Oi9BH+e62kJFx3j5sIWHw1uKXWlddCf0UZl3oY=";
   };
 
   patches = [
@@ -64,45 +65,48 @@ stdenv.mkDerivation (finalAttrs: {
     gettext
     libxml2
     libxslt # for xsltproc
+    docutils # for rst2man
     gobject-introspection
-    (if withGtk then wrapGAppsHook3 else wrapGAppsNoGuiHook)
-    python3
+    (if withGtk then wrapGAppsHook4 else wrapGAppsNoGuiHook)
+    (python3.withPackages (ps: [
+      ps.pyyaml
+    ]))
   ];
 
-  buildInputs =
-    [
-      gdk-pixbuf
-      glib
-      gssdp_1_6
-      gupnp_1_6
-      gupnp-av
-      gupnp-dlna
-      libgee
-      libsoup_3
-      libmediaart
-      pipewire
-      # Move this to withGtk when it's not unconditionally included
-      # https://gitlab.gnome.org/GNOME/rygel/-/issues/221
-      # https://gitlab.gnome.org/GNOME/rygel/-/merge_requests/27
-      libX11
-      sqlite
-      systemd
-      tinysparql
-      shared-mime-info
-    ]
-    ++ lib.optionals withGtk [ gtk3 ]
-    ++ (with gst_all_1; [
-      gstreamer
-      gst-editing-services
-      gst-plugins-base
-      gst-plugins-good
-      gst-plugins-bad
-      gst-plugins-ugly
-    ]);
+  buildInputs = [
+    gdk-pixbuf
+    glib
+    gssdp_1_6
+    gupnp_1_6
+    gupnp-av
+    gupnp-dlna
+    libgee
+    libsoup_3
+    libmediaart
+    pipewire
+    # Move this to withGtk when it's not unconditionally included
+    # https://gitlab.gnome.org/GNOME/rygel/-/issues/221
+    # https://gitlab.gnome.org/GNOME/rygel/-/merge_requests/27
+    libx11
+    sqlite
+    systemdLibs
+    tinysparql
+    shared-mime-info
+  ]
+  ++ lib.optionals withGtk [ gtk4 ]
+  ++ (with gst_all_1; [
+    gstreamer
+    gst-editing-services
+    gst-plugins-base
+    gst-plugins-good
+    gst-plugins-bad
+    gst-plugins-ugly
+  ]);
 
   mesonFlags = [
     "-Dsystemd-user-units-dir=${placeholder "out"}/lib/systemd/user"
     "-Dapi-docs=false"
+    (lib.mesonBool "examples" false)
     "--sysconfdir=/etc"
     "-Dsysconfdir_install=${placeholder "out"}/etc"
     (lib.mesonEnable "gtk" withGtk)
@@ -117,17 +121,16 @@ stdenv.mkDerivation (finalAttrs: {
   passthru = {
     updateScript = gnome.updateScript {
       packageName = "rygel";
-      versionPolicy = "odd-unstable";
     };
     noGtk = rygel.override { withGtk = false; };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Home media solution (UPnP AV MediaServer) that allows you to easily share audio, video and pictures to other devices";
     homepage = "https://gitlab.gnome.org/GNOME/rygel";
     changelog = "https://gitlab.gnome.org/GNOME/rygel/-/blob/rygel-${finalAttrs.version}/NEWS?ref_type=tags";
-    license = licenses.lgpl21Plus;
-    maintainers = teams.gnome.members;
-    platforms = platforms.linux;
+    license = lib.licenses.lgpl21Plus;
+    teams = [ lib.teams.gnome ];
+    platforms = lib.platforms.linux;
   };
 })

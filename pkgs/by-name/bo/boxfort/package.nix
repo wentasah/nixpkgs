@@ -2,25 +2,33 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  pkg-config,
   meson,
   ninja,
   python3Packages,
+  gitMinimal,
+  testers,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "boxfort";
-  version = "0.1.4";
+  version = "0.1.9";
+
+  __structuredAttrs = true;
+  __strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "Snaipe";
     repo = "BoxFort";
-    rev = "v${version}";
-    sha256 = "jmtWTOkOlqVZ7tFya3IrQjr714Y8TzAVY5Cq+RzDuRs=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-czuMuB6Un/r+ubcaLg1uioyOGGsN6ooKs8Y44shkks4=";
   };
 
   nativeBuildInputs = [
     meson
     ninja
+    pkg-config
+    gitMinimal
   ];
 
   preConfigure = ''
@@ -36,14 +44,22 @@ stdenv.mkDerivation rec {
     "out"
   ];
 
-  meta = with lib; {
+  passthru.tests = {
+    pkg-config = testers.hasPkgConfigModules {
+      package = finalAttrs.finalPackage;
+    };
+  };
+
+  meta = {
     description = "Convenient & cross-platform sandboxing C library";
     homepage = "https://github.com/Snaipe/BoxFort";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    license = lib.licenses.mit;
+    pkgConfigModules = [ "boxfort" ];
+    maintainers = with lib.maintainers; [
+      sigmanificient
       thesola10
       Yumasi
     ];
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
-}
+})

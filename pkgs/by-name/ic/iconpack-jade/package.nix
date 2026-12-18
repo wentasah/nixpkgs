@@ -3,7 +3,6 @@
   stdenvNoCC,
   fetchFromGitHub,
   gtk3,
-  gnome-icon-theme,
   hicolor-icon-theme,
 }:
 
@@ -13,7 +12,7 @@ stdenvNoCC.mkDerivation rec {
 
   src = fetchFromGitHub {
     owner = "madmaxms";
-    repo = pname;
+    repo = "iconpack-jade";
     rev = "v${version}";
     sha256 = "0pwz3l5i93s84iwkn1jq8a150ma96788a0n41xq2cgy00j8h8xh0";
   };
@@ -21,7 +20,6 @@ stdenvNoCC.mkDerivation rec {
   nativeBuildInputs = [ gtk3 ];
 
   propagatedBuildInputs = [
-    gnome-icon-theme
     hicolor-icon-theme
   ];
 
@@ -31,16 +29,19 @@ stdenvNoCC.mkDerivation rec {
     mkdir -p $out/share/icons
     cp -a Jade* $out/share/icons
 
+    # Upstream (unmaintained since 2021) ships symlinks to icons that don't exist
+    find $out/share/icons -xtype l -delete
+
     for theme in $out/share/icons/*; do
       gtk-update-icon-cache $theme
     done
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Icon pack based upon Faenza and Mint-X";
     homepage = "https://github.com/madmaxms/iconpack-jade";
-    license = licenses.gpl3Only;
-    platforms = platforms.linux;
-    maintainers = [ maintainers.romildo ];
+    license = lib.licenses.gpl3Only;
+    platforms = lib.platforms.linux;
+    maintainers = [ lib.maintainers.romildo ];
   };
 }

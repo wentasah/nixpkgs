@@ -2,38 +2,36 @@
   lib,
   fetchFromGitHub,
   rustPlatform,
-  testers,
-  tuxedo-rs,
+  versionCheckHook,
 }:
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tuxedo-rs";
-  version = "0.3.1";
+  version = "0.3.2";
 
   # NOTE: This src is shared with tailor-gui.
   # When updating, the tailor-gui.cargoDeps hash needs to be updated.
   src = fetchFromGitHub {
     owner = "AaronErhardt";
     repo = "tuxedo-rs";
-    rev = "tailor-v${version}";
-    hash = "sha256-+NzwUs8TZsA0us9hI1UmEKdiOo9IqTRmTOHs4xmC7MY=";
+    rev = "tailor-v${finalAttrs.version}";
+    hash = "sha256-Ma5HEZqtGVcqUOU7lkjUX/Thr0X4zbMWqIizZuC04xk=";
   };
 
   # Some of the tests are impure and rely on files in /etc/tailord
   doCheck = false;
 
-  cargoHash = "sha256-HtyCKQ0xDIXevgr4FAnVJcDI8G6vR9fLHFghe9+ADiU=";
+  cargoHash = "sha256-jQoW4rwP/5q4PdEQ0ln/Hzn+XQcz5xI1LoWGFbuAGBo=";
 
-  passthru.tests.version = testers.testVersion {
-    package = tuxedo-rs;
-    command = "${meta.mainProgram} --version";
-    version = version;
-  };
+  nativeInstallCheckInputs = [
+    versionCheckHook
+  ];
+  versionCheckProgram = "${placeholder "out"}/bin/${finalAttrs.meta.mainProgram}";
 
   postInstall = ''
     install -Dm444 tailord/com.tux.Tailor.conf -t $out/share/dbus-1/system.d
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Rust utilities for interacting with hardware from TUXEDO Computers";
     longDescription = ''
       An alternative to the TUXEDO Control Center daemon.
@@ -43,12 +41,11 @@ rustPlatform.buildRustPackage rec {
       - tailor: CLI
     '';
     homepage = "https://github.com/AaronErhardt/tuxedo-rs";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [
-      mrcjkb
-      xaverdh
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [
+      mserajnik
     ];
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
     mainProgram = "tailor";
   };
-}
+})

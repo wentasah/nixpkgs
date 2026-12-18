@@ -4,20 +4,17 @@
   fetchPypi,
   poetry-core,
   pycryptodomex,
-  pythonOlder,
   requests,
 }:
 
 buildPythonPackage rec {
   pname = "gpsoauth";
-  version = "1.1.1";
+  version = "3.0.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchPypi {
     inherit pname version;
-    hash = "sha256-WCAu0wM5fSkntGTcleJxS///haGw+Iv2jzrWOFnr5DU=";
+    hash = "sha256-v66Ea2wxBAY+rM3yV6thxttpY+RmQVvfH3sNN2rDUBQ=";
   };
 
   nativeBuildInputs = [
@@ -36,10 +33,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "gpsoauth" ];
 
-  meta = with lib; {
+  meta = {
     description = "Library for Google Play Services OAuth";
     homepage = "https://github.com/simon-weber/gpsoauth";
-    license = licenses.mit;
-    maintainers = with maintainers; [ jgillich ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ jgillich ];
   };
 }

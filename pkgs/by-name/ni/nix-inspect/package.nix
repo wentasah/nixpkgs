@@ -2,28 +2,30 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
-  boost,
-  nlohmann_json,
   nixVersions,
   pkg-config,
   meson,
   ninja,
   stdenv,
-  fetchpatch,
 }:
 let
+  nixComponents = nixVersions.nixComponents_2_35;
+
+  # Maintained fork of the original project from bluskript/nix-inspect
   src = fetchFromGitHub {
-    owner = "bluskript";
+    owner = "rszyma";
     repo = "nix-inspect";
-    rev = "c55921e1d1cf980ff6351273fde6cedd5d8fa320";
-    hash = "sha256-Upz+fnWJjzt5WokjO/iaiPbqiwSrqpWjrpcFOqQ4p0E=";
+    rev = "975d2a97ccca17f2890820d47d34b436a723233d";
+    hash = "sha256-r8BqSevdYFm5RfbFAaHbXzWaj8YvoLZYmhfbhTDlCdA=";
   };
+
+  version = "0.1.2-unstable-2026-09-12";
 
   workerPackage = stdenv.mkDerivation {
     inherit src;
 
     pname = "nix-inspect-worker";
-    version = "0.1.2";
+    inherit version;
     postPatch = ''
       cd worker
     '';
@@ -34,18 +36,12 @@ let
       pkg-config
     ];
 
-    # TODO: Remove this patch when this pull request is merged and released: https://github.com/bluskript/nix-inspect/pull/18
-    patches = [
-      (fetchpatch {
-        url = "https://github.com/bluskript/nix-inspect/commit/e1e05883d42ce0c7029a3d69dce14ae9d057aae6.patch";
-        sha256 = "sha256-bHo+sRc9pICK0ccdiWLRNNvr8QjNCrlcwMvmUHznAtg=";
-      })
-    ];
-
     buildInputs = [
-      boost
-      nlohmann_json
-      nixVersions.nix_2_24.dev
+      nixComponents.nix-main
+      nixComponents.nix-store
+      nixComponents.nix-expr
+      nixComponents.nix-cmd
+      nixComponents.nix-flake
     ];
 
     mesonBuildType = "release";
@@ -54,23 +50,23 @@ in
 rustPlatform.buildRustPackage {
   inherit src;
   pname = "nix-inspect";
-  version = "0.1.2";
+  inherit version;
 
-  cargoHash = "sha256-/0CrHqOL4B0Rx0ZbUpW54FiisfpW6UU4uk6wctfCX5c=";
+  cargoHash = "sha256-3FTlbWSA0SKCfunQDdXu9g2aQAdAIfOTq5qJbzrRPjc=";
 
   buildInputs = [ workerPackage ];
 
   postPatch = ''
     substituteInPlace src/workers.rs \
-      --replace-fail 'env!("WORKER_BINARY_PATH")' '"${workerPackage}/bin/nix-inspect"'
+      --replace-fail 'env!("WORKER_BINARY_PATH")' '"${workerPackage}/bin/nix-inspect-worker"'
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Interactive TUI for inspecting nix configs and other expressions";
-    homepage = "https://github.com/bluskript/nix-inspect";
-    license = licenses.mit;
-    maintainers = with maintainers; [ blusk ];
-    platforms = platforms.unix;
+    homepage = "https://github.com/rszyma/nix-inspect";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ blusk ];
+    platforms = lib.platforms.unix;
     mainProgram = "nix-inspect";
   };
 }

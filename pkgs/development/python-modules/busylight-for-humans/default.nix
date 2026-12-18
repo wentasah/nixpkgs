@@ -2,36 +2,41 @@
   lib,
   bitvector-for-humans,
   buildPythonPackage,
+  busylight-core,
+  fastapi,
   fetchFromGitHub,
   hidapi,
+  httpx,
   loguru,
-  poetry-core,
   pyserial,
   pytest-mock,
   pytestCheckHook,
-  pythonOlder,
   typer,
+  udevCheckHook,
+  uv-build,
+  uvicorn,
   webcolors,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "busylight-for-humans";
-  version = "0.33.0";
+  version = "1.0.3";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "JnyJny";
     repo = "busylight";
-    tag = version;
-    hash = "sha256-gwhN8aFwxRdA6fPuCDVdBJ8yl8Zq6DAfSRW88Yk7IUk=";
+    tag = "busylight-cli/v${finalAttrs.version}";
+    hash = "sha256-mEAtNu6lBe7N+Cf02vGQLdeHzT+zfTbN4G7yk1ak77Q=";
+    rootDir = "packages/busylight";
   };
 
-  build-system = [ poetry-core ];
+  pythonRelaxDeps = [ "typer" ];
+
+  build-system = [ uv-build ];
 
   dependencies = [
-    bitvector-for-humans
+    busylight-core
     hidapi
     loguru
     pyserial
@@ -39,12 +44,20 @@ buildPythonPackage rec {
     webcolors
   ];
 
-  nativeCheckInputs = [
-    pytestCheckHook
-    pytest-mock
-  ];
+  optional-dependencies = {
+    web = [ fastapi ];
+    webapi = [
+      fastapi
+      uvicorn
+    ];
+  };
 
-  disabledTestPaths = [ "tests/test_pydantic_models.py" ];
+  nativeCheckInputs = [
+    httpx
+    pytestCheckHook
+    udevCheckHook
+  ]
+  ++ lib.flatten (builtins.attrValues finalAttrs.passthru.optional-dependencies);
 
   pythonImportsCheck = [ "busylight" ];
 
@@ -53,12 +66,17 @@ buildPythonPackage rec {
     $out/bin/busylight udev-rules -o $out/lib/udev/rules.d/99-busylight.rules
   '';
 
-  meta = with lib; {
+  passthru = {
+    # bulk updater uses wrong tag
+    skipBulkUpdate = true;
+  };
+
+  meta = {
     description = "Control USB connected presence lights from multiple vendors via the command-line or web API";
     homepage = "https://github.com/JnyJny/busylight";
-    changelog = "https://github.com/JnyJny/busylight/releases/tag/${version}";
-    license = licenses.asl20;
-    maintainers = teams.helsinki-systems.members;
+    changelog = "https://github.com/JnyJny/busylight/blob/${finalAttrs.src.tag}/${finalAttrs.src.rootDir}/CHANGELOG.md";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ helsinki-Jo ];
     mainProgram = "busylight";
   };
-}
+})

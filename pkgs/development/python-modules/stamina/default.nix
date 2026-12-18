@@ -1,54 +1,49 @@
 {
   lib,
+  anyio,
   buildPythonPackage,
+  dirty-equals,
   fetchFromGitHub,
-
   hatch-fancy-pypi-readme,
   hatch-vcs,
   hatchling,
-
-  tenacity,
-  typing-extensions,
-
-  anyio,
   pytestCheckHook,
+  tenacity,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "stamina";
-  version = "24.3.0";
+  version = "26.2.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "hynek";
     repo = "stamina";
-    tag = version;
-    hash = "sha256-DasubVqKRhX4CRyKyJ3fIA9Rxmy+kGxkW0pDdu8OPPo=";
+    tag = finalAttrs.version;
+    hash = "sha256-lwE9bxGPy/AI5uxPJ4DL3EuO43t2pOLJ5jZIg/8+31Y=";
   };
 
-  nativeBuildInputs = [
+  build-system = [
     hatch-fancy-pypi-readme
     hatch-vcs
     hatchling
   ];
 
-  propagatedBuildInputs = [
-    tenacity
-    typing-extensions
+  dependencies = [ tenacity ];
+
+  nativeCheckInputs = [
+    anyio
+    dirty-equals
+    pytestCheckHook
   ];
 
   pythonImportsCheck = [ "stamina" ];
 
-  nativeCheckInputs = [
-    pytestCheckHook
-    anyio
-  ];
-
-  meta = with lib; {
+  meta = {
     description = "Production-grade retries for Python";
     homepage = "https://github.com/hynek/stamina";
-    changelog = "https://github.com/hynek/stamina/blob/${src.rev}/CHANGELOG.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [ mbalatsko ];
+    changelog = "https://github.com/hynek/stamina/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    license = lib.licenses.mit;
+    maintainers = [ ];
   };
-}
+})

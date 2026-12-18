@@ -1,26 +1,29 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
+  hatch-vcs,
   hatchling,
   numpy,
   pytestCheckHook,
-  pythonOlder,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "mockito";
-  version = "1.5.3";
+  version = "2.0.4";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-txkoQOfXDsJGOcxeGO/uXUGMg62GwP0r9+ccPkKuCqc=";
+  src = fetchFromGitHub {
+    owner = "kaste";
+    repo = "mockito-python";
+    tag = finalAttrs.version;
+    hash = "sha256-jDuqum1nLvA1CnFXyv+j4Znvni/jwyTLDzBNqUSnhvU=";
   };
 
-  nativeBuildInputs = [ hatchling ];
+  build-system = [
+    hatch-vcs
+    hatchling
+  ];
 
   nativeCheckInputs = [
     numpy
@@ -29,11 +32,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "mockito" ];
 
-  meta = with lib; {
+  meta = {
     description = "Spying framework";
     homepage = "https://github.com/kaste/mockito-python";
-    changelog = "https://github.com/kaste/mockito-python/blob/${version}/CHANGES.txt";
-    license = licenses.mit;
+    changelog = "https://github.com/kaste/mockito-python/blob/${finalAttrs.src.tag}/CHANGES.txt";
+    license = lib.licenses.mit;
     maintainers = [ ];
   };
-}
+})

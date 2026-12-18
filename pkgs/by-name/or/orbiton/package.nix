@@ -12,13 +12,13 @@
 
 buildGoModule rec {
   pname = "orbiton";
-  version = "2.68.6";
+  version = "2.75.1";
 
   src = fetchFromGitHub {
     owner = "xyproto";
     repo = "orbiton";
     tag = "v${version}";
-    hash = "sha256-7h8U6Ye5Jyf0UmV/+6yHv9QBEtxYHlDBq+T09tmywnM=";
+    hash = "sha256-AEV81p0/SADoKcP1xJ0fkU+BC2Rb2BbrOtozPBLZEQA=";
   };
 
   vendorHash = null;
@@ -33,24 +33,28 @@ buildGoModule rec {
 
   preBuild = "cd v2";
 
-  checkFlags = [
-    "-skip=TestPBcopy" # Requires impure pbcopy and pbpaste
-  ];
+  checkFlags =
+    let
+      skippedTests = [
+        "TestPBcopy" # Requires impure pbcopy and pbpaste
+        "TestPkill" # error: no process named "sleep" found
+      ];
+    in
+    [ "-skip=^${builtins.concatStringsSep "$|^" skippedTests}$" ];
 
-  postInstall =
-    ''
-      cd ..
-      installManPage o.1
-      mv $out/bin/{orbiton,o}
-    ''
-    + lib.optionalString withGui ''
-      make install-gui PREFIX=$out
-      wrapProgram $out/bin/og --prefix PATH : $out/bin
-    '';
+  postInstall = ''
+    cd ..
+    installManPage o.1
+    mv $out/bin/{orbiton,o}
+  ''
+  + lib.optionalString withGui ''
+    make install-gui PREFIX=$out
+    wrapProgram $out/bin/og --prefix PATH : $out/bin
+  '';
 
   meta = {
     description = "Config-free text editor and IDE limited to VT100";
-    homepage = "https://orbiton.zip";
+    homepage = "https://roboticoverlords.org/orbiton/";
     license = lib.licenses.bsd3;
     maintainers = with lib.maintainers; [ sikmir ];
     mainProgram = "o";

@@ -7,21 +7,25 @@
   freetype,
   boost,
   expat,
-  darwin,
   libiconv,
   unstableGitUpdater,
+  writeShellScript,
 }:
 
 stdenv.mkDerivation {
   pname = "cegui";
-  version = "0-unstable-2023-03-18";
+  version = "0.8.7-unstable-2025-04-06";
 
   src = fetchFromGitHub {
     owner = "paroj";
     repo = "cegui";
-    rev = "186ce900e293b98f2721c11930248a8de54aa338";
-    hash = "sha256-RJ4MnxklcuxC+ZYEbfma5RDc2aeJ95LuTwNk+FnEhdo=";
+    rev = "a630bcc3f1e4b66edcf0fd00edcb9b29ad8446a3";
+    hash = "sha256-9lZ7eBwmxZ33XNDJXQ2lbCcH5JyH0KoY1mj/g+2HOJs=";
   };
+
+  patches = [
+    ./cmake-minimum-required.patch
+  ];
 
   strictDeps = true;
 
@@ -29,42 +33,40 @@ stdenv.mkDerivation {
     cmake
   ];
 
-  buildInputs =
-    [
-      ogre
-      freetype
-      boost
-      expat
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk.frameworks.Cocoa
-      darwin.apple_sdk.frameworks.Foundation
-      libiconv
-    ];
+  buildInputs = [
+    ogre
+    freetype
+    boost
+    expat
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    libiconv
+  ];
 
-  cmakeFlags =
-    [
-      "-DCEGUI_OPTION_DEFAULT_IMAGECODEC=OgreRenderer-0"
-    ]
-    ++ lib.optionals (stdenv.hostPlatform.isDarwin) [
-      "-DCMAKE_OSX_ARCHITECTURES=${stdenv.hostPlatform.darwinArch}"
-    ];
+  cmakeFlags = [
+    "-DCEGUI_OPTION_DEFAULT_IMAGECODEC=OgreRenderer-0"
+  ]
+  ++ lib.optionals (stdenv.hostPlatform.isDarwin) [
+    "-DCMAKE_OSX_ARCHITECTURES=${stdenv.hostPlatform.darwinArch}"
+    (lib.cmakeFeature "CEGUI_APPLE_DYLIB_INSTALL_PATH" "${placeholder "out"}/lib")
+    # the sample app bundle has symlinks to the build directory
+    (lib.cmakeBool "CEGUI_SAMPLES_ENABLED" false)
+  ];
 
   passthru.updateScript = unstableGitUpdater {
     branch = "v0";
-    # The above branch is separate from the branch with the latest tags, so the updater doesn't pick them up
-    # This is what would be used to handle upstream's format, if it was able to see the tags
-    # tagConverter = writeShellScript "cegui-tag-converter.sh" ''
-    #   sed -e 's/^v//g' -e 's/-/./g'
-    # '';
-    hardcodeZeroVersion = true;
+    # v0-8-7 -> 0.8.7
+    tagConverter = writeShellScript "cegui-tag-converter.sh" ''
+      sed -e 's/^v//g' -e 's/-/./g'
+    '';
   };
 
-  meta = with lib; {
-    homepage = "http://cegui.org.uk/";
+  meta = {
+    homepage = "https://github.com/paroj/cegui";
     description = "C++ Library for creating GUIs";
     mainProgram = "CEGUISampleFramework-0.9999";
-    license = licenses.mit;
-    platforms = platforms.unix;
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ iedame ];
+    platforms = lib.platforms.unix;
   };
 }

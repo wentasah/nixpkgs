@@ -1,7 +1,8 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  fetchFromGitHub,
+  autoreconfHook,
   htslib,
   zlib,
   bzip2,
@@ -9,19 +10,22 @@
   curl,
   perl,
   python3,
-  bash,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "bcftools";
-  version = "1.21";
+  version = "1.24";
 
-  src = fetchurl {
-    url = "https://github.com/samtools/bcftools/releases/download/${version}/${pname}-${version}.tar.bz2";
-    sha256 = "sha256-UopMwdNVU2jbdacAsio8ldqJP9GCf20wRxbf1F6k4oI=";
+  src = fetchFromGitHub {
+    owner = "samtools";
+    repo = "bcftools";
+    tag = finalAttrs.version;
+    hash = "sha256-ZwlrnfCUwrBpS1CfwPtw1To94ygbK4qoGeiuhkDPm2Q=";
   };
 
   nativeBuildInputs = [
+    autoreconfHook
     perl
     python3
   ];
@@ -32,6 +36,10 @@ stdenv.mkDerivation rec {
     bzip2
     xz
     curl
+  ];
+
+  nativeCheckInputs = [
+    htslib
   ];
 
   strictDeps = true;
@@ -45,18 +53,20 @@ stdenv.mkDerivation rec {
   preCheck = ''
     patchShebangs misc/
     patchShebangs test/
-    sed -i -e 's|/bin/bash|${bash}/bin/bash|' test/test.pl
   '';
 
   enableParallelBuilding = true;
 
   doCheck = true;
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Tools for manipulating BCF2/VCF/gVCF format, SNP and short indel sequence variants";
-    license = licenses.mit;
-    homepage = "http://www.htslib.org/";
-    platforms = platforms.unix;
-    maintainers = [ maintainers.mimame ];
+    license = lib.licenses.mit;
+    homepage = "https://www.htslib.org/";
+    changelog = "https://github.com/samtools/bcftools/releases/tag/${finalAttrs.src.tag}";
+    platforms = lib.platforms.unix;
+    maintainers = [ lib.maintainers.mimame ];
   };
-}
+})

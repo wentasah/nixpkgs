@@ -8,18 +8,18 @@
   libjack2,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "asak";
-  version = "0.3.5";
+  version = "0.5.1";
 
   src = fetchFromGitHub {
     owner = "chaosprint";
     repo = "asak";
-    tag = "v${version}";
-    hash = "sha256-7r05sVIHqBBOKwye2fr0pspo/uDqaYGjt5CpxqgqKzI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-YPAoo/GmMlrdmO52TjNk1yamh8T4VcEDaLXDmm3leuw=";
   };
 
-  cargoHash = "sha256-lMqInjFnOfr/GPSfIf1yp2vQjdk9UYdkWA616P8p0FE=";
+  cargoHash = "sha256-BKP/hfPZhtYyfLTnWs7T3vdKANz61h9lyP3pNXAvUho=";
 
   nativeBuildInputs = [
     pkg-config
@@ -43,10 +43,10 @@ rustPlatform.buildRustPackage rec {
   meta = {
     description = "Cross-platform audio recording/playback CLI tool with TUI, written in Rust";
     homepage = "https://github.com/chaosprint/asak";
-    changelog = "https://github.com/chaosprint/asak/releases/tag/v${version}";
+    changelog = "https://github.com/chaosprint/asak/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
     mainProgram = "asak";
     maintainers = with lib.maintainers; [ anas ];
     platforms = with lib.platforms; unix ++ windows;
   };
-}
+})

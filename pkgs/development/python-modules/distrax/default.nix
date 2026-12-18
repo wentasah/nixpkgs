@@ -1,33 +1,49 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
+
+  # build-system
+  flit-core,
+
+  # dependencies
+  absl-py,
   chex,
+  jax,
   jaxlib,
   numpy,
   tensorflow-probability,
+
+  # tests
   dm-haiku,
+  mock,
   pytest-xdist,
   pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "distrax";
-  version = "0.1.5";
+  version = "0.1.9";
   pyproject = true;
-
-  disabled = pythonOlder "3.9";
 
   src = fetchFromGitHub {
     owner = "google-deepmind";
     repo = "distrax";
-    tag = "v${version}";
-    hash = "sha256-A1aCL/I89Blg9sNmIWQru4QJteUTN6+bhgrEJPmCrM0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-mX05qWyGTye+ZIXzU+W8ICz691UgVNIYXFN7oJHPssc=";
   };
 
-  buildInputs = [
+  build-system = [
+    flit-core
+  ];
+
+  pythonRemoveDeps = [
+    "tfp-nightly"
+  ];
+  dependencies = [
+    absl-py
     chex
+    jax
     jaxlib
     numpy
     tensorflow-probability
@@ -35,6 +51,7 @@ buildPythonPackage rec {
 
   nativeCheckInputs = [
     dm-haiku
+    mock
     pytest-xdist
     pytestCheckHook
   ];
@@ -42,23 +59,17 @@ buildPythonPackage rec {
   pythonImportsCheck = [ "distrax" ];
 
   disabledTests = [
-    # AssertionError on numerical values
-    # Reported upstream in https://github.com/google-deepmind/distrax/issues/267
-    "test_method_with_input_unnormalized_probs__with_device"
-    "test_method_with_input_unnormalized_probs__with_jit"
-    "test_method_with_input_unnormalized_probs__without_device"
-    "test_method_with_input_unnormalized_probs__without_jit"
-    "test_method_with_value_1d"
-    "test_nested_distributions__with_device"
-    "test_nested_distributions__without_device"
-    "test_nested_distributions__with_jit"
-    "test_nested_distributions__without_jit"
-    "test_stability__with_device"
-    "test_stability__with_jit"
-    "test_stability__without_device"
-    "test_stability__without_jit"
+    # Flaky: AssertionError: 1 not less than 0.7000000000000001
     "test_von_mises_sample_gradient"
     "test_von_mises_sample_moments"
+    "test_von_mises_sample_uniform_ks_test"
+
+    # Flaky: AssertionError: Not equal to tolerance
+    "StraightThroughTest"
+    "test_composite_methods_are_consistent__with_jit"
+
+    # AssertionError: Not equal to tolerance (-inf vs. -36.7)
+    "test_method_with_input_unnormalized_probs"
   ];
 
   disabledTestPaths = [
@@ -73,27 +84,15 @@ buildPythonPackage rec {
     "distrax/_src/distributions/tfp_compatible_distribution_test.py"
     "distrax/_src/distributions/transformed_test.py"
     "distrax/_src/distributions/uniform_test.py"
-    "distrax/_src/utils/transformations_test.py"
-    # https://github.com/google-deepmind/distrax/pull/270
-    "distrax/_src/distributions/deterministic_test.py"
-    "distrax/_src/distributions/epsilon_greedy_test.py"
-    "distrax/_src/distributions/gamma_test.py"
-    "distrax/_src/distributions/greedy_test.py"
-    "distrax/_src/distributions/gumbel_test.py"
-    "distrax/_src/distributions/logistic_test.py"
-    "distrax/_src/distributions/log_stddev_normal_test.py"
-    "distrax/_src/distributions/mvn_diag_test.py"
-    "distrax/_src/distributions/mvn_full_covariance_test.py"
-    "distrax/_src/distributions/mvn_tri_test.py"
-    "distrax/_src/distributions/one_hot_categorical_test.py"
-    "distrax/_src/distributions/softmax_test.py"
     "distrax/_src/utils/hmm_test.py"
+    "distrax/_src/utils/transformations_test.py"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Probability distributions in JAX";
     homepage = "https://github.com/deepmind/distrax";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ onny ];
+    changelog = "https://github.com/google-deepmind/distrax/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ onny ];
   };
-}
+})

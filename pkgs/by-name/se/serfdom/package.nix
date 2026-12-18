@@ -6,17 +6,17 @@
 
 buildGoModule rec {
   pname = "serf";
-  version = "0.10.1";
+  version = "0.11.0";
   rev = "a2bba5676d6e37953715ea10e583843793a0c507";
 
   src = fetchFromGitHub {
     owner = "hashicorp";
     repo = "serf";
     rev = "v${version}";
-    sha256 = "sha256-8cWSWRfge5UjNzgA1Qp4AzbgIfGBum/ghHcB8H8MyCE=";
+    sha256 = "sha256-zgcMZJkcQgYLiZolN57bIAM8WdR5AccKR9To67TT/sI=";
   };
 
-  vendorHash = "sha256-6Kw0Co6vaBNkvVyK64wo9/39YF5UwuJg04EPoYwCP1c=";
+  vendorHash = "sha256-8QnGF5RVN32Q/R9m32BM6LGxqCRajV+5C+HKw4WuVE0=";
 
   subPackages = [ "cmd/serf" ];
 
@@ -31,7 +31,7 @@ buildGoModule rec {
   # There are no tests for cmd/serf.
   doCheck = false;
 
-  meta = with lib; {
+  meta = {
     description = "Service orchestration and management tool";
     mainProgram = "serf";
     longDescription = ''
@@ -39,7 +39,6 @@ buildGoModule rec {
       that is lightweight, highly available, and fault tolerant.
     '';
     homepage = "https://www.serf.io";
-    license = licenses.mpl20;
-    maintainers = with maintainers; [ pradeepchhetri ];
+    license = lib.licenses.mpl20;
   };
 }

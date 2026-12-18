@@ -2,7 +2,6 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
 
   # build-system
   poetry-core,
@@ -10,26 +9,21 @@
   # dependencies
   aiofiles,
   aiohttp,
-  aioshutil,
-  async-timeout,
+  av,
   convertertools,
-  dateparser,
   orjson,
   packaging,
   pillow,
   platformdirs,
   propcache,
   pydantic,
-  pydantic-extra-types,
-  pyjwt,
   rich,
   typer,
   yarl,
 
   # tests
-  aiosqlite,
-  asttokens,
   ffmpeg,
+  jsonschema,
   pytest-asyncio,
   pytest-benchmark,
   pytest-cov-stub,
@@ -38,51 +32,50 @@
   pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "uiprotect";
-  version = "7.4.1";
+  version = "25.8.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.10";
 
   src = fetchFromGitHub {
     owner = "uilibs";
     repo = "uiprotect";
-    tag = "v${version}";
-    hash = "sha256-y4rJoT70WiVS9Gs/U6FPOaGGubPI43x9tA2vcdiDBlw=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-aaAjHkUHXpS5Rg1d1BDnh3ZJ99jZuFks5brv8kMRf+k=";
   };
 
   build-system = [ poetry-core ];
 
   pythonRelaxDeps = [
-    "aiofiles"
+    "orjson"
+    "packaging"
+    "platformdirs"
+    "propcache"
     "pydantic"
+    "pyjwt"
+    "rich"
+    "typer"
   ];
 
   dependencies = [
     aiofiles
     aiohttp
-    aioshutil
-    async-timeout
+    av
     convertertools
-    dateparser
     orjson
     packaging
     pillow
     platformdirs
     propcache
     pydantic
-    pydantic-extra-types
-    pyjwt
     rich
     typer
     yarl
   ];
 
   nativeCheckInputs = [
-    aiosqlite
-    asttokens
     ffmpeg # Required for command ffprobe
+    jsonschema
     pytest-asyncio
     pytest-benchmark
     pytest-cov-stub
@@ -91,26 +84,20 @@ buildPythonPackage rec {
     pytestCheckHook
   ];
 
-  pytestFlagsArray = [ "--benchmark-disable" ];
+  pytestFlags = [ "--benchmark-disable" ];
 
   disabledTests = [
-    # https://127.0.0.1 vs https://127.0.0.1:0
-    "test_base_url"
-    "test_bootstrap"
-  ];
-
-  disabledTestPaths = [
-    # hangs the test suite
-    "tests/test_api_ws.py"
+    # not useful in nix packaging
+    "test_import_skips_optional_test_util_dependencies"
   ];
 
   pythonImportsCheck = [ "uiprotect" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python API for UniFi Protect (Unofficial)";
     homepage = "https://github.com/uilibs/uiprotect";
-    changelog = "https://github.com/uilibs/uiprotect/blob/${src.rev}/CHANGELOG.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [ hexa ];
+    changelog = "https://github.com/uilibs/uiprotect/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ hexa ];
   };
-}
+})

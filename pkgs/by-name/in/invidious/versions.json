@@ -1,9 +1,9 @@
 {
   "invidious": {
-    "hash": "sha256-O5Uv5Qat7Is/0gk0HVi8Hr2UPMLXQw7AwYnjOFaaTP8=",
-    "version": "2.20241110.0",
-    "date": "2024.11.10",
-    "commit": "5d2dd40b"
+    "hash": "sha256-0qdnl4SMqu5RJOnSfaa570JuNDoqgnuMMqAcxbdJhIU=",
+    "version": "2.20261114.0",
+    "date": "2026.11.14",
+    "commit": "4e9d20dd"
   },
   "videojs": {
     "hash": "sha256-jED3zsDkPN8i6GhBBJwnsHujbuwlHdsVpVqa1/pzSH4="

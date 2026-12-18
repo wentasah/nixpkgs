@@ -2,21 +2,21 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  qt6,
-  poppler,
   libzip,
   pkg-config,
+  poppler,
+  qt6,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "kitsas";
-  version = "5.8";
+  version = "5.12";
 
   src = fetchFromGitHub {
     owner = "artoh";
     repo = "kitupiikki";
-    rev = "v${version}";
-    hash = "sha256-w4RttQUzCPqqMwNf0P9lThu4JaLD3yEHm3yPLU1P4KA=";
+    tag = "v.${finalAttrs.version}";
+    hash = "sha256-Y+DmyYa/PGe52xcKb8MYLzZrEzKGV4F57X036kM0f50=";
   };
 
   nativeBuildInputs = [
@@ -25,17 +25,14 @@ stdenv.mkDerivation rec {
     qt6.wrapQtAppsHook
   ];
 
-  buildInputs =
-    [
-      libzip
-      poppler
-      qt6.qt5compat
-      qt6.qtsvg
-      qt6.qtwebengine
-    ]
-    ++ lib.optional stdenv.hostPlatform.isLinux [
-      qt6.qtwayland
-    ];
+  buildInputs = [
+    libzip
+    poppler
+    qt6.qt5compat
+    qt6.qtsvg
+    qt6.qtwebengine
+  ]
+  ++ lib.optional stdenv.hostPlatform.isLinux qt6.qtwayland;
 
   # We use a separate build-dir as otherwise ld seems to get confused between
   # directory and executable name on buildPhase.
@@ -46,7 +43,8 @@ stdenv.mkDerivation rec {
   qmakeFlags = [ "../kitsas/kitsas.pro" ];
 
   installPhase =
-    lib.optionalString stdenv.hostPlatform.isDarwin ''
+    "runHook preInstall\n"
+    + lib.optionalString stdenv.hostPlatform.isDarwin ''
       mkdir -p $out/Applications
       mv kitsas.app $out/Applications
     ''
@@ -55,14 +53,16 @@ stdenv.mkDerivation rec {
       install -Dm644 ../kitsas.svg -t $out/share/icons/hicolor/scalable/apps
       install -Dm644 ../kitsas.png -t $out/share/icons/hicolor/256x256/apps
       install -Dm644 ../kitsas.desktop -t $out/share/applications
-    '';
+    ''
+    + "runHook postInstall";
 
-  meta = with lib; {
-    homepage = "https://github.com/artoh/kitupiikki";
+  meta = {
+    changelog = "https://github.com/artoh/kitupiikki/releases/tag/v.${finalAttrs.version}";
     description = "Accounting tool suitable for Finnish associations and small business";
+    homepage = "https://github.com/artoh/kitupiikki";
+    license = lib.licenses.gpl3Plus;
     mainProgram = "kitsas";
-    maintainers = with maintainers; [ gspia ];
-    license = licenses.gpl3Plus;
-    platforms = platforms.unix;
+    maintainers = [ lib.maintainers.lajp ];
+    platforms = lib.platforms.unix;
   };
-}
+})

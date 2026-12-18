@@ -5,34 +5,31 @@
   buildPythonPackage,
   fetchFromGitHub,
   freezegun,
-  poetry-core,
+  hatchling,
   pycryptodome,
   pytest-asyncio,
   pytest-mockservers,
   pytest-resource-path,
   pytestCheckHook,
-  pythonAtLeast,
-  pythonOlder,
+  pytz,
   time-machine,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "aioswitcher";
-  version = "6.0.0";
+  version = "6.8.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.9";
 
   src = fetchFromGitHub {
     owner = "TomerFi";
     repo = "aioswitcher";
-    tag = version;
-    hash = "sha256-nf4PEitfM9uYOlmm/cfILnFo/xx8g7rjYn2nkf3gjMg=";
+    tag = finalAttrs.version;
+    hash = "sha256-zt2Re0+5beD9PYHhPKgREWlPX97amhenhuIsNRO4WU0=";
   };
 
   __darwinAllowLocalNetworking = true;
 
-  build-system = [ poetry-core ];
+  build-system = [ hatchling ];
 
   pythonRelaxDeps = [ "aiohttp" ];
 
@@ -52,30 +49,25 @@ buildPythonPackage rec {
     pytest-mockservers
     pytest-resource-path
     pytestCheckHook
+    pytz
     time-machine
   ];
 
-  disabledTests =
-    [
-      # AssertionError: Expected <14:00> to be equal to <17:00>, but was not.
-      "test_schedule_parser_with_a_weekly_recurring_enabled_schedule_data"
-      "test_schedule_parser_with_a_daily_recurring_enabled_schedule_data"
-      "test_schedule_parser_with_a_partial_daily_recurring_enabled_schedule_data"
-      "test_schedule_parser_with_a_non_recurring_enabled_schedule_data"
-    ]
-    ++ lib.optionals (pythonAtLeast "3.12") [
-      # ssertionError: Expected <'I' format requires 0 <= number <= 4294967295> to be equal to <argument out of range>, but was not.
-      "test_minutes_to_hexadecimal_seconds_with_a_negative_value_should_throw_an_error"
-      "test_current_timestamp_to_hexadecimal_with_errornous_value_should_throw_an_error"
-    ];
+  disabledTests = [
+    # AssertionError: Expected <14:00> to be equal to <17:00>, but was not.
+    "test_schedule_parser_with_a_weekly_recurring_enabled_schedule_data"
+    "test_schedule_parser_with_a_daily_recurring_enabled_schedule_data"
+    "test_schedule_parser_with_a_partial_daily_recurring_enabled_schedule_data"
+    "test_schedule_parser_with_a_non_recurring_enabled_schedule_data"
+  ];
 
   pythonImportsCheck = [ "aioswitcher" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python module to interact with Switcher water heater";
     homepage = "https://github.com/TomerFi/aioswitcher";
-    changelog = "https://github.com/TomerFi/aioswitcher/releases/tag/${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/TomerFi/aioswitcher/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

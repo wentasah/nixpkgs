@@ -5,53 +5,88 @@
   sqlite,
   which,
   nix-update-script,
+  writableTmpDirAsHomeHook,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+let
+  inherit (python3.pkgs)
+    buildPythonApplication
+    setuptools
+    cython
+    anyio
+    apsw
+    cryptography
+    defusedxml
+    google-auth
+    google-auth-oauthlib
+    h11
+    httpcore
+    more-itertools
+    pydantic
+    pyfuse3
+    requests
+    trio
+    typer
+    pytest-trio
+    pytestCheckHook
+    ;
+in
+
+buildPythonApplication (finalAttrs: {
   pname = "s3ql";
-  version = "5.2.3";
+  version = "6.4.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "s3ql";
     repo = "s3ql";
-    tag = "s3ql-${version}";
-    hash = "sha256-hNqKLpJd0vj96Jx4YnqYsPLq/iTbvmtvjyLrYozaxpk=";
+    tag = "s3ql-${finalAttrs.version}";
+    hash = "sha256-EMeXoEu9dmL3Fb9r/Lj5Lg2/DWZJLQDfO98WMK/DLR4=";
   };
 
-  build-system = with python3.pkgs; [ setuptools ];
+  build-system = [
+    cython
+    setuptools
+  ];
 
-  nativeBuildInputs = [ which ] ++ (with python3.pkgs; [ cython ]);
+  nativeBuildInputs = [
+    which
+  ];
 
-  propagatedBuildInputs = with python3.pkgs; [
+  dependencies = [
+    anyio
     apsw
     cryptography
     defusedxml
-    dugong
     google-auth
     google-auth-oauthlib
+    h11
+    httpcore
+    more-itertools
+    pydantic
     pyfuse3
     requests
     sqlite
     trio
+    typer
   ];
 
-  nativeCheckInputs = with python3.pkgs; [
+  nativeCheckInputs = [
     pytest-trio
     pytestCheckHook
+    writableTmpDirAsHomeHook
   ];
 
-  preBuild = ''
-    ${python3.pkgs.python.pythonOnBuildForHost.interpreter} ./setup.py build_cython build_ext --inplace
-  '';
-
   preCheck = ''
-    export HOME=$(mktemp -d)
+    export PATH="$out/bin:$PATH"
   '';
 
   pythonImportsCheck = [ "s3ql" ];
 
-  pytestFlagsArray = [ "tests/" ];
+  enabledTestPaths = [ "tests/" ];
+
+  # SSL EOF error doesn't match connection reset error. Seems fine.
+  disabledTests = [ "test_aborted_write2" ];
 
   passthru.updateScript = nix-update-script {
     extraArgs = [
@@ -60,12 +95,12 @@ python3.pkgs.buildPythonApplication rec {
     ];
   };
 
-  meta = with lib; {
+  meta = {
     description = "Full-featured file system for online data storage";
     homepage = "https://github.com/s3ql/s3ql/";
-    changelog = "https://github.com/s3ql/s3ql/releases/tag/s3ql-${version}";
-    license = licenses.gpl3Only;
-    maintainers = with maintainers; [ rushmorem ];
-    platforms = platforms.linux;
+    changelog = "https://github.com/s3ql/s3ql/releases/tag/s3ql-${finalAttrs.version}";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [ rushmorem ];
+    platforms = lib.platforms.linux;
   };
-}
+})

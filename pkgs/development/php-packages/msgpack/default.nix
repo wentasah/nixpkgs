@@ -1,16 +1,22 @@
-{ buildPecl, lib }:
+{
+  buildPecl,
+  lib,
+  php,
+}:
 
-buildPecl rec {
-  version = "2.2.0";
+buildPecl (finalAttrs: {
   pname = "msgpack";
+  version = "3.0.1";
 
-  sha256 = "sha256-gqoeQExf9U7EHSogEwXNZZTtFKdSnpEZ+nykV+S70So=";
+  sha256 = "sha256-4wvjVat5qupFaGkvvWBz/Xx/UOqNPPEu3OQPwMkh2Gg=";
 
   meta = {
-    changelog = "https://pecl.php.net/package-info.php?package=msgpack&version=${version}";
+    broken = lib.versionAtLeast php.version "8.6";
+    changelog = "https://pecl.php.net/package-info.php?package=msgpack&version=${finalAttrs.version}";
     description = "PHP extension for interfacing with MessagePack";
     homepage = "https://github.com/msgpack/msgpack-php";
     license = lib.licenses.bsd3;
-    maintainers = lib.teams.php.members ++ [ lib.maintainers.ostrolucky ];
+    maintainers = [ lib.maintainers.ostrolucky ];
+    teams = [ lib.teams.php ];
   };
-}
+})

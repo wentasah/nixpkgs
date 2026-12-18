@@ -1,34 +1,38 @@
-{ lib
-, rustPlatform
-, fetchFromGitHub
-, stdenv
-, darwin
+{
+  lib,
+  rustPlatform,
+  fetchFromGitHub,
+  pkg-config,
+  aws-lc,
+  zstd,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "flake-checker";
-  version = "0.2.3";
+  version = "0.2.16";
 
   src = fetchFromGitHub {
     owner = "DeterminateSystems";
     repo = "flake-checker";
-    rev = "v${version}";
-    hash = "sha256-kWjq25+VKL4ANqFG5UyVv/TqO2i5q400mqaUVbKg4GE=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-+yW/01TJnzyhj4YPtbvQ4Fz6cB7OFb32MzTA/CstuGM=";
   };
 
-  cargoHash = "sha256-E2hjHTEflcSjDazSR2KBRn7jMhXhksRL/vNdWbyRsxM=";
+  cargoHash = "sha256-gkRxnsgH7JHrPHcN++WmmEOdcqB/NyjUv5ZyBkAk+ZU=";
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isDarwin (with darwin.apple_sdk.frameworks; [
-    Security
-    SystemConfiguration
-  ]);
+  nativeBuildInputs = [ pkg-config ];
 
-  meta = with lib; {
+  buildInputs = [
+    aws-lc
+    zstd
+  ];
+
+  meta = {
     description = "Health checks for your Nix flakes";
-    homepage = "https://github.com/${src.owner}/${src.repo}";
-    changelog = "https://github.com/${src.owner}/${src.repo}/releases/tag/${src.rev}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ lucperkins ];
+    homepage = "https://github.com/${finalAttrs.src.owner}/${finalAttrs.src.repo}";
+    changelog = "https://github.com/${finalAttrs.src.owner}/${finalAttrs.src.repo}/releases/tag/${finalAttrs.src.rev}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ lucperkins ];
     mainProgram = "flake-checker";
   };
-}
+})

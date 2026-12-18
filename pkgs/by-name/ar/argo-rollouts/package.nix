@@ -4,18 +4,18 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "argo-rollouts";
-  version = "1.7.2";
+  version = "1.11.0";
 
   src = fetchFromGitHub {
     owner = "argoproj";
     repo = "argo-rollouts";
-    rev = "v${version}";
-    sha256 = "sha256-KljhBI7vNqQVV0UeFRXfdan1gEiwS1CwokgWnJ1RR5Q=";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-pj6vacsOwyJIejpFIphNkeOdyfQLwpndnIgcAaA1jzw=";
   };
 
-  vendorHash = "sha256-38BLPNc6en70+UxlldmrwtRTMRLh/fCPL6FtuA2ODGM=";
+  vendorHash = "sha256-0BzrO/eECJS+pfEVhTCxuexiOuqsaYVcC4/wMAeYVTw=";
 
   # Disable tests since some test fail because of missing test data
   doCheck = false;
@@ -25,10 +25,10 @@ buildGoModule rec {
     "cmd/kubectl-argo-rollouts"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Kubernetes Progressive Delivery Controller";
     homepage = "https://github.com/argoproj/argo-rollouts/";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ psibi ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ psibi ];
   };
-}
+})

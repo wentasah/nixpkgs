@@ -7,12 +7,12 @@
   zlib,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cvsps";
   version = "2.1";
 
   src = fetchurl {
-    url = "mirror://debian/pool/main/c/cvsps/cvsps_${version}.orig.tar.gz";
+    url = "mirror://debian/pool/main/c/cvsps/cvsps_${finalAttrs.version}.orig.tar.gz";
     sha256 = "0nh7q7zcmagx0i63h6fqqkkq9i55k77myvb8h6jn2f266f5iklwi";
   };
 
@@ -64,9 +64,9 @@ stdenv.mkDerivation rec {
       changes made to a collection of files, and all committed at the
       same time (using a single "cvs commit" command).
     '';
-    homepage = "http://www.cobite.com/cvsps/";
+    homepage = "https://sourceforge.net/projects/cvsps/";
     license = lib.licenses.gpl2;
     platforms = lib.platforms.unix;
     mainProgram = "cvsps";
   };
-}
+})

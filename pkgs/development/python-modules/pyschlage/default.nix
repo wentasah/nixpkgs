@@ -1,10 +1,12 @@
 {
   lib,
+  aiohttp,
   buildPythonPackage,
   fetchFromGitHub,
   pycognito,
   pytestCheckHook,
-  pythonOlder,
+  pytest-asyncio,
+  pytest-timeout,
   requests,
   setuptools,
   setuptools-scm,
@@ -12,16 +14,14 @@
 
 buildPythonPackage rec {
   pname = "pyschlage";
-  version = "2024.11.0";
+  version = "2026.11.2";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "dknowles2";
     repo = "pyschlage";
     tag = version;
-    hash = "sha256-ftoBchKK3I0kzw70MPaAlo/M2YLUx8OFwMNkJQ3itbo=";
+    hash = "sha256-rJjd4ea6RbGElFgCfTXF7SOPJzpHxPp2hYHds9Ec/h0=";
   };
 
   build-system = [
@@ -30,19 +30,29 @@ buildPythonPackage rec {
   ];
 
   dependencies = [
+    aiohttp
     pycognito
     requests
   ];
 
-  nativeCheckInputs = [ pytestCheckHook ];
+  nativeCheckInputs = [
+    pytestCheckHook
+    pytest-asyncio
+    pytest-timeout
+  ];
+
+  disabledTests = [
+    # relies on a bug in pycognito that has since been fixed
+    "test_check_token_dst_fallback"
+  ];
 
   pythonImportsCheck = [ "pyschlage" ];
 
-  meta = with lib; {
+  meta = {
     description = "Library for interacting with Schlage Encode WiFi locks";
     homepage = "https://github.com/dknowles2/pyschlage";
-    changelog = "https://github.com/dknowles2/pyschlage/releases/tag/${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/dknowles2/pyschlage/releases/tag/${src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ fab ];
   };
 }

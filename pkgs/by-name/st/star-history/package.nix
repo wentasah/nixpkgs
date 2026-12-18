@@ -1,40 +1,40 @@
 {
   lib,
   rustPlatform,
-  darwin,
   fetchCrate,
   pkg-config,
   openssl,
-  stdenv,
+  aws-lc,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "star-history";
-  version = "1.0.26";
+  version = "1.0.35";
 
   src = fetchCrate {
-    inherit pname version;
-    hash = "sha256-qwpUV+amv/n/lRcFYf/TgXoj3aHdg3kZJigEeA0fKBg=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-vGFbH4Y3bkmFwoO05bkU6UwrfMz1RsyLTf+W+OGLzR4=";
   };
 
-  cargoHash = "sha256-dKC+ZrQEcJW8jiYmFWBVWYiFzJ4guGAw4X4nazi9u6Y=";
+  cargoHash = "sha256-66M1fTL+QjAvmMWH3VZ4kWBeBhLb7yUvjjCW2qOHGWw=";
 
   nativeBuildInputs = [ pkg-config ];
 
-  buildInputs =
-    [ openssl ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk.frameworks.SystemConfiguration
-    ];
+  buildInputs = [
+    aws-lc
+    openssl
+  ];
 
-  meta = with lib; {
+  meta = {
     description = "Command line program to generate a graph showing number of GitHub stars of a user, org or repo over time";
     homepage = "https://github.com/dtolnay/star-history";
-    license = with licenses; [
-      asl20 # or
-      mit
-    ];
-    maintainers = with maintainers; [ figsoda ];
+    license =
+      with lib.licenses;
+      OR [
+        asl20
+        mit
+      ];
+    maintainers = [ lib.maintainers.matthiasbeyer ];
     mainProgram = "star-history";
   };
-}
+})

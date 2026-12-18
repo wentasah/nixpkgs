@@ -2,58 +2,68 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  python3Packages,
+  mbuild,
   llvmPackages,
+  installShellFiles,
+  nix-update-script,
 }:
 
-let
-  # mbuild is a custom build system used only to build xed
-  mbuild = python3Packages.buildPythonPackage rec {
-    pname = "mbuild";
-    version = "2022.07.28";
-
-    src = fetchFromGitHub {
-      owner = "intelxed";
-      repo = "mbuild";
-      rev = "v${version}";
-      sha256 = "sha256-nVHHiaPbf+b+RntjUGjLLGS53e6c+seXIBx7AcTtiWU=";
-    };
-  };
-
-in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "xed";
-  version = "2024.02.22";
+  version = "2026.07.15";
 
   src = fetchFromGitHub {
     owner = "intelxed";
     repo = "xed";
-    rev = "v${version}";
-    sha256 = "sha256-LF4iJ1/Z3OifCiir/kU3ufZqtiRLeaJeAwuBqP2BCF4=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-YpBDSkRKgL7KNpN9fLTiho4T6ntTV/4iK9EvXYckqvA=";
   };
+
+  postPatch = ''
+    patchShebangs mfile.py
+  '';
 
   nativeBuildInputs = [
     mbuild
-  ] ++ lib.optionals stdenv.hostPlatform.isDarwin [ llvmPackages.bintools ];
+    installShellFiles
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ llvmPackages.bintools ];
 
   buildPhase = ''
-    patchShebangs mfile.py
+    runHook preBuild
 
     # this will build, test and install
     ./mfile.py test --prefix $out
-    ./mfile.py examples
-    mkdir -p $out/bin
-    cp ./obj/wkit/examples/obj/xed $out/bin/
+
+    runHook postBuild
   '';
 
-  dontInstall = true; # already installed during buildPhase
+  checkPhase = ''
+    runHook preCheck
 
-  meta = with lib; {
+    ./mfile.py examples
+
+    runHook postCheck
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    installBin obj/wkit/examples/obj/xed
+
+    runHook postInstall
+  '';
+
+  passthru = {
+    updateScript = nix-update-script { };
+  };
+
+  meta = {
     broken = stdenv.hostPlatform.isAarch64;
     description = "Intel X86 Encoder Decoder (Intel XED)";
     homepage = "https://intelxed.github.io/";
-    license = licenses.asl20;
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ arturcygan ];
+    license = lib.licenses.asl20;
+    platforms = lib.platforms.unix;
+    maintainers = with lib.maintainers; [ arturcygan ];
   };
-}
+})

@@ -5,6 +5,7 @@
   cmark,
   desktop-file-utils,
   editorconfig-core-c,
+  fetchpatch,
   fetchurl,
   flatpak,
   gnome,
@@ -24,6 +25,7 @@
   libspelling,
   libsysprof-capture,
   libxml2,
+  libyaml,
   meson,
   ninja,
   ostree,
@@ -42,7 +44,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "gnome-builder";
-  version = "47.2";
+  version = "50.0";
 
   outputs = [
     "out"
@@ -51,7 +53,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "mirror://gnome/sources/gnome-builder/${lib.versions.major finalAttrs.version}/gnome-builder-${finalAttrs.version}.tar.xz";
-    hash = "sha256-Roe5PEfNHjNmWi3FA3kLYhPugnhy/ABNl40UvL+ptJU=";
+    hash = "sha256-RtVP0T9PS9tu7X0AS0mdC22adqb6/GitFsOJlT/ZL0Y=";
   };
 
   patches = [
@@ -66,6 +68,14 @@ stdenv.mkDerivation (finalAttrs: {
     #
     #     Typelib file for namespace 'Pango', version '1.0' not found (g-irepository-error-quark, 0)
     ./fix-finding-test-typelibs.patch
+
+    # Fix immediate crash at startup due to missing libdex initialization
+    # Upstream issue: https://gitlab.gnome.org/GNOME/gnome-builder/-/work_items/2413
+    (fetchpatch {
+      name = "libdex-init.patch";
+      url = "https://gitlab.gnome.org/GNOME/gnome-builder/-/commit/4dc88803f84ea11caaac78a39d2084ac6f1313d3.patch";
+      hash = "sha256-O7iVyl8JQmIie5osTE0jj0hfEt3fKmcSpAE6b73g8ws=";
+    })
   ];
 
   nativeBuildInputs = [
@@ -75,7 +85,10 @@ stdenv.mkDerivation (finalAttrs: {
     meson
     ninja
     pkg-config
-    python3
+    (python3.withPackages (ps: [
+      ps.sphinx
+      ps.sphinx-rtd-theme
+    ]))
     wrapGAppsHook4
   ];
 
@@ -99,6 +112,7 @@ stdenv.mkDerivation (finalAttrs: {
     libspelling
     libsysprof-capture
     libxml2
+    libyaml
     ostree
     pcre2
     python3
@@ -114,6 +128,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   mesonFlags = [
     "-Ddocs=true"
+    "-Dhelp=true"
 
     # Making the build system correctly detect clang header and library paths
     # is difficult. Somebody should look into fixing this.
@@ -142,6 +157,8 @@ stdenv.mkDerivation (finalAttrs: {
     gappsWrapperArgs+=(
       # For sysprof-agent
       --prefix PATH : "${sysprof}/bin"
+      # libpanel icons
+      --prefix XDG_DATA_DIRS : "${libpanel}/share"
     )
 
     # Ensure that all plugins get their interpreter paths fixed up.
@@ -159,7 +176,7 @@ stdenv.mkDerivation (finalAttrs: {
     packageName = "gnome-builder";
   };
 
-  meta = with lib; {
+  meta = {
     description = "IDE for writing GNOME-based software";
     longDescription = ''
       Global search, auto-completion, source code map, documentation
@@ -172,9 +189,9 @@ stdenv.mkDerivation (finalAttrs: {
       appropriate dependencies loaded.
     '';
     homepage = "https://apps.gnome.org/Builder/";
-    license = licenses.gpl3Plus;
-    maintainers = teams.gnome.members;
-    platforms = platforms.linux;
+    license = lib.licenses.gpl3Plus;
+    teams = [ lib.teams.gnome ];
+    platforms = lib.platforms.linux;
     mainProgram = "gnome-builder";
   };
 })

@@ -7,15 +7,15 @@
   unstableGitUpdater,
 }:
 
-ocamlPackages.buildDunePackage rec {
+ocamlPackages.buildDunePackage {
   pname = "wayland-proxy-virtwl";
-  version = "0-unstable-2024-06-17";
+  version = "0-unstable-2026-09-04";
 
   src = fetchFromGitHub {
     owner = "talex5";
-    repo = pname;
-    rev = "1c0cd6d4f13454f0c72148b4c4a1c1e3b728205e";
-    sha256 = "sha256-E9UTq9sNBdg+ANO8b9Nga/JBD+Tt9O5QV5NQmbY6GLE=";
+    repo = "wayland-proxy-virtwl";
+    rev = "aa515e518a9e0de117d3b77b7e9db91aea7dcfbc";
+    sha256 = "sha256-VIm6jr9SfACtCQjrmELy64wECpuTjxQ3WlTQBL64rXI=";
   };
 
   minimalOCamlVersion = "5.0";
@@ -24,31 +24,32 @@ ocamlPackages.buildDunePackage rec {
     pkg-config
   ];
 
-  buildInputs =
-    [ libdrm ]
-    ++ (with ocamlPackages; [
-      dune-configurator
-      eio_main
-      ppx_cstruct
-      wayland
-      cmdliner
-      logs
-      ppx_cstruct
-    ]);
+  buildInputs = [
+    libdrm
+  ]
+  ++ (with ocamlPackages; [
+    dune-configurator
+    eio_main
+    ppx_cstruct
+    wayland
+    cmdliner_1
+    logs
+    ppx_cstruct
+  ]);
 
   doCheck = true;
 
   passthru.updateScript = unstableGitUpdater { };
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/talex5/wayland-virtwl-proxy";
     description = "Proxy Wayland connections across a VM boundary";
-    license = licenses.asl20;
+    license = lib.licenses.asl20;
     mainProgram = "wayland-proxy-virtwl";
     maintainers = [
-      maintainers.qyliss
-      maintainers.sternenseemann
+      lib.maintainers.qyliss
+      lib.maintainers.sternenseemann
     ];
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
 }

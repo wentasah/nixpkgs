@@ -9,20 +9,22 @@
   ninja,
   pkg-config,
   libgudev,
-  systemd,
+  systemdLibs,
   polkit,
+  udevCheckHook,
+  libssc,
 }:
 
 stdenv.mkDerivation rec {
   pname = "iio-sensor-proxy";
-  version = "3.5";
+  version = "3.9";
 
   src = fetchFromGitLab {
     domain = "gitlab.freedesktop.org";
     owner = "hadess";
-    repo = pname;
+    repo = "iio-sensor-proxy";
     rev = version;
-    hash = "sha256-pFu+nJzj45s7yIKoLWLeiv2AT5vLf6JpdWWQ0JZfnvY=";
+    hash = "sha256-2N/4Fp6QtAhgEzX9cHEDJhFtRsyrtZ80I2jdHdeEmxA=";
   };
 
   postPatch = ''
@@ -33,8 +35,9 @@ stdenv.mkDerivation rec {
 
   buildInputs = [
     libgudev
-    systemd
+    systemdLibs
     polkit
+    libssc
   ];
 
   nativeBuildInputs = [
@@ -44,19 +47,23 @@ stdenv.mkDerivation rec {
     libxml2
     ninja
     pkg-config
+    udevCheckHook
   ];
 
   mesonFlags = [
     (lib.mesonOption "udevrulesdir" "${placeholder "out"}/lib/udev/rules.d")
     (lib.mesonOption "systemdsystemunitdir" "${placeholder "out"}/lib/systemd/system")
+    (lib.mesonOption "ssc-support" "enabled")
   ];
 
-  meta = with lib; {
+  doInstallCheck = true;
+
+  meta = {
     description = "Proxy for sending IIO sensor data to D-Bus";
     mainProgram = "monitor-sensor";
     homepage = "https://gitlab.freedesktop.org/hadess/iio-sensor-proxy";
-    license = licenses.gpl3;
-    maintainers = with maintainers; [ _999eagle ];
-    platforms = platforms.linux;
+    license = lib.licenses.gpl3;
+    maintainers = with lib.maintainers; [ _999eagle ];
+    platforms = lib.platforms.linux;
   };
 }

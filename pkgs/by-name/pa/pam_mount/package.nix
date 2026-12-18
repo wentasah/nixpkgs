@@ -1,27 +1,29 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  fetchFromCodeberg,
   autoreconfHook,
+  perl,
   pkg-config,
-  libtool,
   pam,
-  libHX,
+  libhx,
   libxml2,
   pcre2,
-  perl,
   openssl,
   cryptsetup,
   util-linux,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "pam_mount";
-  version = "2.20";
+  version = "2.23";
 
-  src = fetchurl {
-    url = "https://inai.de/files/pam_mount/${pname}-${version}.tar.xz";
-    hash = "sha256-VCYgekhWgPjhdkukBbs4w5pODIMGvIJxkQ8bgZozbO0=";
+  src = fetchFromCodeberg {
+    tag = "v${finalAttrs.version}";
+    owner = "jengelh";
+    repo = "pam_mount";
+    hash = "sha256-Ds7eiQXLqCMYewk+MkZTBZ8dWlJo5avp0nKPj3nuRHw=";
   };
 
   patches = [
@@ -35,14 +37,13 @@ stdenv.mkDerivation rec {
 
   nativeBuildInputs = [
     autoreconfHook
-    libtool
     perl
     pkg-config
   ];
 
   buildInputs = [
     cryptsetup
-    libHX
+    libhx
     libxml2
     openssl
     pam
@@ -60,20 +61,21 @@ stdenv.mkDerivation rec {
     "--with-slibdir=${placeholder "out"}/lib"
   ];
 
-  postInstall = ''
-    rm -r $out/var
-  '';
+  passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     description = "PAM module to mount volumes for a user session";
-    homepage = "https://pam-mount.sourceforge.net/";
-    license = with licenses; [
+    homepage = "https://inai.de/projects/pam_mount/";
+    license = with lib.licenses; [
       gpl2Plus
       gpl3
       lgpl21
       lgpl3
     ];
-    maintainers = with maintainers; [ netali ];
-    platforms = platforms.linux;
+    maintainers = with lib.maintainers; [
+      netali
+      chillcicada
+    ];
+    platforms = lib.platforms.linux;
   };
-}
+})

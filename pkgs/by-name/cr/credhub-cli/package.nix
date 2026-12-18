@@ -1,14 +1,19 @@
-{ lib, buildGoModule, fetchFromGitHub }:
+{
+  lib,
+  buildGoModule,
+  fetchFromGitHub,
+  writableTmpDirAsHomeHook,
+}:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "credhub-cli";
-  version = "2.9.41";
+  version = "2.9.60";
 
   src = fetchFromGitHub {
-    owner = "cloudfoundry-incubator";
+    owner = "cloudfoundry";
     repo = "credhub-cli";
-    rev = version;
-    sha256 = "sha256-BALeQbc4RCIh4b7kLZYEWe+dtSvP0WkkbRqoRbGSGZE=";
+    rev = finalAttrs.version;
+    sha256 = "sha256-sus0jCdRj9ZwDeAGgw85tJkWC4UAZQPzonAjUvY3sfs=";
   };
 
   # these tests require network access that we're not going to give them
@@ -23,21 +28,19 @@ buildGoModule rec {
   ldflags = [
     "-s"
     "-w"
-    "-X code.cloudfoundry.org/credhub-cli/version.Version=${version}"
+    "-X code.cloudfoundry.org/credhub-cli/version.Version=${finalAttrs.version}"
   ];
 
   postInstall = ''
     ln -s $out/bin/credhub-cli $out/bin/credhub
   '';
 
-  preCheck = ''
-    export HOME=$TMPDIR
-  '';
+  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
 
-  meta = with lib; {
+  meta = {
     description = "Provides a command line interface to interact with CredHub servers";
-    homepage = "https://github.com/cloudfoundry-incubator/credhub-cli";
-    maintainers = with maintainers; [ ris ];
-    license = licenses.asl20;
+    homepage = "https://github.com/cloudfoundry/credhub-cli";
+    maintainers = with lib.maintainers; [ ris ];
+    license = lib.licenses.asl20;
   };
-}
+})

@@ -3,18 +3,18 @@
   buildGoModule,
   fetchFromGitHub,
 }:
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "lifecycled";
-  version = "3.3.0";
+  version = "3.7.1";
 
   src = fetchFromGitHub {
     owner = "buildkite";
     repo = "lifecycled";
-    rev = "v${version}";
-    sha256 = "sha256-zskN2T0+1xZPjppggeGpPFuQ8/AgPNyN77F33rDoghc=";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-ljZ1w57YwnNW84zi8Oho84zc3KN1IArHUccKQrhXKlQ=";
   };
 
-  vendorHash = "sha256-q5wYKSLHRzL+UGn29kr8+mUupOPR1zohTscbzjMRCS0=";
+  vendorHash = "sha256-OJodZspW02qHvLg/eZe0PbTPAn/PsA4YPgzszdu09+w=";
 
   postInstall = ''
     mkdir -p $out/lib/systemd/system
@@ -22,13 +22,12 @@ buildGoModule rec {
       --replace /usr/bin/lifecycled $out/bin/lifecycled
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Daemon for responding to AWS AutoScaling Lifecycle Hooks";
     homepage = "https://github.com/buildkite/lifecycled/";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       cole-h
-      grahamc
     ];
   };
-}
+})

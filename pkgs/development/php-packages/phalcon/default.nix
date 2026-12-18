@@ -7,15 +7,15 @@
   pkg-config,
 }:
 
-buildPecl rec {
+buildPecl (finalAttrs: {
   pname = "phalcon";
-  version = "5.8.0";
+  version = "5.23.0";
 
   src = fetchFromGitHub {
     owner = "phalcon";
     repo = "cphalcon";
-    rev = "v${version}";
-    hash = "sha256-Jgl/sBWgP4N4rYloaGn78T6XWF/yTYYCsSC9Q6gD6Wg=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Eh52Hnf6GB4T3a68lqWQTDAQ+WAEWEPrQn0eh3XKZxI=";
   };
 
   internalDeps = [
@@ -23,16 +23,21 @@ buildPecl rec {
     php.extensions.pdo
   ];
 
+  # Fix GCC 14 build.
+  # from incompatible pointer type [-Wincompatible-pointer-types]
+  env.NIX_CFLAGS_COMPILE = "-Wno-error=incompatible-pointer-types";
+
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [ pcre2 ];
 
-  sourceRoot = "${src.name}/build/phalcon";
+  sourceRoot = "${finalAttrs.src.name}/build/phalcon";
 
-  meta = with lib; {
+  meta = {
     description = "Phalcon is a full stack PHP framework offering low resource consumption and high performance";
-    license = licenses.bsd3;
+    license = lib.licenses.bsd3;
     homepage = "https://phalcon.io";
-    maintainers = teams.php.members ++ [ maintainers.krzaczek ];
-    broken = lib.versionAtLeast php.version "8.4";
+    maintainers = [ lib.maintainers.krzaczek ];
+    teams = [ lib.teams.php ];
+    broken = lib.versionAtLeast php.version "8.5";
   };
-}
+})

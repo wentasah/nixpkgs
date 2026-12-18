@@ -1,46 +1,74 @@
 {
   lib,
+  aiofiles,
   aiohttp,
+  aiozoneinfo,
+  asyncclick,
   buildPythonPackage,
-  click,
+  debugpy,
   fetchFromGitHub,
   hatchling,
-  pythonOlder,
-  voluptuous,
+  hatch-vcs,
+  keyring,
+  probatio,
+  pytest-asyncio,
+  pytest-freezer,
+  pytestCheckHook,
+  pyyaml,
+  syrupy,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "evohome-async";
-  version = "0.4.21";
+  version = "3.4.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.11";
 
   src = fetchFromGitHub {
     owner = "zxdavb";
     repo = "evohome-async";
-    tag = version;
-    hash = "sha256-+tBqyg7E9wRC6oHq6Fv2vzIGtrHqZp8w/3x/xbacqWI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-H5tc9Qx4+SgBCOB+KxqPGqo6uNmAtBJ4zXv5htX1APY=";
   };
 
-  nativeBuildInputs = [ hatchling ];
+  pythonRelaxDeps = [ "aiohttp" ];
 
-  propagatedBuildInputs = [
-    aiohttp
-    click
-    voluptuous
+  build-system = [
+    hatchling
+    hatch-vcs
   ];
 
-  # Project has no tests
-  doCheck = false;
+  dependencies = [
+    aiohttp
+    aiozoneinfo
+    probatio
+  ];
+
+  optional-dependencies = {
+    cli = [
+      aiofiles
+      asyncclick
+      debugpy
+      keyring
+    ];
+  };
+
+  nativeCheckInputs = [
+    pytest-asyncio
+    pytest-freezer
+    pytestCheckHook
+    pyyaml
+    syrupy
+  ]
+  ++ finalAttrs.passthru.optional-dependencies.cli;
 
   pythonImportsCheck = [ "evohomeasync2" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python client for connecting to Honeywell's TCC RESTful API";
     homepage = "https://github.com/zxdavb/evohome-async";
-    license = with licenses; [ asl20 ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/zxdavb/evohome-async/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ fab ];
     mainProgram = "evo-client";
   };
-}
+})

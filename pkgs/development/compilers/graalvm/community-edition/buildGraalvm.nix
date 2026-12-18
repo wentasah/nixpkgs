@@ -14,7 +14,11 @@
   runCommandCC,
   setJavaClassPath,
   unzip,
-  xorg,
+  libxtst,
+  libxrender,
+  libxi,
+  libxext,
+  libx11,
   zlib,
   # extra params
   extraCLibs ? [ ],
@@ -23,9 +27,8 @@
   ...
 }@args:
 
-assert useMusl -> stdenv.hostPlatform.isLinux;
 let
-  extraArgs = builtins.removeAttrs args [
+  extraArgs = removeAttrs args [
     "lib"
     "stdenv"
     "alsa-lib"
@@ -43,7 +46,11 @@ let
     "runCommandCC"
     "setJavaClassPath"
     "unzip"
-    "xorg"
+    "libxtst"
+    "libxrender"
+    "libxi"
+    "libxext"
+    "libx11"
     "zlib"
     "extraCLibs"
     "gtkSupport"
@@ -62,11 +69,51 @@ let
     ++ extraCLibs
   );
 
-  # GraalVM 21.3.0+ expects musl-gcc as <system>-musl-gcc
+  # GraalVM 25.6+ requires a `.symbols` manifest next to every static library
+  # found on `-H:CLibraryPath`. Recreate each library directory with the same
+  # contents plus generated manifests, since e.g. glibc.static and zlib.static
+  # don't ship them.
+  nativeImageCLibs = runCommandCC "graalvm-native-image-clibs" { } ''
+    i=0
+    for libdir in ${lib.escapeShellArgs (map (pkg: "${pkg}/lib") cLibs)}; do
+      outdir=$out/$i
+      mkdir -p "$outdir"
+      for file in "$libdir"/*; do
+        [ -e "$file" ] || continue
+        ln -sf "$file" "$outdir/$(basename "$file")"
+      done
+      for lib in "$outdir"/*.a; do
+        [ -e "$lib" ] || continue
+        # Preserve a manifest shipped by the package, if there is one.
+        if [ -e "$lib.symbols" ]; then
+          continue
+        fi
+        # Only JNI entry points need to be listed. GraalVM treats static
+        # libraries without any such symbols as non-JNI libraries.
+        nm -g "$lib" 2>/dev/null \
+          | awk -v darwin=${if stdenv.hostPlatform.isDarwin then "1" else "0"} '
+              NF >= 3 && ($2 == "T" || $2 == "W") {
+                name = $3
+                if (darwin) sub(/^_/, "", name)
+                if (name ~ /^(JNI_OnLoad_|JNI_OnUnload_|Java_)/) print name
+              }' \
+          | LC_ALL=C sort -u > "$lib.symbols" || true
+      done
+      i=$((i + 1))
+    done
+  '';
+
+  # GraalVM 21.3.0+ expects musl-gcc as <system>-musl-gcc.
+  # Wrapper (not symlink) because GCC >= 16 implicitly links -latomic_asneeded,
+  # which is not on musl-gcc's library search path.
   musl-gcc = (
     runCommandCC "musl-gcc" { } ''
       mkdir -p $out/bin
-      ln -s ${lib.getDev musl}/bin/musl-gcc $out/bin/${stdenv.hostPlatform.system}-musl-gcc
+      cat > $out/bin/${stdenv.hostPlatform.system}-musl-gcc <<EOF
+        #!/bin/sh
+        exec ${lib.getDev musl}/bin/musl-gcc -fno-link-libatomic "\$@"
+      EOF
+      chmod +x $out/bin/${stdenv.hostPlatform.system}-musl-gcc
     ''
   );
   binPath = lib.makeBinPath (lib.optionals useMusl [ musl-gcc ] ++ [ stdenv.cc ]);
@@ -117,7 +164,8 @@ let
       nativeBuildInputs = [
         unzip
         makeWrapper
-      ] ++ lib.optional stdenv.hostPlatform.isLinux autoPatchelfHook;
+      ]
+      ++ lib.optional stdenv.hostPlatform.isLinux autoPatchelfHook;
 
       propagatedBuildInputs = [
         setJavaClassPath
@@ -128,41 +176,43 @@ let
         alsa-lib # libasound.so wanted by lib/libjsound.so
         fontconfig
         (lib.getLib stdenv.cc.cc) # libstdc++.so.6
-        xorg.libX11
-        xorg.libXext
-        xorg.libXi
-        xorg.libXrender
-        xorg.libXtst
+        libx11
+        libxext
+        libxi
+        libxrender
+        libxtst
       ];
 
       postInstall =
         let
-          cLibsAsFlags = (map (l: "--add-flags '-H:CLibraryPath=${l}/lib'") cLibs);
-          preservedNixVariables =
-            [
-              "-ENIX_BINTOOLS"
-              "-ENIX_BINTOOLS_WRAPPER_TARGET_HOST_${stdenv.cc.suffixSalt}"
-              "-ENIX_BUILD_CORES"
-              "-ENIX_BUILD_TOP"
-              "-ENIX_CC"
-              "-ENIX_CC_WRAPPER_TARGET_HOST_${stdenv.cc.suffixSalt}"
-              "-ENIX_CFLAGS_COMPILE"
-              "-ENIX_HARDENING_ENABLE"
-              "-ENIX_LDFLAGS"
-            ]
-            ++ lib.optionals stdenv.hostPlatform.isLinux [
-              "-ELOCALE_ARCHIVE"
-            ]
-            ++ lib.optionals stdenv.hostPlatform.isDarwin [
-              "-EDEVELOPER_DIR"
-              "-EDEVELOPER_DIR_FOR_BUILD"
-              "-EDEVELOPER_DIR_FOR_TARGET"
-              "-EMACOSX_DEPLOYMENT_TARGET"
-              "-EMACOSX_DEPLOYMENT_TARGET_FOR_BUILD"
-              "-EMACOSX_DEPLOYMENT_TARGET_FOR_TARGET"
-              "-ENIX_APPLE_SDK_VERSION"
-            ];
-          preservedNixVariablesAsFlags = (map (f: "--add-flags '${f}'") preservedNixVariables);
+          cLibsFlags = lib.imap0 (i: _: "-H:CLibraryPath=${nativeImageCLibs}/${toString i}") cLibs;
+          preservedNixVarFlags = [
+            "-ENIX_BINTOOLS"
+            "-ENIX_BINTOOLS_WRAPPER_TARGET_HOST_${stdenv.cc.suffixSalt}"
+            "-ENIX_BUILD_CORES"
+            "-ENIX_BUILD_TOP"
+            "-ENIX_CC"
+            "-ENIX_CC_WRAPPER_TARGET_HOST_${stdenv.cc.suffixSalt}"
+            "-ENIX_CFLAGS_COMPILE"
+            "-ENIX_HARDENING_ENABLE"
+            "-ENIX_LDFLAGS"
+          ]
+          ++ lib.optionals stdenv.hostPlatform.isLinux [
+            "-ELOCALE_ARCHIVE"
+          ]
+          ++ lib.optionals stdenv.hostPlatform.isDarwin [
+            "-EDEVELOPER_DIR"
+            "-EDEVELOPER_DIR_FOR_BUILD"
+            "-EDEVELOPER_DIR_FOR_TARGET"
+            "-EMACOSX_DEPLOYMENT_TARGET"
+            "-EMACOSX_DEPLOYMENT_TARGET_FOR_BUILD"
+            "-EMACOSX_DEPLOYMENT_TARGET_FOR_TARGET"
+            "-ENIX_APPLE_SDK_VERSION"
+          ];
+          checkToolchainFlags = lib.optionals stdenv.hostPlatform.isDarwin [
+            "-H:+UnlockExperimentalVMOptions"
+            "-H:-CheckToolchain"
+          ];
         in
         ''
           # jni.h expects jni_md.h to be in the header search path.
@@ -170,7 +220,8 @@ let
 
           mkdir -p $out/share
           # move files in $out like LICENSE.txt
-          find $out/ -maxdepth 1 -type f -exec mv {} $out/share \;
+          # NOTE: The `release` file must be located at $JAVA_HOME/release
+          find $out/ -maxdepth 1 -type f ! -name release -exec mv {} $out/share \;
           # symbolic link to $out/lib/svm/LICENSE_NATIVEIMAGE.txt
           rm -f $out/LICENSE_NATIVEIMAGE.txt
 
@@ -183,7 +234,7 @@ let
 
           wrapProgram $out/bin/native-image \
             --prefix PATH : ${binPath} \
-            ${toString (cLibsAsFlags ++ preservedNixVariablesAsFlags)}
+            --add-flags "${toString (cLibsFlags ++ preservedNixVarFlags ++ checkToolchainFlags)}"
         '';
 
       preFixup = lib.optionalString (stdenv.hostPlatform.isLinux) ''
@@ -218,23 +269,23 @@ let
         $out/bin/java -XX:+UnlockExperimentalVMOptions -XX:+EnableJVMCI -XX:+UseJVMCICompiler HelloWorld | fgrep 'Hello World'
 
         echo "Ahead-Of-Time compilation"
-        $out/bin/native-image -H:+UnlockExperimentalVMOptions -H:-CheckToolchain -H:+ReportExceptionStackTraces -march=compatibility HelloWorld
+        $out/bin/native-image -H:+ReportExceptionStackTraces -march=compatibility HelloWorld
         ./helloworld | fgrep 'Hello World'
 
         ${
           # -H:+StaticExecutableWithDynamicLibC is only available in Linux
           lib.optionalString (stdenv.hostPlatform.isLinux && !useMusl) ''
             echo "Ahead-Of-Time compilation with -H:+StaticExecutableWithDynamicLibC"
-            $out/bin/native-image -H:+UnlockExperimentalVMOptions -H:+StaticExecutableWithDynamicLibC -march=compatibility $extraNativeImageArgs HelloWorld
+            $out/bin/native-image -H:+UnlockExperimentalVMOptions -H:+StaticExecutableWithDynamicLibC -march=compatibility HelloWorld
             ./helloworld | fgrep 'Hello World'
           ''
         }
 
         ${
-          # --static is only available in Linux
-          lib.optionalString (stdenv.hostPlatform.isLinux && useMusl) ''
+          # --static is only available in x86_64 Linux
+          lib.optionalString (stdenv.hostPlatform.isLinux && stdenv.hostPlatform.isx86_64 && useMusl) ''
             echo "Ahead-Of-Time compilation with --static and --libc=musl"
-            $out/bin/native-image $extraNativeImageArgs -march=compatibility --libc=musl --static HelloWorld
+            $out/bin/native-image -march=compatibility --libc=musl --static HelloWorld
             ./helloworld | fgrep 'Hello World'
           ''
         }
@@ -248,22 +299,24 @@ let
           ./update.sh
           "graalvm-ce"
         ];
-      } // (args.passhtru or { });
+      }
+      // (args.passhtru or { });
 
       meta =
-        with lib;
+
         (
           {
             homepage = "https://www.graalvm.org/";
             description = "High-Performance Polyglot VM";
-            license = with licenses; [
+            license = with lib.licenses; [
               upl
-              gpl2Classpath
+              gpl2
+              classpathException20
               bsd3
             ];
-            sourceProvenance = with sourceTypes; [ binaryNativeCode ];
+            sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
             mainProgram = "java";
-            maintainers = with maintainers; teams.graalvm-ce.members ++ [ ];
+            teams = [ lib.teams.graalvm-ce ];
           }
           // (args.meta or { })
         );

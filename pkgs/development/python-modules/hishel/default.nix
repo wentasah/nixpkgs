@@ -1,74 +1,92 @@
 {
   lib,
+  anyio,
   anysqlite,
-  boto3,
   buildPythonPackage,
   fetchFromGitHub,
+  fastapi,
   hatch-fancy-pypi-readme,
   hatchling,
   httpx,
-  moto,
+  httpx2,
+  inline-snapshot,
+  msgpack,
   pytest-asyncio,
   pytestCheckHook,
-  pythonOlder,
-  pyyaml,
   redis,
-  trio,
+  redisTestHook,
+  requests,
+  fakeredis,
+  time-machine,
+  typing-extensions,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "hishel";
-  version = "0.1.1";
+  version = "2.1.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.9";
 
   src = fetchFromGitHub {
     owner = "karpetrosyan";
     repo = "hishel";
-    tag = version;
-    hash = "sha256-V8QiBnOz5l/vjTFf9gKjxth4YsGCYuADlbwiWc7VFds=";
+    tag = finalAttrs.version;
+    hash = "sha256-H3OO4ekI2eLl8b6Gx7lS5qsxD69nW9t2afAapMjcWz4=";
   };
+
+  postPatch = ''
+    sed -i "/addopts/d" pyproject.toml
+  '';
 
   build-system = [
     hatch-fancy-pypi-readme
     hatchling
   ];
 
-  dependencies = [ httpx ];
+  dependencies = [
+    msgpack
+    typing-extensions
+  ];
 
   optional-dependencies = {
+    async = [
+      anyio
+      anysqlite
+    ];
+    requests = [ requests ];
+    httpx = [ httpx ];
+    httpx2 = [
+      anyio
+      anysqlite
+      httpx2
+    ];
+    fastapi = [ fastapi ];
     redis = [ redis ];
-    s3 = [ boto3 ];
-    sqlite = [ anysqlite ];
-    yaml = [ pyyaml ];
   };
 
   nativeCheckInputs = [
-    moto
+    inline-snapshot
     pytest-asyncio
     pytestCheckHook
-    trio
-  ] ++ lib.flatten (builtins.attrValues optional-dependencies);
+    redisTestHook
+    fakeredis
+    time-machine
+  ]
+  ++ lib.flatten (builtins.attrValues finalAttrs.passthru.optional-dependencies);
+
+  disabledTests = [
+    # network access
+    "test_encoded_content_caching"
+    "test_simple_caching"
+    "test_simple_caching_ignoring_spec"
+  ];
 
   pythonImportsCheck = [ "hishel" ];
 
-  disabledTests = [
-    # Tests require a running Redis instance
-    "test_redis"
-  ];
-
-  disabledTestPaths = [
-    # ImportError: cannot import name 'mock_s3' from 'moto'
-    "tests/_async/test_storages.py"
-    "tests/_sync/test_storages.py"
-  ];
-
-  meta = with lib; {
+  meta = {
     description = "HTTP Cache implementation for HTTPX and HTTP Core";
     homepage = "https://github.com/karpetrosyan/hishel";
-    changelog = "https://github.com/karpetrosyan/hishel/blob/${version}/CHANGELOG.md";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/karpetrosyan/hishel/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

@@ -2,54 +2,60 @@
   lib,
   stdenv,
   buildPythonPackage,
-  CoreFoundation,
-  fetchPypi,
-  IOKit,
+  fetchFromGitHub,
+
+  # build-system
+  setuptools,
+
+  # tests
+  pytest-instafail,
+  pytest-xdist,
   pytestCheckHook,
-  python,
-  pythonOlder,
+
+  # passthru
+  gitUpdater,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "psutil";
-  version = "6.0.0";
-  format = "setuptools";
+  version = "7.2.2";
+  pyproject = true;
 
-  inherit stdenv;
-
-  disabled = pythonOlder "3.7";
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-j6rk8xC22Wn6JsoFRTOLIfc8axXbfEqNk0pUgvqoGPI=";
+  src = fetchFromGitHub {
+    owner = "giampaolo";
+    repo = "psutil";
+    tag = "release-${finalAttrs.version}";
+    hash = "sha256-plBv24QgNzmVMV2lFxCbNwHKtd620thJayWdjs4estw=";
   };
 
-  postPatch = ''
+  postPatch =
     # stick to the old SDK name for now
     # https://developer.apple.com/documentation/iokit/kiomasterportdefault/
     # https://developer.apple.com/documentation/iokit/kiomainportdefault/
-    substituteInPlace psutil/arch/osx/cpu.c \
-      --replace-fail kIOMainPortDefault kIOMasterPortDefault
-  '';
+    ''
+      substituteInPlace psutil/arch/osx/cpu.c \
+        --replace-fail kIOMainPortDefault kIOMasterPortDefault
+    '';
 
-  buildInputs =
-    # workaround for https://github.com/NixOS/nixpkgs/issues/146760
-    lib.optionals (stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isx86_64) [ CoreFoundation ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [ IOKit ];
+  build-system = [ setuptools ];
 
-  nativeCheckInputs = [ pytestCheckHook ];
+  nativeCheckInputs = [
+    pytest-instafail
+    pytest-xdist
+    pytestCheckHook
+  ];
 
   # Segfaults on darwin:
   # https://github.com/giampaolo/psutil/issues/1715
   doCheck = !stdenv.hostPlatform.isDarwin;
 
-  # In addition to the issues listed above there are some that occure due to
+  # In addition to the issues listed above there are some that occur due to
   # our sandboxing which we can work around by disabling some tests:
   # - cpu_times was flaky on darwin
-  # - the other disabled tests are likely due to sanboxing (missing specific errors)
-  pytestFlagsArray = [
+  # - the other disabled tests are likely due to sandboxing (missing specific errors)
+  enabledTestPaths = [
     # Note: $out must be referenced as test import paths are relative
-    "${placeholder "out"}/${python.sitePackages}/psutil/tests/test_system.py"
+    "tests/test_system.py"
   ];
 
   disabledTests = [
@@ -63,15 +69,24 @@ buildPythonPackage rec {
     "sensors_temperatures"
     "user"
     "test_disk_partitions" # problematic on Hydra's Linux builders, apparently
+    "test_heap_info" # depends on exact allocation pattern
   ];
+
+  preCheck = ''
+    rm -rf psutil
+  '';
 
   pythonImportsCheck = [ "psutil" ];
 
-  meta = with lib; {
+  passthru.updateScript = gitUpdater {
+    rev-prefix = "release-";
+  };
+
+  meta = {
     description = "Process and system utilization information interface";
     homepage = "https://github.com/giampaolo/psutil";
-    changelog = "https://github.com/giampaolo/psutil/blob/release-${version}/HISTORY.rst";
-    license = licenses.bsd3;
+    changelog = "https://github.com/giampaolo/psutil/blob/${finalAttrs.src.tag}/HISTORY.rst";
+    license = lib.licenses.bsd3;
     maintainers = [ ];
   };
-}
+})

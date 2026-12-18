@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchpatch,
   meson,
   ninja,
   go-md2man,
@@ -24,13 +25,13 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "composefs";
-  version = "1.0.7";
+  version = "1.0.8";
 
   src = fetchFromGitHub {
-    owner = "containers";
+    owner = "composefs";
     repo = "composefs";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-kbXmDdyRrtsERkUomjZUWP3QC2q27AWUTc/J2jCSXg4=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-nuQ3R/0eDS58HmN+0iXcYT5EtkY3J257EdtLir5vm4c=";
   };
 
   strictDeps = true;
@@ -38,6 +39,17 @@ stdenv.mkDerivation (finalAttrs: {
     "out"
     "lib"
     "dev"
+  ];
+
+  patches = [
+    # "tests: ignore EOPNOTSUPP in in fsverity tests" https://github.com/composefs/composefs/pull/415
+    (fetchpatch {
+      url = "https://github.com/composefs/composefs/commit/b3cb176a771386081c993e29ae42e77dabe5a577.patch";
+      hash = "sha256-nzUENLM24G6NezhPywVsRzRgWmL1VZdMfZTsXNorJl8=";
+    })
+    # tests/dumpdir: Don't exit with exception if xattr not supported
+    # https://github.com/composefs/composefs/pull/450
+    ./catch_xattr_errors.patch
   ];
 
   postPatch =
@@ -59,30 +71,34 @@ stdenv.mkDerivation (finalAttrs: {
     go-md2man
     pkg-config
   ];
-  buildInputs =
-    [ openssl ]
-    ++ lib.optional fuseSupport fuse3
-    ++ lib.filter (lib.meta.availableOn stdenv.hostPlatform) ([
-      libcap
-    ]);
+  buildInputs = [
+    openssl
+  ]
+  ++ lib.optional fuseSupport fuse3
+  ++ lib.filter (lib.meta.availableOn stdenv.hostPlatform) [
+    libcap
+  ];
 
   doCheck = true;
-  nativeCheckInputs =
-    [
-      python3
-      which
-    ]
-    ++ lib.optional enableValgrindCheck valgrind
-    ++ lib.optional fuseSupport fuse3
-    ++ lib.filter (lib.meta.availableOn stdenv.buildPlatform) [
-      erofs-utils
-      fsverity-utils
-    ];
+  nativeCheckInputs = [
+    python3
+    which
+  ]
+  ++ lib.optional enableValgrindCheck valgrind
+  ++ lib.optional fuseSupport fuse3
+  ++ lib.filter (lib.meta.availableOn stdenv.buildPlatform) [
+    erofs-utils
+    fsverity-utils
+  ];
 
-  mesonCheckFlags = lib.optionals enableValgrindCheck "--setup=valgrind";
+  mesonCheckFlags = lib.optionals enableValgrindCheck [ "--setup=valgrind" ];
 
   preCheck = ''
     patchShebangs --build ../tests/*dir ../tests/*.sh
+
+    # Do not access xattrs
+    substituteInPlace ../tests/test-*.sh \
+      --replace-quiet "mkcomposefs" "mkcomposefs --skip-xattrs"
   '';
 
   passthru = {
@@ -96,8 +112,8 @@ stdenv.mkDerivation (finalAttrs: {
 
   meta = {
     description = "File system for mounting container images";
-    homepage = "https://github.com/containers/composefs";
-    changelog = "https://github.com/containers/composefs/releases/tag/v${finalAttrs.version}";
+    homepage = "https://github.com/composefs/composefs";
+    changelog = "https://github.com/composefs/composefs/releases/tag/v${finalAttrs.version}";
     license = with lib.licenses; [
       gpl2Only
       asl20

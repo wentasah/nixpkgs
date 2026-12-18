@@ -4,27 +4,31 @@
   fetchFromGitHub,
   openssl,
   curl,
-  postgresql_16,
+  libpq,
   yajl,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "kore";
-  # TODO: Check on next update whether postgresql 17 is supported.
-  version = "4.2.3";
+  version = "4.3.0";
 
   src = fetchFromGitHub {
     owner = "jorisvink";
-    repo = pname;
-    rev = version;
-    sha256 = "sha256-p0M2P02xwww5EnT28VnEtj5b+/jkPW3YkJMuK79vp4k=";
+    repo = "kore";
+    tag = finalAttrs.version;
+    hash = "sha256-w72p9fvHqAsNTcFyg3B/QynxZsMXTU4D74+Z6jc3gGw=";
   };
 
   buildInputs = [
     openssl
     curl
-    postgresql_16
+    libpq
     yajl
+  ];
+
+  nativeBuildInputs = [
+    libpq.pg_config
   ];
 
   makeFlags = [
@@ -36,10 +40,6 @@ stdenv.mkDerivation rec {
     "JSONRPC=1"
     "DEBUG=1"
   ];
-
-  preBuild = ''
-    make platform.h
-  '';
 
   env.NIX_CFLAGS_COMPILE = toString (
     [
@@ -56,11 +56,17 @@ stdenv.mkDerivation rec {
 
   enableParallelBuilding = true;
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script {
+    extraArgs = [ "--version-regex=^(\\d+\\.\\d+\\.\\d+)$" ];
+  };
+
+  meta = {
+    # last successful hydra build on darwin was in 2025
+    broken = stdenv.hostPlatform.isDarwin;
     description = "Easy to use web application framework for C";
     homepage = "https://kore.io";
-    license = licenses.isc;
-    platforms = platforms.all;
-    maintainers = with maintainers; [ johnmh ];
+    license = lib.licenses.isc;
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [ johnmh ];
   };
-}
+})

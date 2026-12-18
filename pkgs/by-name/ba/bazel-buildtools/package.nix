@@ -4,18 +4,18 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "bazel-buildtools";
-  version = "7.3.1";
+  version = "10.2.0";
 
   src = fetchFromGitHub {
-    owner = "bazelbuild";
+    owner = "bazel-contrib";
     repo = "buildtools";
-    rev = "v${version}";
-    hash = "sha256-AdwJDRw+AY3F+ZDaKqn5YzAVyAzvrV+d1WTk8OJtUdk=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-pnzvuerzKSxF++GeceGOzGgx0nQjAAKCj9fnjW1EIIE=";
   };
 
-  vendorHash = "sha256-sYZ7ogQY0dWOwJMvLljOjaKeYGYdLrF5AnetregdlYY=";
+  vendorHash = "sha256-N8mmt5P+hL0WzxLrVwEywSh9BAMZj2s2WzwNoB4o4bU=";
 
   preBuild = ''
     rm -r warn/docs
@@ -30,21 +30,15 @@ buildGoModule rec {
   ldflags = [
     "-s"
     "-w"
-    "-X main.buildVersion=${version}"
-    "-X main.buildScmRevision=${src.rev}"
+    "-X main.buildVersion=${finalAttrs.version}"
+    "-X main.buildScmRevision=${finalAttrs.src.rev}"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Tools for working with Google's bazel buildtool. Includes buildifier, buildozer, and unused_deps";
-    homepage = "https://github.com/bazelbuild/buildtools";
-    changelog = "https://github.com/bazelbuild/buildtools/releases/tag/v${version}";
-    license = licenses.asl20;
-    maintainers =
-      with maintainers;
-      [
-        elasticdog
-        uri-canva
-      ]
-      ++ lib.teams.bazel.members;
+    homepage = "https://github.com/bazel-contrib/buildtools";
+    changelog = "https://github.com/bazel-contrib/buildtools/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.asl20;
+    teams = [ lib.teams.bazel ];
   };
-}
+})

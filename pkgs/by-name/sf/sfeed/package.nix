@@ -2,28 +2,34 @@
   stdenv,
   lib,
   fetchgit,
+  bashNonInteractive,
   ncurses,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "sfeed";
-  version = "2.1";
+  version = "2.4";
 
   src = fetchgit {
     url = "git://git.codemadness.org/sfeed";
     tag = finalAttrs.version;
-    hash = "sha256-KVZsVCTkwyOVr37vIXbiPjQLnb9lbuIlNxpZNvHxbEo=";
+    hash = "sha256-4ItAZ3HYmFc/OlUErAhUANm/BkeCIHvPtriWn9N29lg=";
   };
 
-  buildInputs = [ ncurses ];
+  strictDeps = true;
+  __structuredAttrs = true;
 
-  makeFlags =
-    [
-      "RANLIB:=$(RANLIB)"
-      "SFEED_CURSES_LDFLAGS:=-lncurses"
-    ]
-    # use macOS's strlcat() and strlcpy() instead of vendored ones
-    ++ lib.optional stdenv.hostPlatform.isDarwin "COMPATOBJ:=";
+  buildInputs = [
+    bashNonInteractive # Shebangs of the sfeed_* shell scripts
+    ncurses
+  ];
+
+  makeFlags = [
+    "RANLIB:=$(RANLIB)"
+    "SFEED_CURSES_LDFLAGS:=-lncurses"
+  ]
+  # use macOS's strlcat() and strlcpy() instead of vendored ones
+  ++ lib.optional stdenv.hostPlatform.isDarwin "COMPATOBJ:=";
 
   installFlags = [ "PREFIX=$(out)" ];
 

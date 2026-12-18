@@ -4,25 +4,25 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "nmap-formatter";
-  version = "3.0.2";
+  version = "3.1.5";
 
   src = fetchFromGitHub {
     owner = "vdjagilev";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-tB3FPb0k7jJ8RECsT3eLGjVpHqNclOvlh1MgoV6bbwo=";
+    repo = "nmap-formatter";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-xsHlvafdgrWaMbINhcmo+mHFhO7iFlAG7ovBWlrOy9Q=";
   };
 
-  vendorHash = "sha256-PKoe4rpwPy3omfRRhN70iEJJ/sHliIwxPUHGxRJqrf4=";
+  vendorHash = "sha256-J43xWjQ7vXsj9qyI/6EJI0/70NDnjpnVauN/nt3IXVQ=";
 
-  meta = with lib; {
+  meta = {
     description = "Tool that allows you to convert nmap output";
     mainProgram = "nmap-formatter";
     homepage = "https://github.com/vdjagilev/nmap-formatter";
-    changelog = "https://github.com/vdjagilev/nmap-formatter/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/vdjagilev/nmap-formatter/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

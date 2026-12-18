@@ -1,62 +1,76 @@
 {
   lib,
   aiohttp,
-  aioresponses,
+  aioice,
+  aiointercept,
+  aiortc,
   buildPythonPackage,
-  deepdiff,
   fetchFromGitHub,
-  poetry-core,
-  poetry-dynamic-versioning,
+  hatchling,
+  mcp,
   pycognito,
   pyjwt,
   pytest-aiohttp,
+  pytest-cov-stub,
   pytest-freezegun,
+  pytest-timeout,
   pytestCheckHook,
-  pythonOlder,
+  uv-dynamic-versioning,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pylitterbot";
-  version = "2023.5.1";
+  version = "2025.9.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.10";
+  __darwinAllowLocalNetworking = true;
 
   src = fetchFromGitHub {
     owner = "natekspencer";
     repo = "pylitterbot";
-    tag = "v${version}";
-    hash = "sha256-Mpqa7pMxnFdSL1KGTUbgjh1zd8bAcoyzgxRZZ4SGfYc=";
+    tag = finalAttrs.version;
+    hash = "sha256-btlTthRH38BMv64BgbxkBMZjXbc06c0cOEfkzdjCSV8=";
   };
 
-  pythonRelaxDeps = [ "deepdiff" ];
-
   build-system = [
-    poetry-core
-    poetry-dynamic-versioning
+    hatchling
+    uv-dynamic-versioning
   ];
 
   dependencies = [
     aiohttp
-    deepdiff
     pycognito
     pyjwt
   ];
 
+  optional-dependencies = {
+    camera = [
+      aioice
+      aiortc
+    ];
+    mcp = [
+      mcp
+    ]
+    ++ mcp.optional-dependencies.cli;
+  };
+
   nativeCheckInputs = [
-    aioresponses
+    aiointercept
     pytest-aiohttp
+    pytest-cov-stub
     pytest-freezegun
+    pytest-timeout
     pytestCheckHook
-  ];
+  ]
+  ++ lib.concatAttrValues finalAttrs.passthru.optional-dependencies;
 
   pythonImportsCheck = [ "pylitterbot" ];
 
-  meta = with lib; {
+  meta = {
     description = "Modulefor controlling a Litter-Robot";
     homepage = "https://github.com/natekspencer/pylitterbot";
-    changelog = "https://github.com/natekspencer/pylitterbot/releases/tag/v${version}";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/natekspencer/pylitterbot/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

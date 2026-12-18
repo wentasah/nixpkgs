@@ -1,23 +1,23 @@
 {
-  lib,
-  stdenv,
-  fetchFromGitHub,
   cmake,
-  pkg-config,
+  fetchFromGitHub,
   ffmpeg-headless,
-  libpng,
+  lib,
   libjpeg,
+  libpng,
+  pkg-config,
+  stdenv,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "ffmpegthumbnailer";
-  version = "unstable-2024-01-04";
+  version = "2.4.2";
 
   src = fetchFromGitHub {
     owner = "dirkvdb";
     repo = "ffmpegthumbnailer";
-    rev = "1b5a77983240bcf00a4ef7702c07bcd8f4e5f97c";
-    hash = "sha256-7SPRQMPgdvP7J3HCf7F1eXxZjUH5vCYZ9UOwTUFMLp0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-dRZQPws0iBzO/nMHCZYuO02VRkoAFUWebq9B43beYvY=";
   };
 
   nativeBuildInputs = [
@@ -27,11 +27,14 @@ stdenv.mkDerivation rec {
 
   buildInputs = [
     ffmpeg-headless
-    libpng
     libjpeg
+    libpng
   ];
 
-  cmakeFlags = [ "-DENABLE_THUMBNAILER=ON" ];
+  cmakeFlags = [
+    "-DENABLE_THUMBNAILER=ON"
+    "-DENABLE_AUDIO_THUMBNAILER=ON"
+  ];
 
   # https://github.com/dirkvdb/ffmpegthumbnailer/issues/215
   postPatch = ''
@@ -40,24 +43,24 @@ stdenv.mkDerivation rec {
   '';
 
   postInstall = ''
-    substituteInPlace $out/share/thumbnailers/ffmpegthumbnailer.thumbnailer \
+    substituteInPlace $out/share/thumbnailers/ffmpegthumbnailer{,-audio}.thumbnailer \
       --replace-fail '=ffmpegthumbnailer' "=$out/bin/ffmpegthumbnailer"
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Lightweight video thumbnailer";
     longDescription = "FFmpegthumbnailer is a lightweight video
         thumbnailer that can be used by file managers to create thumbnails
         for your video files. The thumbnailer uses ffmpeg to decode frames
-        from the video files, so supported videoformats depend on the
+        from the video files, so supported video formats depend on the
         configuration flags of ffmpeg.
         This thumbnailer was designed to be as fast and lightweight as possible.
         The only dependencies are ffmpeg and libpng/libjpeg.
     ";
     homepage = "https://github.com/dirkvdb/ffmpegthumbnailer";
-    license = licenses.gpl2Plus;
-    maintainers = [ maintainers.jagajaga ];
-    platforms = platforms.unix;
+    license = lib.licenses.gpl2Plus;
+    platforms = lib.platforms.unix;
     mainProgram = "ffmpegthumbnailer";
+    maintainers = with lib.maintainers; [ gaelj ];
   };
-}
+})

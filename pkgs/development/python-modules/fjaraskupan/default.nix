@@ -1,31 +1,36 @@
 {
   lib,
+  bleak-retry-connector,
   bleak,
   buildPythonPackage,
   fetchFromGitHub,
+  hatchling,
   pytest-mock,
   pytestCheckHook,
-  pythonOlder,
-  setuptools,
+  uv-dynamic-versioning,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "fjaraskupan";
-  version = "2.3.2";
+  version = "2.3.5";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "elupus";
     repo = "fjaraskupan";
-    tag = version;
-    hash = "sha256-IKi2kaypwHdK9w+FZlWrreUXBgBgg4y3D8bSJhKHSYo=";
+    tag = finalAttrs.version;
+    hash = "sha256-iXYUSFuHubMhUz0xS5cH44dGWee9t7qLlCGc54IDTIg=";
   };
 
-  build-system = [ setuptools ];
+  build-system = [
+    hatchling
+    uv-dynamic-versioning
+  ];
 
-  dependencies = [ bleak ];
+  dependencies = [
+    bleak
+    bleak-retry-connector
+  ];
 
   nativeCheckInputs = [
     pytest-mock
@@ -34,11 +39,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "fjaraskupan" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module for controlling Fjäråskupan kitchen fans";
     homepage = "https://github.com/elupus/fjaraskupan";
-    changelog = "https://github.com/elupus/fjaraskupan/releases/tag/${version}";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/elupus/fjaraskupan/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

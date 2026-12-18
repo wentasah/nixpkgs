@@ -4,32 +4,46 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "tfupdate";
-  version = "0.8.5";
+  version = "0.10.3";
 
   src = fetchFromGitHub {
     owner = "minamijoyo";
     repo = "tfupdate";
-    rev = "v${version}";
-    sha256 = "sha256-iWiY1IuNZCqHpnAoib0SkWwAg1Mnuqr2QjKI3KZGYs0=";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-81kk7ltv7K+iBFUCtjYWYiuMwE80iRXsEYC92PlOMhU=";
   };
 
-  vendorHash = "sha256-/ZNWVuGInZY/t0s317FQstEPeJpTKWMXUVo8cE44GkI=";
+  vendorHash = "sha256-5dz76K1/sBmms1iL7dFHXg2jJwsRmDlgstiHKExBAyU=";
+
+  # Go 1.27 changed DEFLATE output, breaking the hardcoded hashes of the generated ZIP fixtures.
+  # https://go.dev/doc/go1.27#compressflatepkgcompressflate
+  checkFlags =
+    let
+      skippedTests = [
+        "TestShaSumsDataToZhHash"
+        "TestProviderIndexGetOrCreateProviderVersion"
+        "TestBuildProviderVersionFromDownload"
+        "TestProviderLockClientProviderDownload"
+        "TestValidateSHA256Sum"
+      ];
+    in
+    [ "-skip=^${builtins.concatStringsSep "$|^" skippedTests}$" ];
 
   # Tests start http servers which need to bind to local addresses:
   # panic: httptest: failed to listen on a port: listen tcp6 [::1]:0: bind: operation not permitted
   __darwinAllowLocalNetworking = true;
 
-  meta = with lib; {
+  meta = {
     description = "Update version constraints in your Terraform configurations";
     mainProgram = "tfupdate";
     homepage = "https://github.com/minamijoyo/tfupdate";
-    changelog = "https://github.com/minamijoyo/tfupdate/blob/${src.rev}/CHANGELOG.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    changelog = "https://github.com/minamijoyo/tfupdate/blob/${finalAttrs.src.rev}/CHANGELOG.md";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       Intuinewin
       qjoly
     ];
   };
-}
+})

@@ -1,100 +1,114 @@
 {
   lib,
+  stdenv,
   stdenvNoCC,
   fetchFromGitHub,
+  iana-etc,
+  libredirect,
   buildGoModule,
   nodejs,
-  pnpm_9,
-  esbuild,
+  pnpm_11,
+  fetchPnpmDeps,
+  pnpmConfigHook,
+  nix-update-script,
 }:
-
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "syncyomi";
-  version = "1.1.2";
+  version = "1.9.1";
 
   src = fetchFromGitHub {
-    owner = "SyncYomi";
-    repo = "SyncYomi";
-    tag = "v${version}";
-    hash = "sha256-PPE6UXHo2ZlN0A0VkUH+8pkdfm6WEvpofusk6c3RBHk=";
+    owner = "syncyomi";
+    repo = "syncyomi";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-O0C420esuCqA9cLIEOtD/5YMIi34eWTTVtyfB7HxRxE=";
   };
 
-  vendorHash = "sha256-/rpT6SatIZ+GVzmVg6b8Zy32pGybprObotyvEgvdL2w=";
+  vendorHash = "sha256-fk7/fx4C2WC2QQtOxtEs6o7E9z1ADshY9fB8rwG2DR8=";
 
-  web = stdenvNoCC.mkDerivation (finalAttrs: {
-    pname = "${pname}-web";
-    inherit src version;
-    sourceRoot = "${finalAttrs.src.name}/web";
-
-    pnpmDeps = pnpm_9.fetchDeps {
-      inherit (finalAttrs)
-        pname
-        version
-        src
-        sourceRoot
-        ;
-      hash = "sha256-edcZIqshnvM3jJpZWIR/UncI0VCMLq26h/n3VvV/384=";
-    };
-
-    nativeBuildInputs = [
-      nodejs
-      pnpm_9.configHook
-    ];
-
-    env.ESBUILD_BINARY_PATH = lib.getExe (
-      esbuild.override {
-        buildGoModule =
-          args:
-          buildGoModule (
-            args
-            // rec {
-              version = "0.17.19";
-              src = fetchFromGitHub {
-                owner = "evanw";
-                repo = "esbuild";
-                rev = "v${version}";
-                hash = "sha256-PLC7OJLSOiDq4OjvrdfCawZPfbfuZix4Waopzrj8qsU=";
-              };
-              vendorHash = "sha256-+BfxCyg0KkDQpHt/wycy/8CTG6YBA/VJvJFhhzUnSiQ=";
-            }
-          );
-      }
-    );
-
-    buildPhase = ''
-      runHook preBuild
-      pnpm build
-      runHook postBuild
-    '';
-
-    installPhase = ''
-      runHook preInstall
-      cp -r dist $out
-      runHook postInstall
-    '';
-  });
+  excludedPackages = [
+    "./e2e"
+    "./internal/backup/cmd/scrub"
+    "./tools/changes"
+  ];
 
   preConfigure = ''
-    cp -r $web/* web/dist
+    mkdir -p web/dist
+    cp -r ${finalAttrs.passthru.web}/* web/dist
   '';
+
+  nativeCheckInputs = lib.optionals stdenv.hostPlatform.isDarwin [ libredirect.hook ];
+
+  preCheck = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    export NIX_REDIRECTS=/etc/protocols=${iana-etc}/etc/protocols:/etc/services=${iana-etc}/etc/services
+  '';
+
+  __darwinAllowLocalNetworking = true;
 
   ldflags = [
     "-s"
     "-w"
-    "-X main.version=v${version}"
+    "-X main.version=v${finalAttrs.version}"
   ];
 
-  postInstall = lib.optionalString (!stdenvNoCC.hostPlatform.isDarwin) ''
+  postInstall = lib.optionalString (!stdenv.hostPlatform.isDarwin) ''
     mv $out/bin/SyncYomi $out/bin/syncyomi
   '';
 
+  passthru = {
+    web = stdenvNoCC.mkDerivation (webFinalAttrs: {
+      pname = "${finalAttrs.pname}-web";
+      inherit (finalAttrs) src version;
+      sourceRoot = "${webFinalAttrs.src.name}/web";
+
+      pnpmDeps = fetchPnpmDeps {
+        inherit (webFinalAttrs)
+          pname
+          version
+          src
+          sourceRoot
+          ;
+        pnpm = pnpm_11;
+        fetcherVersion = 5;
+        hash = "sha256-872qV5y3kz9RQo3xKkYLnryNNZ3T2Mrw44YuXnI1GIw=";
+      };
+
+      nativeBuildInputs = [
+        nodejs
+        pnpmConfigHook
+        pnpm_11
+      ];
+
+      buildPhase = ''
+        runHook preBuild
+        pnpm build
+        runHook postBuild
+      '';
+
+      installPhase = ''
+        runHook preInstall
+        cp -r dist $out
+        runHook postInstall
+      '';
+    });
+
+    updateScript = nix-update-script {
+      extraArgs = [
+        "--subpackage"
+        "web"
+      ];
+    };
+  };
+
   meta = {
     description = "Open-source project to synchronize Tachiyomi manga reading progress and library across multiple devices";
-    homepage = "https://github.com/SyncYomi/SyncYomi";
-    changelog = "https://github.com/SyncYomi/SyncYomi/releases/tag/v${version}";
+    homepage = "https://github.com/syncyomi/syncyomi";
+    changelog = "https://github.com/syncyomi/syncyomi/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.gpl2Only;
-    maintainers = with lib.maintainers; [ eriedaberrie ];
+    maintainers = with lib.maintainers; [
+      eriedaberrie
+      miniharinn
+    ];
     mainProgram = "syncyomi";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})

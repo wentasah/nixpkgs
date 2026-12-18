@@ -10,7 +10,7 @@
   theora,
 }:
 
-buildDunePackage rec {
+buildDunePackage (finalAttrs: {
   pname = "mm";
   version = "0.8.6";
 
@@ -21,8 +21,8 @@ buildDunePackage rec {
   src = fetchFromGitHub {
     owner = "savonet";
     repo = "ocaml-mm";
-    rev = "v${version}";
-    sha256 = "sha256-ME6Naza7OvZ/63zEjrPeKq5JwMoMfV2fpkCuZdtCZ/c=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-ME6Naza7OvZ/63zEjrPeKq5JwMoMfV2fpkCuZdtCZ/c=";
   };
 
   buildInputs = [ dune-configurator ];
@@ -34,10 +34,10 @@ buildDunePackage rec {
     theora
   ]; # ocamlsdl is blocked in nixpkgs from building for ocaml >= 4.06
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/savonet/ocaml-mm";
     description = "High-level library to create and manipulate multimedia streams";
-    license = licenses.lgpl21Plus;
-    maintainers = with maintainers; [ dandellion ];
+    license = lib.licenses.lgpl21Plus;
+    maintainers = with lib.maintainers; [ dandellion ];
   };
-}
+})

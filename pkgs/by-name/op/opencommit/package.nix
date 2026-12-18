@@ -3,29 +3,43 @@
   buildNpmPackage,
   fetchFromGitHub,
   nix-update-script,
+  npm-lockfile-fix,
 }:
 
-buildNpmPackage rec {
+buildNpmPackage (finalAttrs: {
+  __structuredAttrs = true;
+
   pname = "opencommit";
-  version = "3.2.5";
+  version = "3.3.12";
 
   src = fetchFromGitHub {
     owner = "di-sukharev";
     repo = "opencommit";
-    rev = "v${version}";
-    hash = "sha256-6bC3irUyIppu7QVT3jGwMe+r/5WuHA0pLLH/gYORDOM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-5mI7D+KUXkLLuRi18IqI+xOiW49YKNbvG6MkAzbfl6I=";
+    postFetch = ''
+      # Fix lockfile issues with bundled dependencies
+      ${lib.getExe npm-lockfile-fix} $out/package-lock.json
+    '';
   };
 
-  npmDepsHash = "sha256-exjK00MuzBsjlW34seaaAj8s0bPrzi7zBdJqQ0SuIWM=";
+  npmDepsHash = "sha256-m4TtvXOffgJV6ZlhGLslnllOdRTl4Q5EriE6r24QYVI=";
+
+  doCheck = true;
+
+  checkPhase = ''
+    runHook preCheck
+    npm run test:unit
+    runHook postCheck
+  '';
 
   passthru.updateScript = nix-update-script { };
 
   meta = {
-    description = "AI-powered commit message generator";
-    homepage = "https://www.npmjs.com/package/opencommit";
+    description = "Generate git commit messages with an LLM";
+    homepage = "https://github.com/di-sukharev/opencommit";
     license = lib.licenses.mit;
-    maintainers = [ lib.maintainers.matteopacini ];
+    maintainers = with lib.maintainers; [ iamanaws ];
     mainProgram = "oco";
   };
-
-}
+})

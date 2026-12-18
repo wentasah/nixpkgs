@@ -4,23 +4,27 @@
   python3,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "faraday-cli";
-  version = "2.1.11";
+  version = "2.4.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "infobyte";
     repo = "faraday-cli";
-    tag = version;
-    hash = "sha256-bCiiX5dYodnWkKeNo2j3PGMz17F5y2X4ECZiStDdK5U=";
+    tag = finalAttrs.version;
+    hash = "sha256-c3WwHbl7+1/Zxi/eyOr4Es+ne/qpDK9yoezSG6vdMxo=";
   };
 
-  nativeBuildInputs = with python3.pkgs; [
-    setuptools
+  pythonRelaxDeps = [
+    "cmd2"
+    "httpx"
+    "validators"
   ];
 
-  propagatedBuildInputs = with python3.pkgs; [
+  build-system = with python3.pkgs; [ setuptools ];
+
+  dependencies = with python3.pkgs; [
     arrow
     click
     cmd2
@@ -42,16 +46,14 @@ python3.pkgs.buildPythonApplication rec {
   # Tests requires credentials
   doCheck = false;
 
-  pythonImportsCheck = [
-    "faraday_cli"
-  ];
+  pythonImportsCheck = [ "faraday_cli" ];
 
-  meta = with lib; {
+  meta = {
     description = "Command Line Interface for Faraday";
-    mainProgram = "faraday-cli";
     homepage = "https://github.com/infobyte/faraday-cli";
-    changelog = "https://github.com/infobyte/faraday-cli/releases/tag/${version}";
-    license = with licenses; [ gpl3Only ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/infobyte/faraday-cli/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [ fab ];
+    mainProgram = "faraday-cli";
   };
-}
+})

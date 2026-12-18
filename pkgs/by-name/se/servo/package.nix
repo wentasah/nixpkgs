@@ -3,95 +3,125 @@
   stdenv,
   rustPlatform,
   fetchFromGitHub,
+  nix-update-script,
 
   # build deps
   cargo-deny,
   cmake,
   dbus,
-  gcc,
   git,
   gnumake,
-  libxkbcommon,
   llvm,
   llvmPackages,
   m4,
   makeWrapper,
   perl,
   pkg-config,
-  python3,
+  python311,
   taplo,
-  vulkan-loader,
+  uv,
   which,
+  writableTmpDirAsHomeHook,
   yasm,
-  zlib,
 
   # runtime deps
-  darwin,
+  aws-lc,
   fontconfig,
   freetype,
   gst_all_1,
   libGL,
   libunwind,
+  libxkbcommon,
   udev,
+  vulkan-loader,
   wayland,
-  xorg,
+  libxrandr,
+  libxi,
+  libxcursor,
+  libx11,
+  libxcb,
+  rust-jemalloc-sys,
+  sqlite,
+  zlib,
+  zstd,
+
+  # tests
+  nixosTests,
 }:
 
 let
-  customPython = python3.withPackages (
+  # match .python-version
+  customPython = python311.withPackages (
     ps: with ps; [
-      dbus
+      markupsafe
       packaging
-      pip
-      six
-      virtualenv
+      pygments
     ]
   );
-  runtimePaths = lib.makeLibraryPath [
-    xorg.libXcursor
-    xorg.libXrandr
-    xorg.libXi
-    libxkbcommon
-    vulkan-loader
-    wayland
-    libGL
-  ];
+  runtimePaths = lib.makeLibraryPath (
+    lib.optionals (stdenv.hostPlatform.isLinux) [
+      libxcursor
+      libxrandr
+      libxi
+      libxkbcommon
+      vulkan-loader
+      wayland
+      libGL
+    ]
+  );
 in
 
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "servo";
-  version = "0-unstable-2024-09-09";
+  version = "0.9.0";
 
   src = fetchFromGitHub {
     owner = "servo";
     repo = "servo";
-    rev = "938fd8c12fc2489303e12538d3e3585bd771141f";
-    hash = "sha256-CrpEBFYd8Qd0rxSnT81IvtxxEuYG0jWGJeHISvxalyY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-kDjJcAWQqTle/lBoZwNAjg+q1ack1NlJLdwPuUeTucU=";
+    # Breaks reproducibility depending on whether the picked commit
+    # has other ref-names or not, which may change over time, i.e. with
+    # "ref-names: HEAD -> main" as long this commit is the branch HEAD
+    # and "ref-names:" when it is not anymore.
+    postFetch = ''
+      rm $out/tests/wpt/tests/tools/third_party/attrs/.git_archival.txt
+    '';
   };
 
-  # need to use a `Cargo.lock` as there are git dependencies
-  cargoLock = {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "derive_common-0.0.1" = "sha256-z0I2fQQlbUqaFU1EX45eYDy5IbZJ4SIget7WHzq4St0=";
-      "fontsan-0.5.2" = "sha256-4id66xxQ8iu0+OvJKH77WYPUE0eoVa9oUHmr6lRFPa8=";
-      "gilrs-0.10.6" = "sha256-RIfowFShWTPqgVWliK8Fc4cJw0YKITLvmexmTC0SwQk=";
-      "mozjs-0.14.1" = "sha256-RMM28Rd0r58VLfNEJzjWw3Ze6oKEi5lC1Edv03tJbfY=";
-      "peek-poke-0.3.0" = "sha256-WCZYX68vZrPhaAZwpx9/lUp3bVsLMwtmlJSW8wNb2ks=";
-      "servo-media-0.1.0" = "sha256-+J/6ZJPM9eus6YHJA6ENJD63CBiJTtKZdfORq9n6Nf8=";
-      "signpost-0.1.0" = "sha256-xRVXwW3Gynace9Yk5r1q7xA60yy6xhC5wLAyMJ6rPRs=";
-      "webxr-0.0.1" = "sha256-HZ8oWm5BaBLBXo4dS2CbWjpExry7dzeB2ddRLh7+98w=";
-      "naga-22.0.0" = "sha256-Xi2lWZCv4V2mUbQmwV1aw3pcvIIcyltKvv/C+LVqqDI=";
-      "raqote-0.8.5" = "sha256-WLsz5q08VNmYBxUhQ0hOn0K0RVFnnjaWF/MuQGkO/Rg=";
-    };
-  };
+  cargoHash = "sha256-LrtUGdDrO10t2+puY/EiZ687iADXjavKxFQstRNF7RU=";
 
-  # Remap absolute path between modules to include SEMVER
-  # set `HOME` to a temp dir for write access
+  postPatch = ''
+    # The mozjs crates all use cbindgen with `cargo metadata` invocations,
+    # which looks up the nearest cargo config.
+    # In our case, that's $cargoDepsCopy/.cargo/config.toml, which is the
+    # template of the config cargo-setup-hook creates in the build directory.
+    # The easiest workaround is to copy the final config back into $cargoDepsCopy,
+    # so `cargo metadata` invoked inside the mozjs crates finds the correct vendor path.
+    cp .cargo/config.toml $cargoDepsCopy/.cargo/config.toml
+    # We also need to make sure that `cargo metadata` knows what versions each of the
+    # mozjs crates' dependencies resolve to in our dependency cache, which can be achieved
+    # by copying our lockfile into the mozjs crate directories.
+    for mozjs_dir in $cargoDepsCopy/*/mozjs_*/; do
+      cp Cargo.lock $mozjs_dir
+    done
+  ''
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    # The nix cc wrapper prints a warning to stderr when it receives a `--target`
+    # that differs from its default one.
+    # cc-rs probes whether a flag is supported by compiling a test file and
+    # treats any stderr output as unsupported, so every `flag_if_supported`
+    # flag is silently dropped, including `-fno-rtti` for mozjs-sys jsglue:
+    # https://github.com/servo/mozjs/blob/de3c7bdc1178274c31bedccf60ae04a3ff5c0619/mozjs-sys/build.rs#L572
+    # https://github.com/rust-lang/cc-rs/blob/c619f08c5f270c3f153fd3bce20540d2422d1356/src/lib.rs#L1748
+    # Compiling jsglue with RTTI while SpiderMonkey is built without results
+    # in a linker error.
+    substituteInPlace $cargoDepsCopy/*/cc-1.*/src/lib.rs \
+      --replace-fail '"--target={clang_target}"' '"--target=${stdenv.hostPlatform.config}"'
+  '';
+
   # Fix invalid option errors during linking (https://github.com/mozilla/nixpkgs-mozilla/commit/c72ff151a3e25f14182569679ed4cd22ef352328)
   preConfigure = ''
-    sed -i -e 's/\/style\//\/style-0.0.1\//g' ../cargo-vendor-dir/servo_atoms-0.0.1/build.rs
-    export HOME=$TMPDIR
     unset AS
   '';
 
@@ -100,7 +130,6 @@ rustPlatform.buildRustPackage {
     cmake
     customPython
     dbus
-    gcc
     git
     gnumake
     llvm
@@ -109,15 +138,16 @@ rustPlatform.buildRustPackage {
     makeWrapper
     perl
     pkg-config
-    python3
     rustPlatform.bindgenHook
     taplo
+    uv
     which
+    writableTmpDirAsHomeHook
     yasm
-    zlib
   ];
 
   buildInputs = [
+    aws-lc
     fontconfig
     freetype
     gst_all_1.gstreamer
@@ -126,29 +156,61 @@ rustPlatform.buildRustPackage {
     gst_all_1.gst-plugins-bad
     gst_all_1.gst-plugins-ugly
     libunwind
-    udev
-    wayland
     libGL
-    xorg.libX11
-    xorg.libxcb
-  ] ++ (lib.optionals stdenv.hostPlatform.isDarwin [ darwin.apple_sdk.frameworks.AppKit ]);
+    rust-jemalloc-sys
+    sqlite
+    zlib
+    zstd
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    wayland
+    libx11
+    libxcb
+    udev
+    vulkan-loader
+  ];
+
+  env = {
+    UV_PYTHON = customPython.interpreter;
+
+    NIX_CFLAGS_COMPILE = toString (
+      [
+        # mozjs-sys fails with:
+        #  cc1plus: error: '-Wformat-security' ignored without '-Wformat'
+        "-Wno-error=format-security"
+      ]
+      ++ lib.optionals stdenv.hostPlatform.isDarwin [
+        "-I${lib.getInclude stdenv.cc.libcxx}/include/c++/v1"
+      ]
+    );
+  };
 
   # copy resources into `$out` to be used during runtime
-  # link runtime libraries
   postFixup = ''
     mkdir -p $out/resources
     cp -r ./resources $out/
-
-    wrapProgram $out/bin/servo \
+  ''
+  # link runtime libraries
+  + lib.optionalString stdenv.hostPlatform.isLinux ''
+    wrapProgram $out/bin/servoshell \
       --prefix LD_LIBRARY_PATH : ${runtimePaths}
   '';
 
+  passthru = {
+    updateScript = nix-update-script { };
+    tests = { inherit (nixosTests) servo; };
+  };
+
   meta = {
-    description = "The embeddable, independent, memory-safe, modular, parallel web rendering engine";
+    changelog = "https://github.com/servo/servo/releases/tag/${finalAttrs.src.tag}";
+    description = "Embeddable, independent, memory-safe, modular, parallel web rendering engine";
     homepage = "https://servo.org";
     license = lib.licenses.mpl20;
-    maintainers = with lib.maintainers; [ supinie ];
-    mainProgram = "servo";
+    maintainers = with lib.maintainers; [
+      niklaskorz
+    ];
+    teams = with lib.teams; [ ngi ];
+    mainProgram = "servoshell";
     platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})

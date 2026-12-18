@@ -11,7 +11,7 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "libdnet";
-  version = "1.18.0";
+  version = "1.18.3";
 
   enableParallelBuilding = true;
 
@@ -19,16 +19,18 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "ofalk";
     repo = "libdnet";
     tag = "libdnet-${finalAttrs.version}";
-    hash = "sha256-oPlBQB9e8vGJ/rVydMqsZqdInhrpm2sNWkDl9JkkXCI=";
+    hash = "sha256-AGgb42T5Gz4A7AuT1UQXPL/qfYKb8LHH49JbS45rfVM=";
   };
 
   nativeBuildInputs = [
     automake
     autoconf
     pkg-config
-    check
   ];
-  buildInputs = [ libtool ];
+  buildInputs = [
+    check
+    libtool
+  ];
 
   # .so endings are missing (quick and dirty fix)
   postInstall = ''
@@ -41,7 +43,7 @@ stdenv.mkDerivation (finalAttrs: {
     description = "Provides a simplified, portable interface to several low-level networking routines";
     homepage = "https://github.com/dugsong/libdnet";
     license = lib.licenses.bsd3;
-    maintainers = [ lib.maintainers.marcweber ];
+    maintainers = [ ];
     platforms = lib.platforms.linux;
   };
 })

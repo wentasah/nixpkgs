@@ -2,6 +2,7 @@
   stdenv,
   lib,
   fetchFromGitHub,
+  bashNonInteractive,
   makeWrapper,
   installShellFiles,
   coreutils,
@@ -20,7 +21,7 @@ stdenv.mkDerivation rec {
 
   src = fetchFromGitHub {
     owner = "sunaku";
-    repo = pname;
+    repo = "dasht";
     rev = "v${version}";
     sha256 = "08wssmifxi7pnvn9gqrvpzpkc2qpkfbzbhxh0dk1gff2y2211qqk";
   };
@@ -37,10 +38,16 @@ stdenv.mkDerivation rec {
     (placeholder "out")
   ];
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   nativeBuildInputs = [
     makeWrapper
     installShellFiles
   ];
+
+  # Shebangs of the dasht scripts
+  buildInputs = [ bashNonInteractive ];
 
   installPhase = ''
     runHook preInstall

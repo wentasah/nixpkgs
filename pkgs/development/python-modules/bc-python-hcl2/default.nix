@@ -1,22 +1,21 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
   lark,
-  pythonOlder,
   setuptools,
 }:
 
 buildPythonPackage rec {
   pname = "bc-python-hcl2";
-  version = "0.4.2";
+  version = "0.4.5";
   pyproject = true;
 
-  disabled = pythonOlder "3.6";
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-rI/1n7m9Q36im4mn18UH/QoelXhFuumurGnyiSuNaB4=";
+  src = fetchFromGitHub {
+    owner = "bridgecrewio";
+    repo = "python-hcl2";
+    tag = version;
+    hash = "sha256-4cpJHnqJuDOsiGTQjI/H7mx5mFHRPC3cAe6HF8lD4m4=";
   };
 
   build-system = [ setuptools ];
@@ -28,17 +27,15 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "hcl2" ];
 
-  meta = with lib; {
+  meta = {
     description = "Parser for HCL2 written in Python using Lark";
     longDescription = ''
       This parser only supports HCL2 and isn't backwards compatible with HCL v1.
       It can be used to parse any HCL2 config file such as Terraform.
     '';
-    # Although this is the main homepage from PyPi but it is also a homepage
-    # of another PyPi package (python-hcl2). But these two are different.
-    homepage = "https://github.com/amplify-education/python-hcl2";
-    license = licenses.mit;
-    maintainers = with maintainers; [ anhdle14 ];
+    homepage = "https://github.com/bridgecrewio/python-hcl2";
+    license = lib.licenses.mit;
+    maintainers = [ ];
     mainProgram = "hcl2tojson";
   };
 }

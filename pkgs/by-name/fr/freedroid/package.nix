@@ -6,10 +6,10 @@
   copyDesktopItems,
   imagemagick,
   autoreconfHook,
-  SDL,
-  SDL_mixer,
-  SDL_image,
-  SDL_gfx,
+  pkg-config,
+  SDL2,
+  SDL2_mixer,
+  SDL2_image,
   libvorbis,
   libjpeg,
   libpng,
@@ -18,34 +18,34 @@
 
 stdenv.mkDerivation rec {
   pname = "freedroid";
-  version = "1.2.1";
+  version = "1.9.2";
 
   src = fetchFromGitHub {
     owner = "ReinhardPrix";
     repo = "FreedroidClassic";
-    rev = "release-${version}";
-    sha256 = "027wns25nyyc8afyhyp5a8wn13x9nlzmnqzqyyma1055xjy5imis";
+    tag = "freedroid-${version}-sdl2-port";
+    hash = "sha256-hUWYp82AbR0NqBU0oAuzVEW/ooHxzRcsZG2cjvExg6g=";
   };
 
   nativeBuildInputs = [
+    SDL2
+    pkg-config
     copyDesktopItems
     imagemagick
     autoreconfHook
   ];
   buildInputs = [
-    SDL
-    SDL_image
-    SDL_gfx
-    SDL_mixer
+    SDL2
+    SDL2_image
+    SDL2_mixer
     libjpeg
     libpng
     libvorbis
     zlib
   ];
 
-  postPatch = ''
-    touch NEWS
-  '';
+  # DOes not build on -std=c23 due to `bool` collision.
+  env.NIX_CFLAGS_COMPILE = "-std=gnu17";
 
   postInstall = ''
     mkdir -p $out/share/icons/hicolor/32x32/apps
@@ -66,13 +66,13 @@ stdenv.mkDerivation rec {
     })
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Clone of the classic game 'Paradroid' on Commodore 64";
     mainProgram = "freedroid";
     homepage = "https://github.com/ReinhardPrix/FreedroidClassic";
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [ iblech ];
-    platforms = platforms.unix;
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [ iblech ];
+    platforms = lib.platforms.unix;
     # Builds but fails to render to the screen at runtime.
     broken = stdenv.hostPlatform.isDarwin;
   };

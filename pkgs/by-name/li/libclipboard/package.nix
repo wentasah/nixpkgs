@@ -4,38 +4,54 @@
   cmake,
   pkg-config,
   libxcb,
-  libXau,
-  libXdmcp,
-  darwin,
+  libxau,
+  libxdmcp,
   lib,
+  testers,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
-  name = "libclipboard";
+  pname = "libclipboard";
   version = "1.1";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "jtanx";
     repo = "libclipboard";
-    rev = "v${finalAttrs.version}";
+    tag = "v${finalAttrs.version}";
     hash = "sha256-553hNG8QUlt/Aff9EKYr6w279ELr+2MX7nh1SKIklhA=";
   };
 
+  postPatch = ''
+    substituteInPlace CMakeLists.txt \
+      --replace-fail "cmake_minimum_required(VERSION 2.8)" "cmake_minimum_required(VERSION 3.10)" \
+      --replace-fail "set(LIBCLIPBOARD_VERSION_MINOR 0" "set(LIBCLIPBOARD_VERSION_MINOR 1"
+  '';
+
   buildInputs = [
     libxcb
-    libXau
-    libXdmcp
-  ] ++ lib.optional stdenv.hostPlatform.isDarwin [ darwin.apple_sdk.frameworks.Cocoa ];
+    libxau
+    libxdmcp
+  ];
+
   nativeBuildInputs = [
     cmake
     pkg-config
   ];
 
-  cmakeFlags = [ "-DBUILD_SHARED_LIBS=ON" ];
+  cmakeFlags = [ (lib.cmakeBool "BUILD_SHARED_LIBS" true) ];
+
   outputs = [
     "out"
     "dev"
   ];
+
+  passthru.tests.pkg-config = testers.hasPkgConfigModules {
+    package = finalAttrs.finalPackage;
+    versionCheck = true;
+  };
 
   meta = {
     description = "Lightweight cross-platform clipboard library";
@@ -44,5 +60,6 @@ stdenv.mkDerivation (finalAttrs: {
     platforms = lib.platforms.unix;
     license = lib.licenses.mit;
     maintainers = [ lib.maintainers.sigmanificient ];
+    pkgConfigModules = [ "libclipboard" ];
   };
 })

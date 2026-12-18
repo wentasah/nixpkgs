@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromRepoOrCz,
+  coreutils,
   gnu-efi,
   fetchpatch,
   libuuid,
@@ -15,7 +16,7 @@
 
 stdenv.mkDerivation {
   pname = "syslinux";
-  version = "unstable-2019-02-07";
+  version = "6.04-pre2-unstable-2019-02-07";
 
   # This is syslinux-6.04-pre3^1; syslinux-6.04-pre3 fails to run.
   # Same issue here https://www.syslinux.org/archives/2019-February/026330.html
@@ -58,8 +59,8 @@ stdenv.mkDerivation {
     ];
 
   postPatch = ''
-    substituteInPlace Makefile --replace-fail /bin/pwd $(type -P pwd)
-    substituteInPlace utils/ppmtolss16 --replace-fail /usr/bin/perl $(type -P perl)
+    substituteInPlace Makefile --replace-fail /bin/pwd ${lib.getExe' coreutils "pwd"}
+    substituteInPlace utils/ppmtolss16 --replace-fail /usr/bin/perl ${perl.interpreter}
 
     # fix tests
     substituteInPlace tests/unittest/include/unittest/unittest.h \
@@ -68,7 +69,6 @@ stdenv.mkDerivation {
 
   nativeBuildInputs = [
     nasm
-    perl
     python3
     makeWrapper
   ];
@@ -76,7 +76,10 @@ stdenv.mkDerivation {
   buildInputs = [
     libuuid
     gnu-efi
+    perl
   ];
+
+  strictDeps = true;
 
   # Fails very rarely with 'No rule to make target: ...'
   enableParallelBuilding = false;
@@ -99,36 +102,40 @@ stdenv.mkDerivation {
   #     `e820_types'; memory.o:/build/syslinux-b404870/com32/gpllib/../gplinclude/memory.h:40: first defined here
   env.NIX_CFLAGS_COMPILE = "-fcommon";
 
-  makeFlags =
-    [
-      "BINDIR=$(out)/bin"
-      "SBINDIR=$(out)/sbin"
-      "DATADIR=$(out)/share"
-      "MANDIR=$(out)/share/man"
-      "PERL=perl"
-      "HEXDATE=0x00000000"
-      # Works around confusing (unrelated) error messages when upx is not made available
-      "UPX=false"
+  makeFlags = [
+    "BINDIR=$(out)/bin"
+    "SBINDIR=$(out)/sbin"
+    "DATADIR=$(out)/share"
+    "MANDIR=$(out)/share/man"
+    "PERL=${perl.interpreter}"
+    "HEXDATE=0x00000000"
+    # Works around confusing (unrelated) error messages when upx is not made available
+    "UPX=false"
 
-      # Configurations needed to make use of external gnu-efi
-      "LIBEFI=${gnu-efi}/lib/libefi.a"
-      "LIBDIR=${gnu-efi}/lib/"
-      "EFIINC=${gnu-efi}/include/efi"
+    # Configurations needed to make use of external gnu-efi
+    "LIBEFI=${gnu-efi}/lib/libefi.a"
+    "LIBDIR=${gnu-efi}/lib/"
+    "EFIINC=${gnu-efi}/include/efi"
 
-      # Legacy bios boot target is always built
-      "bios"
-    ]
-    # Build "ia32" EFI for i686
-    ++ lib.optional stdenv.hostPlatform.isi686 "efi32"
-    # Build "x86_64" EFI for x86_64
-    ++ lib.optional stdenv.hostPlatform.isx86_64 "efi64";
+    # Legacy bios boot target is always built
+    "bios"
+  ]
+  # Build "ia32" EFI for i686
+  ++ lib.optional stdenv.hostPlatform.isi686 "efi32"
+  # Build "x86_64" EFI for x86_64
+  ++ lib.optional stdenv.hostPlatform.isx86_64 "efi64";
+
+  outputs = [
+    "out"
+    "man"
+  ];
 
   # Some tests require qemu, some others fail in a sandboxed environment
   doCheck = false;
 
   postInstall = ''
     wrapProgram $out/bin/syslinux \
-      --prefix PATH : "${mtools}/bin"
+      --prefix PATH : "${lib.getBin mtools}"
 
     # Delete com32 headers to save space, nobody seems to be using them
     rm -rf $out/share/syslinux/com32
@@ -136,10 +143,12 @@ stdenv.mkDerivation {
 
   passthru.tests.biosCdrom = nixosTests.boot.biosCdrom;
 
-  meta = with lib; {
+  __structuredAttrs = true;
+
+  meta = {
     homepage = "https://www.syslinux.org/";
     description = "Lightweight bootloader";
-    license = licenses.gpl2Plus;
+    license = lib.licenses.gpl2Plus;
     maintainers = [ ];
     platforms = [
       "i686-linux"

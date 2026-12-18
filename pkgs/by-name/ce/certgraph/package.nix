@@ -2,26 +2,38 @@
   lib,
   buildGoModule,
   fetchFromGitHub,
+  versionCheckHook,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "certgraph";
-  version = "20220513";
+  version = "0.2.0";
 
   src = fetchFromGitHub {
     owner = "lanrat";
-    repo = pname;
-    rev = version;
-    sha256 = "sha256-7tvPiJHZE9X7I79DFNF1ZAQiaAkrtrXiD2fY7AkbWMk=";
+    repo = "certgraph";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-yDiy8CqrKNd6Qwo3GscDyZtXrw8nzue6PI8DD0UNO1g=";
   };
 
-  vendorHash = "sha256-ErTn7pUCtz6ip2kL8FCe+3Rhs876xtqto+z5nZqQ6cI=";
+  vendorHash = "sha256-LeZ7Zfm8agfH6IAa26v/C+EcPzcS2bzajv5eH2eMOeY=";
 
-  meta = with lib; {
+  nativeInstallCheckInputs = [ versionCheckHook ];
+
+  ldflags = [
+    "-w"
+    "-s"
+    "-X=main.version=${finalAttrs.version}"
+  ];
+
+  doInstallCheck = true;
+
+  meta = {
     description = "Intelligence tool to crawl the graph of certificate alternate names";
-    mainProgram = "certgraph";
     homepage = "https://github.com/lanrat/certgraph";
-    license = with licenses; [ gpl2Only ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/lanrat/certgraph/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [ fab ];
+    mainProgram = "certgraph";
   };
-}
+})

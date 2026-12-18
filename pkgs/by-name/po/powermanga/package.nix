@@ -18,9 +18,13 @@ stdenv.mkDerivation (finalAttrs: {
     sha256 = "sha256-2nU/zoOQWm2z/Y6mXHDFfWYjYshsQp1saVRBcUT5Q+g=";
   };
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   nativeBuildInputs = [
     autoconf
     automake
+    SDL # sdl.m4
   ];
 
   buildInputs = [
@@ -33,6 +37,8 @@ stdenv.mkDerivation (finalAttrs: {
     ./bootstrap
   '';
 
+  configureFlags = [ "SDL_CONFIG=${lib.getExe' (lib.getDev SDL) "sdl-config"}" ];
+
   installFlags = [
     # Default is $(out)/games
     "gamesdir=$(out)/bin"
@@ -41,7 +47,7 @@ stdenv.mkDerivation (finalAttrs: {
     "scoredir=$(TMPDIR)"
   ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://linux.tlk.fr/games/Powermanga/";
     downloadPage = "https://linux.tlk.fr/games/Powermanga/download/";
     description = "Arcade 2D shoot-em-up game";
@@ -53,9 +59,9 @@ stdenv.mkDerivation (finalAttrs: {
       the levels, you will destroy enemy spaceships and bosses, collect gems to
       power up your ship and get special powers, helpers and weapons.
     '';
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [ fgaz ];
-    platforms = platforms.all;
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [ fgaz ];
+    platforms = lib.platforms.all;
     broken = stdenv.hostPlatform.isDarwin;
   };
 })

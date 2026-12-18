@@ -6,16 +6,16 @@
   python3,
 }:
 
-stdenvNoCC.mkDerivation rec {
+stdenvNoCC.mkDerivation {
   pname = "folder-color-switcher";
-  version = "1.6.6";
+  version = "1.7.3";
 
   src = fetchFromGitHub {
     owner = "linuxmint";
-    repo = pname;
+    repo = "folder-color-switcher";
     # They don't really do tags, this is just a named commit.
-    rev = "208e66285ec33a078205a221af579c79bc8cad01";
-    hash = "sha256-t38eEFgbrFsZ+vy+axIeL8j6todPLg4NqS6DM20iIxQ=";
+    rev = "22cbc6745fe2ade342475d7a0c29a75c7760e8ef";
+    hash = "sha256-BZL2WtR9yXa9hBKWGOWZVc1s2qDmlQQuvGjBfLyGNYU=";
   };
 
   nativeBuildInputs = [
@@ -46,11 +46,11 @@ stdenvNoCC.mkDerivation rec {
   # TypeError: Couldn't find foreign struct converter for 'cairo.Surface'
   passthru.nemoPythonExtensionDeps = [ python3.pkgs.pycairo ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/linuxmint/folder-color-switcher";
     description = "Change folder colors for Nemo and Caja";
-    license = licenses.gpl3Only;
-    platforms = platforms.linux;
-    maintainers = teams.cinnamon.members;
+    license = lib.licenses.gpl3Only;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.cinnamon ];
   };
 }

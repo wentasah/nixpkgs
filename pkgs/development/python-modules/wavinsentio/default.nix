@@ -2,33 +2,33 @@
   lib,
   buildPythonPackage,
   fetchPypi,
-  pythonOlder,
   requests,
+  setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "wavinsentio";
-  version = "0.4.1";
-  format = "setuptools";
-
-  disabled = pythonOlder "3.8";
+  version = "0.5.6";
+  pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-Oko3Ivj95vajNWjQTQK18i5B/DIBngjw2HLlzYqLv2Y=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-tbyS6C16Ojkl5Dkh2325awXHI9P28wlz/dV3gTs27YU=";
   };
 
-  propagatedBuildInputs = [ requests ];
+  build-system = [ setuptools ];
 
-  # Project has no tests
+  dependencies = [ requests ];
+
+  # Module has no tests
   doCheck = false;
 
   pythonImportsCheck = [ "wavinsentio" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python module to interact with the Wavin Sentio underfloor heating system";
     homepage = "https://github.com/djerik/wavinsentio";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

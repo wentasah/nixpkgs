@@ -7,23 +7,27 @@
   curl,
   openssl,
   lmdb,
-  lua,
+  lua5_2_compat,
   libsodium,
   libuuid,
   libconfig,
   testers,
   owntracks-recorder,
+  nix-update-script,
 }:
+let
+  lua = lua5_2_compat;
+in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "owntracks-recorder";
-  version = "0.9.9";
+  version = "1.0.7";
 
   src = fetchFromGitHub {
     owner = "owntracks";
     repo = "recorder";
     rev = finalAttrs.version;
-    hash = "sha256-6oCWzTiQgpp75xojd2ZFsrg+Kd5/gex1BPQVOWHfMuk=";
+    hash = "sha256-kob2hKz8sgMhJbZP7kE7Seo4n2+TAw0a8Pd2c73ptJs=";
   };
 
   nativeBuildInputs = [
@@ -41,6 +45,10 @@ stdenv.mkDerivation (finalAttrs: {
     (lib.getDev libsodium)
   ];
 
+  # Upstream only links in `libm` when `WITH_LUA = no`, and otherwise expects lua's pkg-config to provide it.
+  # The lua pkg-config in nixpkgs doesn't provide it, so we have to link it in explictily.
+  makeFlags = [ "LIBLM=yes" ];
+
   configurePhase = ''
     runHook preConfigure
 
@@ -48,6 +56,7 @@ stdenv.mkDerivation (finalAttrs: {
 
     substituteInPlace config.mk \
       --replace "INSTALLDIR = /usr/local" "INSTALLDIR = $out" \
+      --replace "DOCROOT = /var/spool/owntracks/recorder/htdocs" "DOCROOT = $out/htdocs" \
       --replace "WITH_LUA ?= no" "WITH_LUA ?= yes" \
       --replace "WITH_ENCRYPT ?= no" "WITH_ENCRYPT ?= yes"
 
@@ -62,22 +71,28 @@ stdenv.mkDerivation (finalAttrs: {
     install -m 0755 ot-recorder $out/bin
     install -m 0755 ocat $out/bin
 
+    cp -r docroot $out/htdocs
+
     runHook postInstall
   '';
 
-  passthru.tests.version = testers.testVersion {
-    package = owntracks-recorder;
-    command = "ocat --version";
-    version = finalAttrs.version;
+  passthru = {
+    tests.version = testers.testVersion {
+      package = owntracks-recorder;
+      command = "ocat --version";
+      version = finalAttrs.version;
+    };
+
+    updateScript = nix-update-script { };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Store and access data published by OwnTracks apps";
     homepage = "https://github.com/owntracks/recorder";
-    changelog = "https://github.com/owntracks/recorder/blob/master/Changelog";
-    license = licenses.gpl2Plus;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ gaelreyrol ];
+    changelog = "https://github.com/owntracks/recorder/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.gpl2Plus;
+    platforms = lib.platforms.linux;
+    maintainers = [ lib.maintainers.aionescu ];
     mainProgram = "ot-recorder";
   };
 })

@@ -1,30 +1,36 @@
-{ lib
-, stdenv
-, fetchFromGitHub
-, libpcap
-, libxcrypt
-, pkg-config
-, autoreconfHook
-, openssl
-, bash
-, nixosTests
+{
+  autoreconfHook,
+  bash,
+  fetchFromGitHub,
+  gitUpdater,
+  lib,
+  libpcap,
+  libxcrypt,
+  linux-pam,
+  nixosTests,
+  openssl,
+  pkg-config,
+  stdenv,
+  withSystemd ? lib.meta.availableOn stdenv.hostPlatform systemdLibs,
+  systemdLibs,
 }:
 
-stdenv.mkDerivation rec {
-  version = "2.5.1";
+stdenv.mkDerivation (finalAttrs: {
   pname = "ppp";
+  version = "2.5.5";
 
   src = fetchFromGitHub {
     owner = "ppp-project";
     repo = "ppp";
-    rev = "ppp-${version}";
-    hash = "sha256-sjaBFP/A63+ycuZm3bxOxAAxMrVHZZFED2Uq8rBapdo=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Ny1To4tzfqUT13jMVgKuW36tjMB07bKDFUV+sLdOobM=";
   };
 
   configureFlags = [
     "--localstatedir=/var"
     "--sysconfdir=/etc"
     "--with-openssl=${openssl.dev}"
+    (lib.enableFeature withSystemd "systemd")
   ];
 
   nativeBuildInputs = [
@@ -33,15 +39,19 @@ stdenv.mkDerivation rec {
   ];
 
   buildInputs = [
+    bash
     libpcap
     libxcrypt
+    linux-pam
     openssl
-    bash
+  ]
+  ++ lib.optionals withSystemd [
+    systemdLibs
   ];
 
   postPatch = ''
     for file in $(find -name Makefile.linux); do
-      substituteInPlace "$file" --replace '-m 4550' '-m 550'
+      substituteInPlace "$file" --replace-fail '-m 4550' '-m 550'
     done
 
     patchShebangs --host \
@@ -54,7 +64,7 @@ stdenv.mkDerivation rec {
     "CC=${stdenv.cc.targetPrefix}cc"
   ];
 
-  NIX_LDFLAGS = "-lcrypt";
+  env.NIX_LDFLAGS = "-lcrypt";
 
   installFlags = [
     "sysconfdir=$(out)/etc"
@@ -65,23 +75,29 @@ stdenv.mkDerivation rec {
   '';
 
   postFixup = ''
-    substituteInPlace "$out/bin/pon" --replace "/usr/sbin" "$out/bin"
+    substituteInPlace "$out/bin/pon" --replace-fail "/usr/sbin" "$out/bin"
   '';
 
-  passthru.tests = {
-    inherit (nixosTests) pppd;
+  passthru = {
+    updateScript = gitUpdater {
+      rev-prefix = "v";
+    };
+    tests = {
+      inherit (nixosTests) pppd;
+    };
   };
 
-  meta = with lib; {
+  meta = {
+    changelog = "https://github.com/ppp-project/ppp/releases/tag/${finalAttrs.src.tag}";
     homepage = "https://ppp.samba.org";
     description = "Point-to-point implementation to provide Internet connections over serial lines";
-    license = with licenses; [
+    license = with lib.licenses; [
       bsdOriginal
       publicDomain
       gpl2Only
       lgpl2
     ];
-    platforms = platforms.linux;
-    maintainers = [ ];
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [ stv0g ];
   };
-}
+})

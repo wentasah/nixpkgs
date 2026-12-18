@@ -2,12 +2,14 @@
   stdenv,
   lib,
   fetchurl,
+  gettext,
   pkg-config,
   libsoup_3,
   libxml2,
   meson,
   ninja,
   gnome,
+  udevCheckHook,
 }:
 
 stdenv.mkDerivation rec {
@@ -25,10 +27,15 @@ stdenv.mkDerivation rec {
     sha256 = "OS7C0G1QMA3P8e8mmiqYUwTim841IAAvyiny7cHRONE=";
   };
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   nativeBuildInputs = [
+    gettext
     pkg-config
     meson
     ninja
+    udevCheckHook
   ];
 
   buildInputs = [
@@ -43,7 +50,11 @@ stdenv.mkDerivation rec {
     "-Dudevrulesdir=${placeholder "out"}/lib/udev/rules.d"
   ];
 
-  NIX_LDFLAGS = lib.optionalString stdenv.hostPlatform.isDarwin "-lintl";
+  env = lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+    NIX_LDFLAGS = "-lintl";
+  };
+
+  doInstallCheck = true;
 
   passthru = {
     updateScript = gnome.updateScript {
@@ -56,11 +67,11 @@ stdenv.mkDerivation rec {
     install -vDt $out/lib/udev/rules.d/ data/*-spice-webdavd.rules
   '';
 
-  meta = with lib; {
+  meta = {
     description = "WebDav server implementation and library using libsoup";
     homepage = "https://gitlab.gnome.org/GNOME/phodav";
-    license = licenses.lgpl21Plus;
-    maintainers = with maintainers; [ wegank ];
-    platforms = platforms.unix;
+    license = lib.licenses.lgpl21Plus;
+    maintainers = with lib.maintainers; [ wegank ];
+    platforms = lib.platforms.unix;
   };
 }

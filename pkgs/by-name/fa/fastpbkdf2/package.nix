@@ -5,22 +5,24 @@
   openssl,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "fastpbkdf2";
   version = "1.0.0";
 
   src = fetchFromGitHub {
     owner = "ctz";
     repo = "fastpbkdf2";
-    rev = "v${version}";
+    tag = "v${finalAttrs.version}";
     sha256 = "09ax0h4ik3vhvp3s98lic93l3g9f4v1jkr5k6z4g1lvm7s3lrha2";
   };
 
   buildInputs = [ openssl ];
 
-  preBuild = ''
-    makeFlagsArray=(CFLAGS="-std=c99 -O3 -g")
-  '';
+  strictDeps = true;
+
+  makeFlags = [
+    "CFLAGS=-std=c99 -O3 -g"
+  ];
 
   installPhase = ''
     mkdir -p $out/{lib,include/fastpbkdf2}
@@ -28,10 +30,12 @@ stdenv.mkDerivation rec {
     cp fastpbkdf2.h $out/include/fastpbkdf2
   '';
 
-  meta = with lib; {
+  __structuredAttrs = true;
+
+  meta = {
     description = "Fast PBKDF2-HMAC-{SHA1,SHA256,SHA512} implementation in C";
     homepage = "https://github.com/ctz/fastpbkdf2";
-    license = licenses.cc0;
-    maintainers = with maintainers; [ ledif ];
+    license = lib.licenses.cc0;
+    maintainers = with lib.maintainers; [ ledif ];
   };
-}
+})

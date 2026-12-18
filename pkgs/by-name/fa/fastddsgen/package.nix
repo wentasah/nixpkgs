@@ -3,36 +3,31 @@
   stdenv,
   makeWrapper,
   fetchFromGitHub,
-  gradle_7,
-  openjdk17,
+  gradle,
+  openjdk,
+  testers,
 }:
 
-let
+stdenv.mkDerivation (finalAttrs: {
   pname = "fastddsgen";
-  version = "4.0.3";
-
-  gradle = gradle_7;
-
-in
-stdenv.mkDerivation {
-  inherit pname version;
+  version = "4.3.1";
 
   src = fetchFromGitHub {
     owner = "eProsima";
     repo = "Fast-DDS-Gen";
-    rev = "v${version}";
+    tag = "v${finalAttrs.version}";
     fetchSubmodules = true;
-    hash = "sha256-jim6Yqo0Gw8oj7AFzI7BEkvS2WZiT1KawbclIFyPpac=";
+    hash = "sha256-BCih45l6t3DlmNnWNIhCe6ou8cWpVlgkGh4nUmGXq4w=";
   };
 
   nativeBuildInputs = [
     gradle
-    openjdk17
+    openjdk
     makeWrapper
   ];
 
   mitmCache = gradle.fetchDeps {
-    inherit pname;
+    inherit (finalAttrs) pname;
     data = ./deps.json;
   };
 
@@ -51,7 +46,7 @@ stdenv.mkDerivation {
     # Override the default start script to use absolute java path.
     # Make the unwrapped "cpp" available in the path, since the wrapped "cpp"
     # passes additional flags and produces output incompatible with fastddsgen.
-    makeWrapper ${openjdk17}/bin/java $out/bin/fastddsgen \
+    makeWrapper ${openjdk}/bin/java $out/bin/fastddsgen \
       --add-flags "-jar $out/share/fastddsgen/java/fastddsgen.jar" \
       --prefix PATH : ${lib.makeBinPath [ stdenv.cc.cc ]}
 
@@ -65,11 +60,16 @@ stdenv.mkDerivation {
     gradle nixDownloadDeps
   '';
 
-  meta = with lib; {
+  passthru.tests = testers.testVersion {
+    command = "${finalAttrs.meta.mainProgram} -version";
+    package = finalAttrs.finalPackage;
+  };
+
+  meta = {
     description = "Fast-DDS IDL code generator tool";
     mainProgram = "fastddsgen";
     homepage = "https://github.com/eProsima/Fast-DDS-Gen";
-    license = licenses.asl20;
+    license = lib.licenses.asl20;
     longDescription = ''
       eProsima Fast DDS-Gen is a Java application that generates
       eProsima Fast DDS C++ or Python source code using the data types
@@ -78,7 +78,7 @@ stdenv.mkDerivation {
       order to define the data type of a topic, which will later be
       used to publish or subscribe.
     '';
-    maintainers = with maintainers; [ wentasah ];
-    platforms = openjdk17.meta.platforms;
+    maintainers = with lib.maintainers; [ wentasah ];
+    platforms = openjdk.meta.platforms;
   };
-}
+})

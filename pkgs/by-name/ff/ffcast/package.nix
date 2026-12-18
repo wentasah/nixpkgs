@@ -5,6 +5,7 @@
   autoreconfHook,
   makeWrapper,
   perl,
+  bashNonInteractive,
   ffmpeg-full,
   gawk,
   imagemagick,
@@ -14,22 +15,28 @@
   xwininfo,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "ffcast";
   version = "2.5.1";
 
   src = fetchFromGitHub {
     owner = "ropery";
     repo = "FFcast";
-    rev = version;
+    rev = finalAttrs.version;
     sha256 = "sha256-kxqwDGEguFTFHkQzXctXqxslt0+bYnfUdQ8C/8+eTXo=";
   };
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   nativeBuildInputs = [
     autoreconfHook
     makeWrapper
     perl # for pod2man
   ];
+
+  # Shebang of ffcast
+  buildInputs = [ bashNonInteractive ];
 
   configureFlags = [ "--disable-xrectsel" ];
 
@@ -57,4 +64,4 @@ stdenv.mkDerivation rec {
     platforms = lib.platforms.linux;
     mainProgram = "ffcast";
   };
-}
+})

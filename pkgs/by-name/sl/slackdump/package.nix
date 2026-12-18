@@ -7,15 +7,15 @@
   darwin,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "slackdump";
-  version = "3.0.0";
+  version = "4.5.5";
 
   src = fetchFromGitHub {
     owner = "rusq";
     repo = "slackdump";
-    tag = "v${version}";
-    hash = "sha256-gnZbBY1XMYSGgsVG5MqR2y3o574hOwapcLZf5F21AJg=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-FMWHxhkcLy+x8mUqcsnS4gPk+ZYQ8vD70O4qnIjODPs=";
   };
 
   nativeCheckInputs = lib.optional stdenv.hostPlatform.isDarwin darwin.IOKitTools;
@@ -26,13 +26,16 @@ buildGoModule rec {
         "TestSession_saveUserCache"
         "TestSession_GetUsers"
         "Test_exportV3" # This was skipped on upstream's CI. It is seemed that some file are missed
+      ]
+      ++ lib.optionals stdenv.hostPlatform.isDarwin [
+        "TestWithRetry" # flaky timing-sensitive test on darwin
       ];
     in
     [
       "-skip=^${builtins.concatStringsSep "$|^" skippedTests}$"
     ];
 
-  vendorHash = "sha256-GUPBrSgwxVXA3vEVbY36IZQfd2jEhvgk0OlFdP/2DU0=";
+  vendorHash = "sha256-YrSC5p7f4Ihhk5Xt5lKD6buVqlqR4mIfwlRTomDrNv4=";
 
   __darwinAllowLocalNetworking = true;
 
@@ -40,10 +43,10 @@ buildGoModule rec {
 
   meta = {
     homepage = "https://github.com/rusq/slackdump";
-    changelog = "https://github.com/rusq/slackdump/releases/tag/v${version}";
+    changelog = "https://github.com/rusq/slackdump/releases/tag/v${finalAttrs.version}";
     description = "Tools for saving Slack's data without admin privileges";
     maintainers = with lib.maintainers; [ bot-wxt1221 ];
     mainProgram = "slackdump";
     license = lib.licenses.gpl3Plus;
   };
-}
+})

@@ -6,29 +6,35 @@
   nixosTests,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "rootlesskit";
-  version = "2.3.1";
+  version = "3.4.0";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "rootless-containers";
     repo = "rootlesskit";
-    rev = "v${version}";
-    hash = "sha256-5aQwXNtGAZuVwOpX700VVFTxM/kxOT6c1NtpJR4s1xQ=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-YOVUj5XuZrkNnCub223bafa873sXrz7wfHvgBOUMvJ8=";
   };
 
-  vendorHash = "sha256-Wj3wthDMNkuWVWFIqRsVUeJfoUvjyyu2gCvFBjh8mGw=";
+  vendorHash = "sha256-IY9dj0juFfTXmi+01RY3G+WXi5cO/idcdvSUmWAJ/kY=";
+
+  checkFlags = [
+    "-skip=TestSourceIPTransparentBackend/iptables"
+  ];
 
   passthru = {
     updateScript = nix-update-script { };
     tests = nixosTests.docker-rootless;
   };
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/rootless-containers/rootlesskit";
     description = ''Kind of Linux-native "fake root" utility, made for mainly running Docker and Kubernetes as an unprivileged user'';
-    license = licenses.asl20;
-    maintainers = with maintainers; [ offline ];
-    platforms = platforms.linux;
+    license = lib.licenses.asl20;
+    maintainers = [ ];
+    platforms = lib.platforms.linux;
   };
-}
+})

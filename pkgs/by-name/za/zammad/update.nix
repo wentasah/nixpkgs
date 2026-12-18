@@ -7,8 +7,10 @@
   xidel,
   jq,
   nix-prefetch-github,
-  yarn,
-  yarn2nix,
+  curl,
+  gnutar,
+  gzip,
+  nixfmt,
 }:
 
 stdenvNoCC.mkDerivation rec {
@@ -28,12 +30,14 @@ stdenvNoCC.mkDerivation rec {
     xidel
     jq
     nix-prefetch-github
-    yarn
-    yarn2nix
+    curl
+    gnutar
+    gzip
+    nixfmt
   ];
 
   meta = {
-    maintainers = with lib.maintainers; [ ];
+    maintainers = [ ];
     description = "Utility to generate Nix expressions for Zammad's dependencies";
     platforms = lib.platforms.unix;
   };

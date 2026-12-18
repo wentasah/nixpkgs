@@ -2,6 +2,7 @@
   stdenv,
   lib,
   appstream,
+  blueprint-compiler,
   meson,
   ninja,
   vala,
@@ -12,6 +13,7 @@
   libxml2,
   gtk4,
   glib,
+  glib-networking,
   gtksourceview5,
   wrapGAppsHook4,
   gnome,
@@ -22,19 +24,21 @@
   libadwaita,
   gsettings-desktop-schemas,
   libgee,
+  writableTmpDirAsHomeHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "gnome-calculator";
-  version = "47.1";
+  version = "51.1";
 
   src = fetchurl {
-    url = "mirror://gnome/sources/gnome-calculator/${lib.versions.major version}/gnome-calculator-${version}.tar.xz";
-    hash = "sha256-vp+SJ5m35+ZclzSLm35kf/4zyDG7OlHTniwWjSrcQOA=";
+    url = "mirror://gnome/sources/gnome-calculator/${lib.versions.major finalAttrs.version}/gnome-calculator-${finalAttrs.version}.tar.xz";
+    hash = "sha256-A+31lyrcAgt+hyIzyrpC91nph5/EuW8BRYDxNhecT6A=";
   };
 
   nativeBuildInputs = [
     appstream
+    blueprint-compiler
     meson
     ninja
     pkg-config
@@ -47,6 +51,7 @@ stdenv.mkDerivation rec {
   buildInputs = [
     gtk4
     glib
+    glib-networking
     libxml2
     gtksourceview5
     mpfr
@@ -60,10 +65,7 @@ stdenv.mkDerivation rec {
 
   doCheck = true;
 
-  preCheck = ''
-    # Currency conversion test tries to store currency data in $HOME/.cache.
-    export HOME=$TMPDIR
-  '';
+  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
 
   passthru = {
     updateScript = gnome.updateScript {
@@ -71,11 +73,12 @@ stdenv.mkDerivation rec {
     };
   };
 
-  meta = with lib; {
+  meta = {
     homepage = "https://apps.gnome.org/Calculator/";
     description = "Application that solves mathematical equations and is suitable as a default application in a Desktop environment";
-    maintainers = teams.gnome.members;
-    license = licenses.gpl3Plus;
-    platforms = platforms.unix;
+    mainProgram = "gnome-calculator";
+    teams = [ lib.teams.gnome ];
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.unix;
   };
-}
+})

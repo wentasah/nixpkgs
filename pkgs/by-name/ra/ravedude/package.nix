@@ -9,25 +9,26 @@
   nix-update-script,
   testers,
   ravedude,
+  stdenv,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "ravedude";
-  version = "0.1.8";
+  version = "0.3.0";
 
   src = fetchCrate {
-    inherit pname version;
-    hash = "sha256-AvnojcWQ4dQKk6B1Tjhkb4jfL6BJDsbeEo4tlgbOp84=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-GIcZaGQHvI1/l2w3Utvc7jNGUTnDfOwpN5XHq7RyDHw=";
   };
 
-  cargoHash = "sha256-HeFmQsgr6uHrWi6s5sMQ6n63a44Msarb5p0+wUzKFkE=";
+  cargoHash = "sha256-Md4RCi2MMIiCFYhr5WmIUPG7i4EIUbYzHtPtyASe2Bw=";
 
   nativeBuildInputs = [
     pkg-config
     makeBinaryWrapper
   ];
 
-  buildInputs = [ udev ];
+  buildInputs = lib.optionals stdenv.hostPlatform.isLinux [ udev ];
 
   postInstall = ''
     wrapProgram $out/bin/ravedude --suffix PATH : ${lib.makeBinPath [ avrdude ]}
@@ -37,22 +38,24 @@ rustPlatform.buildRustPackage rec {
     updateScript = nix-update-script { };
     tests.version = testers.testVersion {
       package = ravedude;
-      version = "v${version}";
+      version = "v${finalAttrs.version}";
     };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Tool to easily flash code onto an AVR microcontroller with avrdude";
     homepage = "https://crates.io/crates/ravedude";
-    license = with licenses; [
-      mit # or
-      asl20
-    ];
-    platforms = platforms.linux;
-    maintainers = with maintainers; [
+    license =
+      with lib.licenses;
+      OR [
+        mit
+        asl20
+      ];
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    maintainers = with lib.maintainers; [
       rvarago
       liff
     ];
     mainProgram = "ravedude";
   };
-}
+})

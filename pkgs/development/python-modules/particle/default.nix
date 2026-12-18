@@ -9,20 +9,17 @@
   hepunits,
   pandas,
   pytestCheckHook,
-  pythonOlder,
   tabulate,
 }:
 
 buildPythonPackage rec {
   pname = "particle";
-  version = "0.25.2";
+  version = "1.1.2";
   pyproject = true;
-
-  disabled = pythonOlder "3.9";
 
   src = fetchPypi {
     inherit pname version;
-    hash = "sha256-H6S77ji/6u8IpAsnebTDDFzk+ihloQwCrP6QZ5tOYek=";
+    hash = "sha256-m/CTw6Fj4SOxiJxG3tLTvwlIV175womz/5IiwVS8yEo=";
   };
 
   postPatch = ''

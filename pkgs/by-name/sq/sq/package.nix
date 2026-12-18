@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   buildGoModule,
   fetchFromGitHub,
   installShellFiles,
@@ -7,18 +8,20 @@
   sq,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
+  __structuredAttrs = true;
+
   pname = "sq";
-  version = "0.48.4";
+  version = "0.56.1";
 
   src = fetchFromGitHub {
     owner = "neilotoole";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-hg9BKeKly4uK3ib6CGETY/uZHXpxHqorU+YOjaUEiHE=";
+    repo = "sq";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-STLjDO9UyxfAOyCf3aFLbpxjedpNFyFnl5TmU+tSeHA=";
   };
 
-  vendorHash = "sha256-ofgEQ8vVfP/s9wjSgQKbmSx9Aeq9kv4gkUXkSHC4OOE=";
+  vendorHash = "sha256-LUS8EJvoP/q8ckuOfc+7XNzxqesatG0EnrUXri71jyI=";
 
   proxyVendor = true;
 
@@ -29,30 +32,30 @@ buildGoModule rec {
 
   ldflags = [
     "-s"
-    "-w"
-    "-X=github.com/neilotoole/sq/cli/buildinfo.Version=v${version}"
+    "-X=github.com/neilotoole/sq/cli/buildinfo.Version=v${finalAttrs.version}"
+    "-X=github.com/neilotoole/sq/cli/buildinfo.Commit=${finalAttrs.src.rev}"
+    "-X=github.com/neilotoole/sq/cli/buildinfo.Timestamp=1970-01-01T00:00:00Z"
   ];
 
-  postInstall = ''
-    installShellCompletion --cmd sq \
-      --bash <($out/bin/sq completion bash) \
-      --fish <($out/bin/sq completion fish) \
-      --zsh <($out/bin/sq completion zsh)
+  postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
+    for sh in bash fish zsh; do
+      installShellCompletion --cmd sq --$sh <($out/bin/sq completion $sh)
+    done
   '';
 
   passthru.tests = {
     version = testers.testVersion {
       package = sq;
-      version = "v${version}";
+      version = "v${finalAttrs.version}";
     };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Swiss army knife for data";
-    mainProgram = "sq";
     homepage = "https://sq.io/";
-    license = licenses.mit;
-    platforms = platforms.all;
-    maintainers = with maintainers; [ raitobezarius ];
+    changelog = "https://github.com/neilotoole/sq/blob/v${finalAttrs.version}/CHANGELOG.md";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ iamanaws ];
+    mainProgram = "sq";
   };
-}
+})

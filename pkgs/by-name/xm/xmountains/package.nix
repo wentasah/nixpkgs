@@ -2,36 +2,61 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  xorg,
+  xbitmaps,
+  libx11,
+  imake,
+  gccmakedep,
+  versionCheckHook,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "xmountains";
-  version = "2.10";
+  version = "2.15";
 
   src = fetchFromGitHub {
     owner = "spbooth";
-    repo = pname;
-    rev = "aa3bcbfed228adf3fff0fe4295589f13fc194f0b";
-    sha256 = "0dx4n2y736lv04sj41cp1dw8n5zkw5gyd946a6zsiv0k796s9ra9";
+    repo = "xmountains";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-xAXEa2QQgWR88o6Zx9ZtXXFYerJByqQ1FojaVkru/O8=";
   };
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   buildInputs = [
-    xorg.xbitmaps
-    xorg.libX11
+    xbitmaps
+    libx11
   ];
-  nativeBuildInputs = with xorg; [
+
+  nativeBuildInputs = [
     imake
     gccmakedep
   ];
 
-  installPhase = "install -Dm755 xmountains -t $out/bin";
+  installPhase = ''
+    runHook preInstall
 
-  meta = with lib; {
+    install -Dm755 xmountains -t $out/bin
+
+    runHook postInstall
+  '';
+
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgramArg = "-h";
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "X11 based fractal landscape generator";
     homepage = "https://spbooth.github.io/xmountains";
-    license = licenses.hpndSellVariant;
-    maintainers = with maintainers; [ djanatyn ];
+    changelog = "https://github.com/spbooth/xmountains/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.hpndSellVariant;
+    maintainers = with lib.maintainers; [
+      djanatyn
+      ulysseszhan
+    ];
     mainProgram = "xmountains";
   };
-}
+})

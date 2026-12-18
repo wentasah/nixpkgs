@@ -1,31 +1,45 @@
 {
+  fetchFromGitHub,
   lib,
-  fetchPypi,
   buildPythonPackage,
   postgresql,
   unittestCheckHook,
+  uv-build,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pgsanity";
-  version = "0.2.9";
-  format = "setuptools";
+  version = "0.3.0";
+  pyproject = true;
 
-  src = fetchPypi {
-    inherit pname version;
-    sha256 = "de0bbd6fe4f98bf5139cb5f466eac2e2abaf5a7b050b9e4867b87bf360873173";
+  src = fetchFromGitHub {
+    owner = "markdrago";
+    repo = "pgsanity";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-58AGU1wWNpARerVKXRPJoRFCbyqCT2Zeo/qEOsSle+8=";
   };
+
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail "uv_build>=0.8.19,<0.9.0" uv_build
+  '';
+
+  build-system = [
+    uv-build
+  ];
 
   nativeCheckInputs = [
     unittestCheckHook
-    postgresql
   ];
 
-  unittestFlagsArray = [ "test" ];
+  unittestFlags = [ "--start-directory=test" ];
 
   propagatedBuildInputs = [ postgresql ];
 
-  meta = with lib; {
+  # To find "ecpg"
+  nativeBuildInputs = [ (lib.getDev postgresql) ];
+
+  meta = {
     homepage = "https://github.com/markdrago/pgsanity";
     description = "Checks the syntax of Postgresql SQL files";
     mainProgram = "pgsanity";
@@ -36,7 +50,7 @@ buildPythonPackage rec {
       run it through ecpg and
       let ecpg report on the syntax errors of the SQL.
     '';
-    license = licenses.mit;
-    maintainers = with maintainers; [ nalbyuites ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ nalbyuites ];
   };
-}
+})

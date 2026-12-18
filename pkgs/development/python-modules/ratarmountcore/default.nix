@@ -2,37 +2,44 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
+  fsspec,
   indexed-gzip,
   indexed-zstd,
   libarchive-c,
   pytestCheckHook,
   python-xz,
-  pythonOlder,
+  writableTmpDirAsHomeHook,
   rapidgzip,
   rarfile,
-  setuptools,
+  setuptools_80,
   zstandard, # Python bindings
   zstd, # System tool
+  pypdf,
+  pillow,
 }:
 
 buildPythonPackage rec {
   pname = "ratarmountcore";
-  version = "0.15.2";
+  version = "0.11.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.10";
 
   src = fetchFromGitHub {
     owner = "mxmlnkn";
     repo = "ratarmount";
-    tag = "v${version}";
-    hash = "sha256-2LPGKdofx2ID8BU0dZhGiZ3tUkd+niEVGvTSBFX4InU=";
+    tag = "core-v${version}";
+    hash = "sha256-ScGmLLQPKt80fzNZgwRlsnHKK1DdmlXjOgjxv6hUb0E=";
     fetchSubmodules = true;
   };
 
   sourceRoot = "${src.name}/core";
 
-  build-system = [ setuptools ];
+  postPatch = ''
+    substituteInPlace tests/test_formats.py --replace-fail \
+      '"tests/single-file.tar"' \
+      '"single-file.tar"' \
+  '';
+
+  build-system = [ setuptools_80 ];
 
   optional-dependencies = {
     full = [
@@ -48,13 +55,20 @@ buildPythonPackage rec {
     rar = [ rarfile ];
     xz = [ python-xz ];
     zstd = [ indexed-zstd ];
+    pdf = [
+      pypdf
+      pillow
+    ];
   };
 
   nativeCheckInputs = [
     pytestCheckHook
     zstandard
     zstd
-  ] ++ lib.flatten (builtins.attrValues optional-dependencies);
+    fsspec
+    writableTmpDirAsHomeHook
+  ]
+  ++ lib.concatAttrValues optional-dependencies;
 
   pythonImportsCheck = [ "ratarmountcore" ];
 
@@ -73,13 +87,15 @@ buildPythonPackage rec {
     "test_file_versions"
     "test_stream_compressed"
     "test_chimera_file"
+    "test_URLContextManager"
+    "test_URL"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Library for accessing archives by way of indexing";
     homepage = "https://github.com/mxmlnkn/ratarmount/tree/master/core";
-    changelog = "https://github.com/mxmlnkn/ratarmount/blob/core-v${version}/core/CHANGELOG.md";
-    license = licenses.mit;
+    changelog = "https://github.com/mxmlnkn/ratarmount/blob/${src.rev}/core/CHANGELOG.md";
+    license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ mxmlnkn ];
   };
 }

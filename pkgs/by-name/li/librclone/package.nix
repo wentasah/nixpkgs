@@ -8,7 +8,7 @@
 let
   ext = stdenv.hostPlatform.extensions.sharedLibrary;
 in
-buildGoModule rec {
+buildGoModule {
   pname = "librclone";
   inherit (rclone) version src vendorHash;
 
@@ -27,6 +27,8 @@ buildGoModule rec {
     install -Dt $out/include librclone.h
     runHook postInstall
   '';
+
+  __structuredAttrs = true;
 
   meta = {
     description = "Rclone as a C library";

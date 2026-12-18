@@ -1,38 +1,53 @@
 {
+  lib,
   buildPythonPackage,
   fetchFromGitHub,
-  lib,
+
+  # build-system
+  setuptools,
+
+  # dependencies
+  argcomplete,
   pandas,
   pyyaml,
-  serializable,
+
+  # tests
+  pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "mhcgnomes";
-  version = "1.8.6";
-  format = "setuptools";
+  version = "3.103.4";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "pirl-unc";
-    repo = pname;
-    # See https://github.com/pirl-unc/mhcgnomes/issues/20. As of 2023-07-13,
-    # they do no have version tags.
-    rev = "c7e779b60e35a031f6e0f0ea6ae70e8a8e7671c6";
-    hash = "sha256-KKiBlnFlavRnaQnOpAzG0dyxmFB+zF9L6t/H05LkFZE=";
+    repo = "mhcgnomes";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-2Ou04sAVMnANbJQN019+2Ku8veoTqoi+Ilv+i1dKuFo=";
   };
 
-  propagatedBuildInputs = [
+  build-system = [
+    setuptools
+  ];
+
+  dependencies = [
+    argcomplete
     pandas
     pyyaml
-    serializable
   ];
 
   pythonImportsCheck = [ "mhcgnomes" ];
 
-  meta = with lib; {
+  nativeCheckInputs = [
+    pytestCheckHook
+  ];
+
+  meta = {
     description = "Parsing MHC nomenclature in the wild";
     homepage = "https://github.com/pirl-unc/mhcgnomes";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ samuela ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ samuela ];
+    mainProgram = "mhcgnomes";
   };
-}
+})

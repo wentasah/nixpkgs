@@ -2,38 +2,41 @@
   lib,
   beautifulsoup4,
   buildPythonPackage,
+  defusedxml,
   fetchPypi,
+  hatchling,
   llama-index-core,
-  poetry-core,
+  pandas,
   pymupdf,
   pypdf,
-  pythonOlder,
   striprtf,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "llama-index-readers-file";
-  version = "0.4.2";
+  version = "0.8.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchPypi {
     pname = "llama_index_readers_file";
-    inherit version;
-    hash = "sha256-1nei7vBpXQC0h6xOoUyC5qTqreOgnFQPj4FibYUuNJE=";
+    inherit (finalAttrs) version;
+    hash = "sha256-OcJuQDKy2zxYYZHM34bPRQI5ZBh6Z8cq9L8TSVZbCBs=";
   };
 
   pythonRelaxDeps = [
     "pymupdf"
     "pypdf"
+    "striprtf"
+    "pandas"
   ];
 
-  build-system = [ poetry-core ];
+  build-system = [ hatchling ];
 
   dependencies = [
     beautifulsoup4
+    defusedxml
     llama-index-core
+    pandas
     pymupdf
     pypdf
     striprtf
@@ -44,10 +47,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "llama_index.readers.file" ];
 
-  meta = with lib; {
+  meta = {
     description = "LlamaIndex Readers Integration for files";
     homepage = "https://github.com/run-llama/llama_index/tree/main/llama-index-integrations/readers/llama-index-readers-file";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

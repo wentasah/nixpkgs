@@ -6,27 +6,29 @@
   bzip2,
   xz,
   curl,
+  libdeflate,
   perl,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "htslib";
-  version = "1.21";
+  version = "1.24";
 
   src = fetchurl {
-    url = "https://github.com/samtools/htslib/releases/download/${version}/${pname}-${version}.tar.bz2";
-    sha256 = "sha256-hLUQ5zX0ljZB8m/YjIq97oH/TLYhaDEK5xZjaqwPGCM=";
+    url = "https://github.com/samtools/htslib/releases/download/${finalAttrs.version}/htslib-${finalAttrs.version}.tar.bz2";
+    hash = "sha256-KKjeGROBx6l6NWdc6sdvoeqV57Z41qLp1gCnh05Ad94=";
   };
-
-  # perl is only used during the check phase.
-  nativeBuildInputs = [ perl ];
 
   buildInputs = [
     zlib
     bzip2
     xz
     curl
+    libdeflate
   ];
+
+  nativeCheckInputs = [ perl ];
 
   configureFlags =
     if !stdenv.hostPlatform.isStatic then
@@ -38,17 +40,17 @@ stdenv.mkDerivation rec {
       ];
 
   # In the case of static builds, we need to replace the build and install phases
-  buildPhase = lib.optional stdenv.hostPlatform.isStatic ''
+  buildPhase = lib.optionalString stdenv.hostPlatform.isStatic ''
     make AR=$AR lib-static
     make LDFLAGS=-static bgzip htsfile tabix
   '';
 
-  installPhase = lib.optional stdenv.hostPlatform.isStatic ''
+  installPhase = lib.optionalString stdenv.hostPlatform.isStatic ''
     install -d $out/bin
     install -d $out/lib
     install -d $out/include/htslib
     install -D libhts.a $out/lib
-    install  -m644 htslib/*h $out/include/htslib
+    install -m644 htslib/*h $out/include/htslib
     install -D bgzip htsfile tabix $out/bin
   '';
 
@@ -58,13 +60,22 @@ stdenv.mkDerivation rec {
 
   enableParallelBuilding = true;
 
+  makeFlags = lib.optionals stdenv.hostPlatform.isDarwin [
+    # The ref-cache test starts loopback HTTP servers, which fail in the Darwin
+    # sandbox. Skip only that test.
+    "REF_CACHE_TEST_OPTS="
+  ];
+
   doCheck = true;
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "C library for reading/writing high-throughput sequencing data";
-    license = licenses.mit;
-    homepage = "http://www.htslib.org/";
-    platforms = platforms.unix;
-    maintainers = [ maintainers.mimame ];
+    license = lib.licenses.mit;
+    homepage = "https://www.htslib.org/";
+    changelog = "https://github.com/samtools/htslib/releases/tag/${finalAttrs.version}";
+    platforms = lib.platforms.unix;
+    maintainers = [ lib.maintainers.mimame ];
   };
-}
+})

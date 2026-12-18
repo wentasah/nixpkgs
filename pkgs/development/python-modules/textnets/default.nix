@@ -1,57 +1,72 @@
 {
   lib,
+  stdenv,
   buildPythonPackage,
-  cairocffi,
-  cython,
-  en_core_web_sm,
   fetchFromGitHub,
+
+  # build-system
+  cython,
+  pdm-backend,
+  setuptools,
+
+  # dependencies
   igraph,
   leidenalg,
+  matplotlib,
   pandas,
-  poetry-core,
   pyarrow,
-  pytestCheckHook,
-  pythonOlder,
   scipy,
-  setuptools,
-  spacy-lookups-data,
   spacy,
+  spacy-lookups-data,
   toolz,
   tqdm,
   wasabi,
+
+  # tests
+  en_core_web_sm,
+  pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "textnets";
-  version = "0.9.5";
+  version = "0.10.5";
   pyproject = true;
-
-  disabled = pythonOlder "3.9";
 
   src = fetchFromGitHub {
     owner = "jboynyc";
     repo = "textnets";
-    tag = "v${version}";
-    hash = "sha256-MdKPxIshSx6U2EFGDTUS4EhoByyuVf0HKqvm9cS2KNY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-0KBKpA4nnHxem65tZTtZcXl/EVS1ifWOXGT7a/750Gk=";
   };
+
+  # tqdm 4.70.0 regression: thread_map fails on iterables without a length hint
+  # https://github.com/tqdm/tqdm/issues/1828 (fixed in tqdm 4.70.1)
+  postPatch = ''
+    substituteInPlace textnets/corpus.py \
+      --replace-fail \
+        "thread_map(nlp_ufunc, doc_chunks," \
+        "thread_map(nlp_ufunc, list(doc_chunks),"
+
+    substituteInPlace textnets/network.py \
+      --replace-fail \
+        "thread_map(sig_ufunc, edge_chunks," \
+        "thread_map(sig_ufunc, list(edge_chunks),"
+  '';
 
   build-system = [
     cython
-    poetry-core
+    pdm-backend
     setuptools
   ];
 
   pythonRelaxDeps = [
-    "igraph"
-    "leidenalg"
-    "pyarrow"
+    "pandas"
     "toolz"
   ];
-
   dependencies = [
-    cairocffi
     igraph
     leidenalg
+    matplotlib
     pandas
     pyarrow
     scipy
@@ -62,28 +77,28 @@ buildPythonPackage rec {
     wasabi
   ];
 
-  nativeCheckInputs = [
-    pytestCheckHook
-    en_core_web_sm
-  ];
-
   pythonImportsCheck = [ "textnets" ];
 
-  # Enables the package to find the cythonized .so files during testing. See #255262
-  preCheck = ''
-    rm -r textnets
-  '';
-
-  disabledTests = [
-    # Test fails: Throws a UserWarning asking the user to install `textnets[fca]`.
-    "test_context"
+  nativeCheckInputs = [
+    en_core_web_sm
+    pytestCheckHook
   ];
 
-  meta = with lib; {
+  preCheck =
+    # Enable the package to find the cythonized .so files during testing. See #255262
+    ''
+      rm -r textnets
+    ''
+    # Set MPLBACKEND=agg for headless matplotlib on darwin. See #350784
+    + lib.optionalString stdenv.hostPlatform.isDarwin ''
+      export MPLBACKEND=agg
+    '';
+
+  meta = {
     description = "Text analysis with networks";
     homepage = "https://textnets.readthedocs.io";
-    changelog = "https://github.com/jboynyc/textnets/blob/v${version}/HISTORY.rst";
-    license = licenses.gpl3Only;
-    maintainers = with maintainers; [ jboy ];
+    changelog = "https://github.com/jboynyc/textnets/blob/${finalAttrs.src.tag}/HISTORY.rst";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [ jboy ];
   };
-}
+})

@@ -12,18 +12,18 @@
   yamllint,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "chart-testing";
-  version = "3.11.0";
+  version = "3.15.0";
 
   src = fetchFromGitHub {
     owner = "helm";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-eiU8omDEGDJVmumHwZkNix7qMVkoR6Irg0x9dTBzadA=";
+    repo = "chart-testing";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-vVF//TfhAep+lUvh1pQRlIBP9/7KTERiHVQyE/hr23M=";
   };
 
-  vendorHash = "sha256-o9oZnQPztrK6HvclPt33Y05GQFWDsnUYti5x8R7aWS8=";
+  vendorHash = "sha256-uy5a3kBiMro8SgFgmamXYyjiySgnebwx/R+3UOqEcr8=";
 
   postPatch = ''
     substituteInPlace pkg/config/config.go \
@@ -33,8 +33,8 @@ buildGoModule rec {
   ldflags = [
     "-w"
     "-s"
-    "-X github.com/helm/chart-testing/v3/ct/cmd.Version=${version}"
-    "-X github.com/helm/chart-testing/v3/ct/cmd.GitCommit=${src.rev}"
+    "-X github.com/helm/chart-testing/v3/ct/cmd.Version=${finalAttrs.version}"
+    "-X github.com/helm/chart-testing/v3/ct/cmd.GitCommit=${finalAttrs.src.rev}"
     "-X github.com/helm/chart-testing/v3/ct/cmd.BuildDate=19700101-00:00:00"
   ];
 
@@ -64,11 +64,11 @@ buildGoModule rec {
     }
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Tool for testing Helm charts";
     homepage = "https://github.com/helm/chart-testing";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ atkinschang ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ atkinschang ];
     mainProgram = "ct";
   };
-}
+})

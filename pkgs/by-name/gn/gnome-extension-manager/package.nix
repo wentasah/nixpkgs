@@ -1,36 +1,39 @@
 {
-  stdenv,
   lib,
+  stdenv,
   fetchFromGitHub,
-  wrapGAppsHook4,
-  libadwaita,
-  meson,
-  ninja,
-  gettext,
-  gtk4,
+
   appstream,
   appstream-glib,
   desktop-file-utils,
-  gobject-introspection,
-  blueprint-compiler,
-  pkg-config,
-  json-glib,
-  libsoup_3,
+  gettext,
   glib,
+  gobject-introspection,
+  meson,
+  ninja,
+  pkg-config,
+  wrapGAppsHook4,
+
+  blueprint-compiler,
+  glycin-loaders,
+  gtk4,
+  json-glib,
+  libadwaita,
   libbacktrace,
-  text-engine,
-  fetchpatch,
+  libglycin-gtk4,
+  libsoup_3,
+  libxml2,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "gnome-extension-manager";
-  version = "0.5.1";
+  version = "0.7.0";
 
   src = fetchFromGitHub {
     owner = "mjakeman";
     repo = "extension-manager";
-    rev = "v${version}";
-    hash = "sha256-PWpnLtzQDF2Is63CY9bNzYSo+MiA2oxzJi7B4nQZ7v8=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-af0Ml6JULE0+jBSeB7CSrv+8/1XasSv+fbUYqDoe4/4=";
   };
 
   nativeBuildInputs = [
@@ -48,20 +51,14 @@ stdenv.mkDerivation rec {
 
   buildInputs = [
     blueprint-compiler
+    glycin-loaders
     gtk4
     json-glib
     libadwaita
-    libsoup_3
     libbacktrace
-    text-engine
-  ];
-
-  patches = [
-    # fix black window when opened, remove in next release
-    (fetchpatch {
-      url = "https://github.com/mjakeman/extension-manager/commit/91d1c42a30e12131dc3c5afd8a709e7db2a95b70.patch";
-      hash = "sha256-NtsJeqclUx4L3wbyQ46ZCoo4IKSu4/HoT/FD20xriZ4=";
-    })
+    libglycin-gtk4
+    libsoup_3
+    libxml2
   ];
 
   mesonFlags = [
@@ -69,12 +66,12 @@ stdenv.mkDerivation rec {
     (lib.mesonOption "distributor" "nixpkgs")
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Desktop app for managing GNOME shell extensions";
     homepage = "https://github.com/mjakeman/extension-manager";
-    license = licenses.gpl3Plus;
-    platforms = platforms.linux;
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.linux;
     mainProgram = "extension-manager";
-    maintainers = with maintainers; [ foo-dogsquared ];
+    maintainers = [ ];
   };
-}
+})

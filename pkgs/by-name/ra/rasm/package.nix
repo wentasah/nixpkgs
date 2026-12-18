@@ -2,28 +2,39 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  installShellFiles,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "rasm";
-  version = "2.2.11";
+  version = "3.3.5";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "EdouardBERGE";
     repo = "rasm";
-    rev = "v${version}";
-    hash = "sha256-wFdRMWnOZ3gVp9RwTwD1bJEKVJ9khPRSQoCi75/YiPM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-vYbd9mzEeAr18nUc2GDfrq7VUJ1BRYZ/pcFQmBgYzmE=";
   };
+
+  nativeBuildInputs = [ installShellFiles ];
 
   # by default the EXEC variable contains `rasm.exe`
   makeFlags = [ "EXEC=rasm" ];
 
   installPhase = ''
-    install -Dt $out/bin rasm
+    runHook preInstall
+
+    installBin rasm
+
+    runHook postInstall
   '';
 
   meta = {
     homepage = "http://rasm.wikidot.com/english-index:home";
+    changelog = "https://github.com/EdouardBERGE/rasm/releases/v${finalAttrs.version}";
     description = "Z80 assembler";
     mainProgram = "rasm";
     # use -n option to display all licenses
@@ -31,4 +42,4 @@ stdenv.mkDerivation rec {
     maintainers = with lib.maintainers; [ sigmanificient ];
     platforms = lib.platforms.all;
   };
-}
+})

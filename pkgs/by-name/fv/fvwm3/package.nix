@@ -1,50 +1,65 @@
 {
   lib,
   asciidoctor,
-  autoreconfHook,
   cairo,
   fetchFromGitHub,
   fontconfig,
   freetype,
   fribidi,
-  libSM,
-  libX11,
-  libXcursor,
-  libXft,
-  libXi,
-  libXinerama,
-  libXpm,
-  libXrandr,
-  libXt,
+  gettext,
+  go,
+  libsm,
+  libx11,
+  libxcursor,
+  libxext,
+  libxft,
+  libxi,
+  libxinerama,
+  libxkbcommon,
+  libxpm,
+  libxrandr,
+  libxrender,
+  libxt,
   libevent,
   libintl,
   libpng,
   librsvg,
   libxslt,
+  meson,
+  ninja,
+  nix-update-script,
   perl,
   pkg-config,
   python3Packages,
   readline,
   sharutils,
   stdenv,
+  writableTmpDirAsHomeHook,
+  xtrans,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "fvwm3";
-  version = "1.1.0";
+  version = "1.1.5";
 
   src = fetchFromGitHub {
     owner = "fvwmorg";
     repo = "fvwm3";
     rev = finalAttrs.version;
-    hash = "sha256-y1buTWO1vHzloh2e4EK1dkD0uQa7lIFUbNMkEe5x6Vo=";
+    hash = "sha256-ODvQiIunMqzPe4fbA6bCtp2+E7L8Eo4m1peX99ZcglQ=";
   };
 
   nativeBuildInputs = [
-    autoreconfHook
     asciidoctor
+    gettext
+    go
+    meson
+    ninja
     pkg-config
     python3Packages.wrapPython
+    python3Packages.python
+    perl
+    writableTmpDirAsHomeHook
   ];
 
   buildInputs = [
@@ -52,32 +67,37 @@ stdenv.mkDerivation (finalAttrs: {
     fontconfig
     freetype
     fribidi
-    libSM
-    libX11
-    libXcursor
-    libXft
-    libXi
-    libXinerama
-    libXpm
-    libXrandr
-    libXt
+    libsm
+    libx11
+    libxcursor
+    libxext
+    libxft
+    libxi
+    libxinerama
+    libxkbcommon
+    libxpm
+    libxrandr
+    libxrender
+    libxt
     libevent
     libintl
     libpng
     librsvg
     libxslt
-    perl
-    python3Packages.python
     readline
     sharutils
+    xtrans
   ];
 
   pythonPath = [
     python3Packages.pyxdg
   ];
 
-  configureFlags = [
-    (lib.enableFeature true "mandoc")
+  # There is script named `build` in project root, so rename build dir to avoid conflict.
+  mesonBuildDir = "meson-build-dir";
+
+  mesonFlags = [
+    (lib.mesonBool "mandoc" true)
   ];
 
   postFixup = ''
@@ -87,6 +107,8 @@ stdenv.mkDerivation (finalAttrs: {
   enableParallelBuilding = true;
 
   strictDeps = true;
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     homepage = "http://fvwm.org";
@@ -113,7 +135,7 @@ stdenv.mkDerivation (finalAttrs: {
     '';
     changelog = "https://github.com/fvwmorg/fvwm3/blob/${finalAttrs.src.rev}/CHANGELOG.md";
     license = lib.licenses.gpl2Plus;
-    maintainers = with lib.maintainers; [ AndersonTorres ];
-    inherit (libX11.meta) platforms;
+    maintainers = [ lib.maintainers.smakarov ];
+    inherit (libx11.meta) platforms;
   };
 })

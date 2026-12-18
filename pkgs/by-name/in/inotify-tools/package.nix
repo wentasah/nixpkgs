@@ -1,41 +1,33 @@
 {
   lib,
-  stdenv,
-  autoreconfHook,
+  rustPlatform,
   fetchFromGitHub,
   nix-update-script,
-  fanotifySupport ? true,
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "inotify-tools";
-  version = "4.23.9.0";
+  version = "4.26.291";
 
   src = fetchFromGitHub {
     repo = "inotify-tools";
     owner = "inotify-tools";
     rev = finalAttrs.version;
-    hash = "sha256-6kM2JzxRcwUjUmbUWGnQ+gAvZcn7C32/enRwiYiuQGU=";
+    hash = "sha256-NOKhLQJiWsV+o7UxNpaDGXH9B1nxei5J/Ho4v1Wfr78=";
   };
 
-  configureFlags = [
-    (lib.enableFeature fanotifySupport "fanotify")
-  ];
-
-  nativeBuildInputs = [ autoreconfHook ];
+  cargoHash = "sha256-KPbnEx2QmHBHMpwrT6MJkjfKldWqEEfiLDiHlbiGMD4=";
 
   passthru = {
     updateScript = nix-update-script { };
   };
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/inotify-tools/inotify-tools/wiki";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [
-      marcweber
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [
       pSub
-      shamilton
     ];
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
 })

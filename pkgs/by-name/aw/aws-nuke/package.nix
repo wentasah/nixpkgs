@@ -3,51 +3,63 @@
   buildGoModule,
   fetchFromGitHub,
   installShellFiles,
+  stdenv,
+  versionCheckHook,
+  nix-update-script,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "aws-nuke";
-  version = "2.25.0";
+  version = "3.69.1";
 
   src = fetchFromGitHub {
-    owner = "rebuy-de";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-Yc9GXdcSKPvwddh+QU2/pBC0XIqA53wpd0VNKOqppbU=";
+    owner = "ekristen";
+    repo = "aws-nuke";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-gciKi1isN9/Tu+zSq2QrYf1MOY10qIRXD3I+8Q3/EaQ=";
   };
 
-  vendorHash = "sha256-FZ92JoyPYysYhl7iQZ8X32BDyNKL1UbOgq7EhHyqb5A=";
-
-  nativeBuildInputs = [ installShellFiles ];
-
-  overrideModAttrs = _: {
-    preBuild = ''
-      go generate ./...
-    '';
-  };
-
-  doCheck = false;
+  vendorHash = "sha256-y6nsYTj/pfOpwPXLIi0Hjv/Pksrl2IMQrzjjvqvtbPw=";
 
   subPackages = [ "." ];
 
   ldflags = [
     "-s"
     "-w"
+    "-X=github.com/ekristen/aws-nuke/v${lib.versions.major finalAttrs.version}/pkg/common.SUMMARY=${finalAttrs.version}"
   ];
 
-  postInstall = ''
+  nativeBuildInputs = [ installShellFiles ];
+
+  doCheck = false;
+
+  postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     installShellCompletion --cmd aws-nuke \
       --bash <($out/bin/aws-nuke completion bash) \
       --fish <($out/bin/aws-nuke completion fish) \
       --zsh <($out/bin/aws-nuke completion zsh)
   '';
 
-  meta = with lib; {
-    description = "Nuke a whole AWS account and delete all its resources";
-    homepage = "https://github.com/rebuy-de/aws-nuke";
-    changelog = "https://github.com/rebuy-de/aws-nuke/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ grahamc ];
+  doInstallCheck = true;
+
+  nativeInstallCheckInputs = [
+    versionCheckHook
+  ];
+
+  postInstallCheck = ''
+    $out/bin/aws-nuke resource-types | grep "IAMUser"
+  '';
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
+    description = "Remove all the resources from an AWS account";
+    homepage = "https://github.com/ekristen/aws-nuke";
+    changelog = "https://github.com/ekristen/aws-nuke/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
     mainProgram = "aws-nuke";
+    # fork/exec exe/mockgen: exec format error
+    # resources/autoscaling_mock_test.go:1: running "../mocks/generate_mocks.sh": exit status 1
+    broken = !stdenv.buildPlatform.canExecute stdenv.hostPlatform;
   };
-}
+})

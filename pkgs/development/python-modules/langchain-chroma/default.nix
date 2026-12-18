@@ -2,61 +2,72 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
+
+  # build-system
+  hatchling,
+
+  # dependencies
   chromadb,
   langchain-core,
   numpy,
-  poetry-core,
+
+  # tests
+  langchain-tests,
   pytestCheckHook,
   pytest-asyncio,
+
+  # passthru
+  gitUpdater,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "langchain-chroma";
-  version = "0.1.4";
+  version = "1.2.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "langchain-ai";
     repo = "langchain";
-    tag = "langchain-chroma==${version}";
-    hash = "sha256-pU7H8OYXa+JjdkSO36xESPI6r3xA+9cFXxeJnfpYuHc=";
+    tag = "langchain-chroma==${finalAttrs.version}";
+    hash = "sha256-JNlj8W+QYSYm3b22UcsDruzegmoaw1IEFwOsPCmFX2Y=";
   };
 
-  sourceRoot = "${src.name}/libs/partners/chroma";
+  sourceRoot = "${finalAttrs.src.name}/libs/partners/chroma";
 
-  patches = [ ./001-async-test.patch ];
-
-  build-system = [ poetry-core ];
+  build-system = [ hatchling ];
 
   pythonRelaxDeps = [
-    "chromadb"
+    # Each component release requests the exact latest core.
+    # That prevents us from updating individual components.
+    "langchain-core"
     "numpy"
   ];
 
   dependencies = [
-    langchain-core
     chromadb
+    langchain-core
     numpy
   ];
 
   pythonImportsCheck = [ "langchain_chroma" ];
 
   nativeCheckInputs = [
+    langchain-tests
     pytest-asyncio
     pytestCheckHook
   ];
 
-  disabledTests = [
-    # Bad integration test, not used or vetted by the langchain team
-    "test_chroma_update_document"
-  ];
-
   passthru = {
-    inherit (langchain-core) updateScript;
+    # python updater script sets the wrong tag
+    skipBulkUpdate = true;
+    updateScript = gitUpdater {
+      rev-prefix = "langchain-chroma==";
+      ignoredVersions = "a|b|dev|rc";
+    };
   };
 
   meta = {
-    changelog = "https://github.com/langchain-ai/langchain/releases/tag/langchain-chroma==${version}";
+    changelog = "https://github.com/langchain-ai/langchain/releases/tag/${finalAttrs.src.tag}";
     description = "Integration package connecting Chroma and LangChain";
     homepage = "https://github.com/langchain-ai/langchain/tree/master/libs/partners/chroma";
     license = lib.licenses.mit;
@@ -65,4 +76,4 @@ buildPythonPackage rec {
       sarahec
     ];
   };
-}
+})

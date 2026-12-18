@@ -13,21 +13,24 @@
   stdenv,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "cython";
-  version = "3.0.11-1";
+  version = "3.3.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "cython";
     repo = "cython";
-    tag = version;
-    hash = "sha256-P2k21uNC6X+R6a1dWAIspGnUc6JwAzRXUleVfZG+vqY=";
+    tag = finalAttrs.version;
+    hash = "sha256-NuSEJSGfa287DLJZs5wxfe7oh/Pii5rMF1F1wWle0Ck=";
   };
 
   build-system = [
-    pkg-config
     setuptools
+  ];
+
+  nativeBuildInputs = [
+    pkg-config
   ];
 
   nativeCheckInputs = [
@@ -36,32 +39,29 @@ buildPythonPackage rec {
     ncurses
   ];
 
-  env.LC_ALL = "en_US.UTF-8";
-
   # https://github.com/cython/cython/issues/2785
   # Temporary solution
   doCheck = false;
 
-  strictDeps = true;
-
   checkPhase =
     let
-      excludedTests =
-        [ "reimport_from_subinterpreter" ]
-        # cython's testsuite is not working very well with libc++
-        # We are however optimistic about things outside of testsuite still working
-        ++ lib.optionals (stdenv.cc.isClang or false) [
-          "cpdef_extern_func"
-          "libcpp_algo"
-        ]
-        # Some tests in the test suite aren't working on aarch64.
-        # Disable them for now until upstream finds a workaround.
-        # Upstream issue: https://github.com/cython/cython/issues/2308
-        ++ lib.optionals stdenv.hostPlatform.isAarch64 [ "numpy_memoryview" ]
-        ++ lib.optionals stdenv.hostPlatform.isi686 [
-          "future_division"
-          "overflow_check_longlong"
-        ];
+      excludedTests = [
+        "reimport_from_subinterpreter"
+      ]
+      # cython's testsuite is not working very well with libc++
+      # We are however optimistic about things outside of testsuite still working
+      ++ lib.optionals (stdenv.cc.isClang or false) [
+        "cpdef_extern_func"
+        "libcpp_algo"
+      ]
+      # Some tests in the test suite aren't working on aarch64.
+      # Disable them for now until upstream finds a workaround.
+      # Upstream issue: https://github.com/cython/cython/issues/2308
+      ++ lib.optionals stdenv.hostPlatform.isAarch64 [ "numpy_memoryview" ]
+      ++ lib.optionals stdenv.hostPlatform.isi686 [
+        "future_division"
+        "overflow_check_longlong"
+      ];
       commandline = builtins.concatStringsSep " " (
         [
           "-j$NIX_BUILD_CORES"
@@ -79,8 +79,12 @@ buildPythonPackage rec {
       runHook postCheck
     '';
 
-  passthru.tests = {
-    inherit pygame-ce sage;
+  passthru = {
+    # bulk updater uses wrong tag
+    skipBulkUpdate = true;
+    tests = {
+      inherit pygame-ce sage;
+    };
   };
 
   # Force code regeneration in source distributions
@@ -115,10 +119,10 @@ buildPythonPackage rec {
       attributes. This allows the compiler to generate very efficient C code
       from Cython code.
     '';
-    changelog = "https://github.com/cython/cython/blob/${version}/CHANGES.rst";
+    changelog = "https://github.com/cython/cython/blob/${finalAttrs.src.tag}/CHANGES.rst";
     license = lib.licenses.asl20;
     mainProgram = "cython";
-    maintainers = with lib.maintainers; [ ];
+    maintainers = [ ];
   };
-}
+})
 # TODO: investigate recursive loop when doCheck is true

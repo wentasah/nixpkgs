@@ -7,20 +7,19 @@
   avahi,
 }:
 
-let
-  version = "0.5.2";
-
-in
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "soapyremote";
-  inherit version;
+  version = "0.5.4";
 
   src = fetchFromGitHub {
     owner = "pothosware";
     repo = "SoapyRemote";
-    rev = "soapy-remote-${version}";
-    sha256 = "124sy9v08fm51ds1yzrxspychn34y0rl6y48mzariianazvzmfax";
+    tag = "soapy-remote-${finalAttrs.version}";
+    hash = "sha256-ZXNxXqQeVkq2UMyk5Icy4K1LXxNvr7q+21203Q5K7sA=";
   };
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   nativeBuildInputs = [ cmake ];
   buildInputs = [
@@ -34,12 +33,12 @@ stdenv.mkDerivation {
     lib.optionals stdenv.hostPlatform.isDarwin [ "-include sys/select.h" ]
   );
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/pothosware/SoapyRemote";
     description = "SoapySDR plugin for remote access to SDRs";
-    license = licenses.boost;
-    maintainers = with maintainers; [ markuskowa ];
-    platforms = platforms.unix;
+    license = lib.licenses.boost;
+    maintainers = with lib.maintainers; [ markuskowa ];
+    platforms = lib.platforms.unix;
     mainProgram = "SoapySDRServer";
   };
-}
+})

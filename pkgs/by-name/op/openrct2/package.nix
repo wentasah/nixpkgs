@@ -1,152 +1,269 @@
 {
   lib,
   stdenv,
+  fetchurl,
   fetchFromGitHub,
-
   SDL2,
   cmake,
   curl,
   discord-rpc,
-  duktape,
-  expat,
   flac,
   fontconfig,
   freetype,
-  gbenchmark,
+  gtest,
   icu,
-  jansson,
-  libGLU,
+  innoextract,
+  libGL,
   libiconv,
   libogg,
   libpng,
-  libpthreadstubs,
   libvorbis,
   libzip,
+  makeBinaryWrapper,
   nlohmann_json,
   openssl,
   pkg-config,
-  speexdsp,
+  unzip,
+  versionCheckHook,
+  writableTmpDirAsHomeHook,
   zlib,
+  zstd,
+  # Paths to RCT1 and RCT2 installs can be specified to have them added as a wrapped argument
+  rct1Path ? null,
+  rct2Path ? null,
+  verifyAssets ? true,
+  withDiscordRpc ? false,
 }:
 
-let
-  openrct2-version = "0.4.17";
+stdenv.mkDerivation (finalAttrs: {
+  pname = "openrct2";
+  version = "0.5.8";
 
-  # Those versions MUST match the pinned versions within the CMakeLists.txt
-  # file. The REPLAYS repository from the CMakeLists.txt is not necessary.
-  objects-version = "1.4.11";
-  openmsx-version = "1.6";
-  opensfx-version = "1.0.5";
-  title-sequences-version = "0.4.14";
+  __structuredAttrs = true;
+  strictDeps = true;
 
-  openrct2-src = fetchFromGitHub {
+  src = fetchFromGitHub {
     owner = "OpenRCT2";
     repo = "OpenRCT2";
-    rev = "v${openrct2-version}";
-    hash = "sha256-lyphYKPkS1DQj7OAvswI/zNMUZmvEevvtDar951AXwg=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-/NdnDNqeDpeJro7UDArrRxBysT5kkF6gKfWvXTana1c=";
   };
 
-  objects-src = fetchFromGitHub {
-    owner = "OpenRCT2";
-    repo = "objects";
-    rev = "v${objects-version}";
-    hash = "sha256-V06lh3h3sCKmLat4OWSOmrzpiFlOu8HhaSQSqsfkjds=";
-  };
+  postPatch = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    # MACOS_BUNDLE (to build a .APP) is tied to MACOS_USE_DEPENDENCIES by default.
+    # Decouple the two variables so that we can use resources downloaded from Nix.
+    sed -i \
+      -e 's/^CMAKE_DEPENDENT_OPTION(MACOS_BUNDLE.*/option(MACOS_BUNDLE "Build macOS application bundle (OpenRCT2.app)" ON)/' \
+      -e '/"MACOS_USE_DEPENDENCIES; NOT DISABLE_GUI" OFF)/d' \
+      CMakeLists.txt
+    sed -i '/^if (MACOS_USE_DEPENDENCIES)$/i include(cmake/download.cmake)' CMakeLists.txt
 
-  openmsx-src = fetchFromGitHub {
-    owner = "OpenRCT2";
-    repo = "OpenMusic";
-    rev = "v${openmsx-version}";
-    hash = "sha256-KjWJSB2tdE0ExswVlz0dLXNPhLJ1kI6VZb3vqXQfx8w=";
-  };
+    # Clang 21 on Nixpkgs will provide a broken Foundation module, as of now.
+    # The Apple Obj-C modules requested are not explicitly required, so drop them.
+    substituteInPlace src/{openrct2,openrct2-ui}/CmakeLists.txt \
+        --replace-fail '-x objective-c++ -fmodules' \
+                       '-x objective-c++'
 
-  opensfx-src = fetchFromGitHub {
-    owner = "OpenRCT2";
-    repo = "OpenSoundEffects";
-    rev = "v${opensfx-version}";
-    hash = "sha256-ucADnMLGm36eAo+NiioxEzeMqtu7YbGF9wsydK1mmoE=";
-  };
+    # `fixup_bundle` will inherit mismatched dependencies relative to compilation.
+    # Hence, disable `fixup_bundle` for Darwin builds.
+    substituteInPlace src/openrct2-ui/CMakeLists.txt \
+        --replace-fail 'fixup_bundle(''${CMAKE_BINARY_DIR}/''${MACOS_APP_NAME} \"\" \"\")' \
+                       '# fixup_bundle disabled for Nix builds'
 
-  title-sequences-src = fetchFromGitHub {
-    owner = "OpenRCT2";
-    repo = "title-sequences";
-    rev = "v${title-sequences-version}";
-    hash = "sha256-ier7sBYJjBIvKVxfaCelJPZ+oF9NEshvR2k/X9JpP+0=";
-  };
-in
-stdenv.mkDerivation {
-  pname = "openrct2";
-  version = openrct2-version;
+    # sdl2-compat is the default for SDL2 in Nixpkgs, which has issues on Darwin.
+    # Set OpenGL as the default renderer in Darwin to bypass them.
+    substituteInPlace src/openrct2/config/Config.cpp \
+        --replace-fail 'DrawingEngine::softwareWithHardwareDisplay, Enum_DrawingEngine)' \
+                       'DrawingEngine::openGL, Enum_DrawingEngine)'
 
-  src = openrct2-src;
+    # Wrapping with --rct*-data-path will not work on Darwin for OpenRCT2.app.
+    # This simply sets that data path as the default in source, if defined.
+    ${lib.optionalString (rct1Path != null) ''
+      substituteInPlace src/openrct2/config/Config.cpp \
+          --replace-fail 'GetString("rct1_path", "")' 'GetString("rct1_path", "${rct1Path}")'
+    ''}
+    ${lib.optionalString (rct2Path != null) ''
+      substituteInPlace src/openrct2/config/Config.cpp \
+          --replace-fail 'GetString("rct2_path", "")' 'GetString("rct2_path", "${rct2Path}")'
+    ''}
+  '';
 
   nativeBuildInputs = [
     cmake
     pkg-config
+    unzip
+    makeBinaryWrapper
   ];
 
   buildInputs = [
     SDL2
     curl
-    discord-rpc
-    duktape
-    expat
     flac
     fontconfig
     freetype
-    gbenchmark
     icu
-    jansson
-    libGLU
+    libGL
     libiconv
     libogg
     libpng
-    libpthreadstubs
     libvorbis
     libzip
     nlohmann_json
     openssl
-    speexdsp
     zlib
-  ];
+    zstd
+  ]
+  ++ lib.optional withDiscordRpc discord-rpc;
 
   cmakeFlags = [
-    "-DDOWNLOAD_OBJECTS=OFF"
-    "-DDOWNLOAD_OPENMSX=OFF"
-    "-DDOWNLOAD_OPENSFX=OFF"
-    "-DDOWNLOAD_TITLE_SEQUENCES=OFF"
+    (lib.cmakeBool "DOWNLOAD_OBJECTS" false)
+    (lib.cmakeBool "DOWNLOAD_OPENMUSIC" false)
+    (lib.cmakeBool "DOWNLOAD_OPENSFX" false)
+    (lib.cmakeBool "DOWNLOAD_TITLE_SEQUENCES" false)
+    (lib.cmakeBool "DOWNLOAD_REPLAYS" false)
+    (lib.cmakeBool "WITH_TESTS" finalAttrs.doCheck)
+    (lib.cmakeBool "DISABLE_DISCORD_RPC" (!withDiscordRpc))
+    (lib.cmakeBool "DISABLE_VERSION_CHECKER" true)
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    (lib.cmakeBool "MACOS_USE_DEPENDENCIES" false)
+    (lib.cmakeBool "MACOS_BUNDLE" true)
   ];
-
-  postUnpack = ''
-    mkdir -p $sourceRoot/data/assetpack
-
-    cp -r ${objects-src}         $sourceRoot/data/object
-    cp -r ${openmsx-src}         $sourceRoot/data/assetpack/openrct2.music.alternative.parkap
-    cp -r ${opensfx-src}         $sourceRoot/data/assetpack/openrct2.sound.parkap
-    cp -r ${title-sequences-src} $sourceRoot/data/sequence
-  '';
 
   preConfigure =
     # Verify that the correct version of each third party repository is used.
-    (
-      let
-        versionCheck = cmakeKey: version: ''
-          grep -q '^set(${cmakeKey}_VERSION "${version}")$' CMakeLists.txt \
-            || (echo "${cmakeKey} differs from expected version!"; exit 1)
-        '';
-      in
-      (versionCheck "OBJECTS" objects-version)
-      + (versionCheck "OPENMSX" openmsx-version)
-      + (versionCheck "OPENSFX" opensfx-version)
-      + (versionCheck "TITLE_SEQUENCE" title-sequences-version)
+    lib.optionalString verifyAssets (
+      lib.concatStringsSep "\n" (
+        lib.mapAttrsToList (assetName: asset: ''
+          grep -qF '"${asset.url}"' assets.json \
+            || (echo "${assetName} differs from expected version!"; exit 1)
+        '') finalAttrs.assets
+      )
     );
 
-  meta = with lib; {
-    description = "Open source re-implementation of RollerCoaster Tycoon 2 (original game required)";
-    homepage = "https://openrct2.io/";
-    downloadPage = "https://github.com/OpenRCT2/OpenRCT2/releases";
-    license = licenses.gpl3Only;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ oxzi ];
+  doCheck = stdenv.hostPlatform.isLinux;
+  nativeCheckInputs = [
+    writableTmpDirAsHomeHook
+  ];
+  checkInputs = [
+    gtest
+  ];
+  preCheck = ''
+    mkdir -p data testdata/replays
+    cp -r ../data/. *.dat data/
+    unzip -q -o ${finalAttrs.assets.replays} -d testdata/replays
+  '';
+  postCheck = ''
+    rm -r data testdata/replays
+  '';
+  enableParallelChecking = false;
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [
+    versionCheckHook
+  ];
+
+  postInstall =
+    if stdenv.hostPlatform.isDarwin then
+      ''
+        mkdir -p $out/{Applications,bin,share}
+        cp -R OpenRCT2.app $out/Applications/
+        makeBinaryWrapper $out/Applications/OpenRCT2.app/Contents/MacOS/openrct2 $out/bin/openrct2
+        cp openrct2-cli $out/bin/openrct2-cli
+        ln -s $out/Applications/OpenRCT2.app/Contents/Resources $out/share/openrct2
+      ''
+    else
+      ''
+        rm -r $out/lib
+
+        wrapProgram $out/bin/openrct2 \
+          --suffix PATH : ${lib.makeBinPath [ innoextract ]} \
+          ${
+            lib.optionalString (
+              rct1Path != null
+            ) "--add-flag ${lib.escapeShellArg "--rct1-data-path=${rct1Path}"}"
+          } \
+          ${lib.optionalString (
+            rct2Path != null
+          ) "--add-flag ${lib.escapeShellArg "--rct2-data-path=${rct2Path}"}"}
+      '';
+
+  assets = {
+    objects = fetchurl {
+      url = "https://github.com/OpenRCT2/objects/releases/download/v${finalAttrs.objectsVersion}/objects.zip";
+      hash = "sha256-MlKlVjTblA68od9sjh8061N4TXfY7ZnWaPRhMZZUDE8=";
+    };
+    openmusic = fetchurl {
+      url = "https://github.com/OpenRCT2/OpenMusic/releases/download/v${finalAttrs.openmusicVersion}/openmusic.zip";
+      hash = "sha256-mUs1DTsYDuHLlhn+J/frrjoaUjKEDEvUeonzP6id4aE=";
+    };
+    opensfx = fetchurl {
+      url = "https://github.com/OpenRCT2/OpenSoundEffects/releases/download/v${finalAttrs.opensfxVersion}/opensound.zip";
+      hash = "sha256-BrkPPhnCFnUt9EHVUbJqnj4bp3Vb3SECUEtzv5k2CL4=";
+    };
+    replays = fetchurl {
+      url = "https://github.com/OpenRCT2/replays/releases/download/v${finalAttrs.replaysVersion}/replays.zip";
+      hash = "sha256-uizF4O8ASZQHCpz/ylqfB2MJOsmTt7qNB3fBIHd44Xc=";
+    };
+    title-sequences = fetchurl {
+      url = "https://github.com/OpenRCT2/title-sequences/releases/download/v${finalAttrs.titleSequencesVersion}/title-sequences.zip";
+      hash = "sha256-N6womFuvGDuuJ69ycQYTWV9oPcJIksBZiftr/QFr210=";
+    };
   };
-}
+
+  objectsVersion = "1.8.1";
+  openmusicVersion = "1.6.1";
+  opensfxVersion = "1.0.6";
+  replaysVersion = "0.0.99";
+  titleSequencesVersion = "0.5.6";
+
+  postUnpack = ''
+    export OPENRCT2_ASSETS_DIR=$sourceRoot/${if stdenv.hostPlatform.isDarwin then "build" else "data"}
+    mkdir -p $OPENRCT2_ASSETS_DIR/{object,sequence}
+    unzip -o ${finalAttrs.assets.objects} -d $OPENRCT2_ASSETS_DIR/object
+    unzip -o ${finalAttrs.assets.openmusic} -d $OPENRCT2_ASSETS_DIR
+    unzip -o ${finalAttrs.assets.opensfx} -d $OPENRCT2_ASSETS_DIR
+    unzip -o ${finalAttrs.assets.title-sequences} -d $OPENRCT2_ASSETS_DIR/sequence
+  ''
+  + lib.optionalString stdenv.hostPlatform.isDarwin ''
+    printf '%s' "${finalAttrs.assets.objects.url}" > $sourceRoot/build/object/objects.zip.zipversion
+    printf '%s' "${finalAttrs.assets.title-sequences.url}" > $sourceRoot/build/sequence/title-sequences.zip.zipversion
+    printf '%s' "${finalAttrs.assets.opensfx.url}" > $sourceRoot/build/opensound.zip.zipversion
+    printf '%s' "${finalAttrs.assets.openmusic.url}" > $sourceRoot/build/openmusic.zip.zipversion
+  '';
+
+  passthru.updateScript = ./update.sh;
+
+  meta = {
+    description = "Open source re-implementation of RollerCoaster Tycoon 2";
+    longDescription = ''
+      OpenRCT2 is an open source re-implementation of RollerCoaster Tycoon 2, a
+      construction and management simulation video game that simulates amusement
+      park management.
+
+      The original RCT2 game data is required to play.
+
+      The path to an existing RCT1 or RCT2 installation can be provided at
+      build time via the rct1Path and rct2Path arguments respectively:
+
+        openrct2.override {
+          rct1Path = "/path/to/rct1";
+          rct2Path = "/path/to/rct2";
+        };
+
+      Alternatively, if no paths are provided, the game will prompt for the
+      RCT2 data on first launch. For RCT1, you will then need to go to
+      the game settings and specify the path to the data directory.
+    '';
+    homepage = "https://openrct2.io";
+    changelog = "https://github.com/OpenRCT2/OpenRCT2/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [
+      keenanweaver
+      kylerisse
+      schrobingus
+    ];
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    mainProgram = "openrct2";
+    downloadPage = "https://github.com/OpenRCT2/OpenRCT2/releases";
+  };
+})

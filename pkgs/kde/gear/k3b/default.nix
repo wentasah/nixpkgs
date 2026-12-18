@@ -19,7 +19,6 @@
   libdvdcss,
   normalize,
   sox,
-  transcode,
   vcdimager,
 }:
 mkKdeDerivation {
@@ -43,7 +42,10 @@ mkKdeDerivation {
   ];
 
   qtWrapperArgs = [
-    "--prefix PATH : ${
+    "--prefix"
+    "PATH"
+    ":"
+    "/run/wrappers/bin:${
       lib.makeBinPath [
         cdrdao
         cdrtools
@@ -51,19 +53,19 @@ mkKdeDerivation {
         libburn
         normalize
         sox
-        transcode
         vcdimager
         flac
       ]
     }"
 
     # FIXME: this should really be done with patchelf --add-rpath, but it breaks the binary somehow
-    "--prefix LD_LIBRARY_PATH : ${
-      lib.makeLibraryPath [
-        cdparanoia
-        libdvdcss
-      ]
-    }"
+    "--prefix"
+    "LD_LIBRARY_PATH"
+    ":"
+    (lib.makeLibraryPath [
+      cdparanoia
+      libdvdcss
+    ])
   ];
 
   meta.mainProgram = "k3b";

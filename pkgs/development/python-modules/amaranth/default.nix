@@ -1,14 +1,11 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
   pdm-backend,
   jschon,
   pyvcd,
   jinja2,
-  importlib-resources,
-  importlib-metadata,
   git,
 
   # for tests
@@ -18,37 +15,32 @@
   yosys,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "amaranth";
-  format = "pyproject";
-  version = "0.5.4";
-  disabled = pythonOlder "3.8";
+  version = "0.5.10";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "amaranth-lang";
     repo = "amaranth";
-    tag = "v${version}";
-    hash = "sha256-e4htbNq6OCy8ZTS1UnucbU987reukP4J1CbWhT39K6E=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AJmZBDMTGAq2i6xWpFoLjijJ+nycgJvTdNDrudjd/v0=";
   };
 
   postPatch = ''
     substituteInPlace pyproject.toml \
-      --replace-fail \
-        "pdm-backend~=2.3.0" \
-        "pdm-backend>=2.3.0"
+      --replace-fail "pdm-backend~=2.3.0" "pdm-backend>=2.3.0"
   '';
 
   nativeBuildInputs = [ git ];
+
   build-system = [ pdm-backend ];
 
-  dependencies =
-    [
-      jschon
-      jinja2
-      pyvcd
-    ]
-    ++ lib.optional (pythonOlder "3.9") importlib-resources
-    ++ lib.optional (pythonOlder "3.8") importlib-metadata;
+  dependencies = [
+    jschon
+    jinja2
+    pyvcd
+  ];
 
   nativeCheckInputs = [
     pytestCheckHook
@@ -59,14 +51,33 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "amaranth" ];
 
-  meta = with lib; {
+  disabledTests = [
+    "verilog"
+    "test_reversible"
+    "test_distance"
+  ];
+
+  disabledTestPaths = [
+    # Subprocesses
+    "tests/test_examples.py"
+    # Verification failures
+    "tests/test_lib_fifo.py"
+  ];
+
+  pythonRelaxDeps = [
+    # pyvcd<0.5,>=0.2.2 not satisfied by version 0.5.0
+    "pyvcd"
+  ];
+
+  meta = {
     description = "Modern hardware definition language and toolchain based on Python";
-    mainProgram = "amaranth-rpc";
     homepage = "https://amaranth-lang.org/docs/amaranth";
-    license = licenses.bsd2;
-    maintainers = with maintainers; [
+    changelog = "https://github.com/amaranth-lang/amaranth/blob/${finalAttrs.src.tag}/docs/changes.rst";
+    license = lib.licenses.bsd2;
+    maintainers = with lib.maintainers; [
       thoughtpolice
       pbsds
     ];
+    mainProgram = "amaranth-rpc";
   };
-}
+})

@@ -10,11 +10,11 @@
 
 stdenvNoCC.mkDerivation rec {
   pname = "camunda-modeler";
-  version = "5.30.0";
+  version = "5.54.0";
 
   src = fetchurl {
     url = "https://github.com/camunda/camunda-modeler/releases/download/v${version}/camunda-modeler-${version}-linux-x64.tar.gz";
-    hash = "sha256-zv4gry/PcudNDSUNmnhB1nrGoKI1D3pswoXpHqouQAw=";
+    hash = "sha256-vrDjwpLgepLXDoMR8knK/TSCnua7AUbIXlmME7tr7vg=";
   };
   sourceRoot = "camunda-modeler-${version}-linux-x64";
 
@@ -73,11 +73,14 @@ stdenvNoCC.mkDerivation rec {
     })
   ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/camunda/camunda-modeler";
-    description = "An integrated modeling solution for BPMN, DMN and Forms based on bpmn.io";
-    maintainers = teams.wdz.members;
-    license = licenses.mit;
+    description = "Integrated modeling solution for BPMN, DMN and Forms based on bpmn.io";
+    maintainers = with lib.maintainers; [
+      vringar
+      johannwagner
+    ];
+    license = lib.licenses.mit;
     inherit (electron.meta) platforms;
     mainProgram = "camunda-modeler";
   };

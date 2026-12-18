@@ -5,18 +5,27 @@
   autoreconfHook,
   bison,
   flex,
+  expect,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
-  version = "2.4.3";
+stdenv.mkDerivation (finalAttrs: {
+  version = "2.6.0";
   pname = "sshguard";
 
   src = fetchurl {
-    url = "mirror://sourceforge/sshguard/${pname}-${version}.tar.gz";
-    sha256 = "sha256-ZAKd7/bekP3u+x9JfUFPDkBFB2aTqR2hpw63WV6X7+s=";
+    url = "mirror://sourceforge/sshguard/sshguard-${finalAttrs.version}.tar.gz";
+    hash = "sha256-F89E4pznhTvS3xQleFlHoJftodT4f/sDqS1MmLrkZU0=";
   };
 
   doCheck = true;
+
+  nativeCheckInputs = [ expect ];
+
+  # The tests are expect scripts with a /usr/bin/env shebang
+  preCheck = ''
+    patchShebangs src
+  '';
 
   nativeBuildInputs = [
     autoreconfHook
@@ -26,7 +35,9 @@ stdenv.mkDerivation rec {
 
   configureFlags = [ "--sysconfdir=/etc" ];
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Protects hosts from brute-force attacks";
     mainProgram = "sshguard";
     longDescription = ''
@@ -34,8 +45,9 @@ stdenv.mkDerivation rec {
       If an attack, such as several login failures within a few seconds, is detected, the offending IP is blocked.
     '';
     homepage = "https://sshguard.net";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ sargon ];
-    platforms = with platforms; linux ++ darwin ++ freebsd ++ netbsd ++ openbsd;
+    changelog = "https://bitbucket.org/sshguard/sshguard/src/v${finalAttrs.version}/CHANGELOG.rst";
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ kamadorueda ];
+    platforms = with lib.platforms; linux ++ darwin ++ freebsd ++ netbsd ++ openbsd;
   };
-}
+})

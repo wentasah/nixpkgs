@@ -5,29 +5,29 @@
   nixosTests,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "nvmetcfg";
-  version = "0.1.0";
+  version = "0.2.0";
 
   src = fetchFromGitHub {
     owner = "vifino";
     repo = "nvmetcfg";
-    rev = "v${version}";
-    hash = "sha256-LoQTcHM6czzQ5ZwXcklFXf/7WlRsoJTF61UhQ56aleQ=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-u8V+mhVegv9X7LDRXfC9IVTBLh+96oLRzmsIuTJu6PI=";
   };
 
-  cargoHash = "sha256-yZ4UAx95f/cjeObBtzpiYtwDjgOgkKnD64yGe6ouVGw=";
+  cargoHash = "sha256-h45DRNUw6LfVvEB848oab++r0gP+gzuvneh1XjVtpgM=";
 
   passthru.tests = {
     inherit (nixosTests) nvmetcfg;
   };
 
-  meta = with lib; {
+  meta = {
     description = "NVMe-oF Target Configuration Utility for Linux";
     homepage = "https://github.com/vifino/nvmetcfg";
-    license = licenses.isc;
-    maintainers = with maintainers; [ nickcao ];
+    license = lib.licenses.isc;
+    maintainers = with lib.maintainers; [ nickcao ];
     mainProgram = "nvmetcfg";
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
-}
+})

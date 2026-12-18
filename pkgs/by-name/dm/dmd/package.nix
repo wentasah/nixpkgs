@@ -1,5 +1,5 @@
 import ./generic.nix {
-  version = "2.109.1";
-  dmdHash = "sha256-3nCDPZnb4eQZmhYYxcH6qOmsP8or0KYuzAa5g/C9xdU=";
-  phobosHash = "sha256-73I0k7tCBwe5tl4K6uMs3/nT2JTZ2SppFYzmokS4W5Y=";
+  version = "2.114.0";
+  dmdHash = "sha256-9KsjjgQCBfmYAeAr6s5mnCe292YS0BS82m2ysllJXmc=";
+  phobosHash = "sha256-0UEb/fKNijE5/naWt1HrMSEFkyWB4N+evsuEVj19AJk=";
 }

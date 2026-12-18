@@ -2,13 +2,14 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
+  nix-update-script,
   pytestCheckHook,
   setuptools,
   scipy,
   pandas,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage {
 
   pname = "gower";
   version = "0.1.2";
@@ -38,10 +39,12 @@ buildPythonPackage rec {
     pytestCheckHook
   ];
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
+
+  meta = {
     description = "Gower's distance calculation in Python";
     homepage = "https://github.com/wwwjk366/gower";
-    license = licenses.mit;
-    maintainers = with maintainers; [ b-rodrigues ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ b-rodrigues ];
   };
 }

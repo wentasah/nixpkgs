@@ -1,27 +1,25 @@
 {
   lib,
   stdenv,
-  fetchgit,
+  fetchFromGitLab,
   autoreconfHook,
   glib,
   gst_all_1,
   libtool,
   pkg-config,
   which,
+  gitUpdater,
 }:
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "v4l2-relayd";
-  version = "0.1.3";
+  version = "0.2.0";
 
-  src = fetchgit {
-    url = "https://git.launchpad.net/v4l2-relayd";
-    tag = "upstream/${version}";
-    hash = "sha256-oU6naDFZ0PQVHZ3brANfMULDqYMYxeJN+MCUCvN/DpU=";
+  src = fetchFromGitLab {
+    owner = "vicamo";
+    repo = "v4l2-relayd";
+    tag = "upstream/${finalAttrs.version}";
+    hash = "sha256-kgCVuUvgS7yXEh7DRcZUI0gfuHKwLgUS+FDxR8u//U0=";
   };
-
-  patches = [
-    ./upstream-v4l2loopback-compatibility.patch
-  ];
 
   nativeBuildInputs = [
     autoreconfHook
@@ -38,12 +36,16 @@ stdenv.mkDerivation rec {
 
   preConfigure = "./autogen.sh --prefix=$out";
 
-  meta = with lib; {
+  passthru.updateScript = gitUpdater {
+    rev-prefix = "upstream/";
+  };
+
+  meta = {
     description = "Streaming relay for v4l2loopback using GStreamer";
     mainProgram = "v4l2-relayd";
-    homepage = "https://git.launchpad.net/v4l2-relayd";
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [ betaboon ];
-    platforms = [ "x86_64-linux" ];
+    homepage = "https://gitlab.com/vicamo/v4l2-relayd";
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [ betaboon ];
+    platforms = lib.platforms.linux;
   };
-}
+})

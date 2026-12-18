@@ -2,40 +2,66 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  cmake,
+  gettext,
   kissfft,
   miniaudio,
+  ninja,
   pkg-config,
   python3Packages,
   gobject-introspection,
+  chromaprint,
   flac,
   game-music-emu,
   gtk3,
-  libappindicator,
+  libayatana-appindicator,
   libnotify,
   libopenmpt,
   librsvg,
   libsamplerate,
   libvorbis,
+  libxcursor,
   mpg123,
   opusfile,
   pango,
   pipewire,
+  sdl3,
   wavpack,
   ffmpeg,
   pulseaudio,
+  rustPlatform,
   withDiscordRPC ? true,
 }:
-
-stdenv.mkDerivation (finalAttrs: {
-  pname = "tauon";
-  version = "7.8.3";
-
+let
+  version = "14.0.0";
   src = fetchFromGitHub {
     owner = "Taiko2k";
     repo = "Tauon";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-A7JRJ0Eh0ynuwPYZFLEeqWLf6OKdN59jM2vozdpSZC8=";
+    tag = "v${version}";
+    hash = "sha256-IKPNXKVI1hDrl3uJEBqYu2HU4YewaP1L0tJ6bup3YG8=";
   };
+
+  lrclib-solver = rustPlatform.buildRustPackage {
+    pname = "lrclib-solver";
+    inherit version;
+    src = "${src}/src/lrclib-solver";
+    cargoHash = "sha256-uNEf0d462W9mJHGLeAE/aLjpyzKT5orKZ7BYQ+53msY=";
+
+    meta = {
+      mainProgram = "lrclib-solver";
+      license = lib.licenses.gpl3;
+      maintainers = with lib.maintainers; [
+        jansol
+        alfarel
+      ];
+      platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    };
+  };
+in
+python3Packages.buildPythonApplication {
+  pname = "tauon";
+  pyproject = true;
+  inherit version src;
 
   postUnpack = ''
     rmdir source/src/phazor/kissfft
@@ -45,39 +71,34 @@ stdenv.mkDerivation (finalAttrs: {
     ln -s ${miniaudio.src} source/src/phazor/miniaudio
   '';
 
-  postPatch = ''
-    substituteInPlace tauon.py \
-      --replace-fail 'install_mode = False' 'install_mode = True' \
-      --replace-fail 'install_directory = os.path.dirname(os.path.abspath(__file__))' 'install_directory = "${placeholder "out"}/share/tauon"'
+  pythonRemoveDeps = [
+    # Not present when withDiscordRPC is disabled.
+    "pypresence"
+  ];
 
-    substituteInPlace t_modules/t_main.py \
-      --replace-fail 'install_mode = False' 'install_mode = True' \
-      --replace-fail 'libopenmpt.so' '${lib.getLib libopenmpt}/lib/libopenmpt.so'
+  # scikit-build-core owns the CMake configure/build lifecycle for the wheel.
+  dontUseCmakeConfigure = true;
 
-    substituteInPlace t_modules/t_phazor.py \
-      --replace-fail 'lib/libphazor' '../../lib/libphazor'
-
-    substituteInPlace compile-phazor*.sh --replace-fail 'gcc' '${stdenv.cc.targetPrefix}cc'
-
-    substituteInPlace extra/tauonmb.desktop --replace-fail 'Exec=/opt/tauon-music-box/tauonmb.sh' 'Exec=${placeholder "out"}/bin/tauon'
-  '';
-
-  postBuild = ''
-    bash ./compile-phazor.sh
-    bash ./compile-phazor-pipewire.sh
-  '';
+  # tauon is a C++ binary embedding Python, so wrapPythonPrograms ignores it.
+  dontWrapPythonPrograms = true;
 
   nativeBuildInputs = [
+    cmake
+    gettext
+    ninja
     pkg-config
     python3Packages.wrapPython
     gobject-introspection
+  ];
+
+  build-system = with python3Packages; [
+    scikit-build-core
   ];
 
   buildInputs = [
     flac
     game-music-emu
     gtk3
-    libappindicator
     libnotify
     libopenmpt
     librsvg
@@ -86,67 +107,99 @@ stdenv.mkDerivation (finalAttrs: {
     mpg123
     opusfile
     pango
-    pipewire
+    sdl3
     wavpack
-  ];
+  ]
+  ++ lib.optional stdenv.hostPlatform.isLinux pipewire;
 
   pythonPath =
     with python3Packages;
     [
       beautifulsoup4
-      dbus-python
-      unidecode
+      colored-traceback
       jxlpy
       musicbrainzngs
       mutagen
       natsort
+      opencc
       pillow
       plexapi
       pycairo
       pychromecast
-      pylast
       pygobject3
-      pysdl2
+      pylast
+      pyopengl
+      rapidfuzz
       requests
       send2trash
       setproctitle
+      tidalapi
+      unidecode
+      zeroconf
     ]
     ++ lib.optional withDiscordRPC pypresence
-    ++ lib.optional stdenv.hostPlatform.isLinux pulsectl;
+    ++ lib.optional stdenv.hostPlatform.isLinux dbus-python;
 
   makeWrapperArgs = [
-    "--prefix PATH : ${lib.makeBinPath [ ffmpeg ]}"
-    "--prefix LD_LIBRARY_PATH : ${
-      lib.makeLibraryPath [
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [ ffmpeg ])
+    "--prefix"
+    "LD_LIBRARY_PATH"
+    ":"
+    (lib.makeLibraryPath (
+      [
+        chromaprint
         game-music-emu
+        libopenmpt
         pulseaudio
       ]
-    }"
-    "--prefix PYTHONPATH : $out/share/tauon"
-    "--set GI_TYPELIB_PATH $GI_TYPELIB_PATH"
+      ++ lib.optionals stdenv.hostPlatform.isLinux [
+        libayatana-appindicator
+        libxcursor
+      ]
+    ))
   ];
 
-  installPhase = ''
-    install -Dm755 tauon.py $out/bin/tauon
-    mkdir -p $out/share/tauon
-    cp -r lib $out
-    cp -r assets input.txt t_modules theme templates $out/share/tauon
-
-    wrapPythonPrograms
-
-    mkdir -p $out/share/applications
-    install -Dm755 extra/tauonmb.desktop $out/share/applications/tauonmb.desktop
-    mkdir -p $out/share/icons/hicolor/scalable/apps
-    install -Dm644 extra/tauonmb{,-symbolic}.svg $out/share/icons/hicolor/scalable/apps
+  postFixup = ''
+    buildPythonPath "$out ''${pythonPath[*]}"
+    wrapProgram $out/bin/tauon \
+      --prefix PATH : "$program_PATH" \
+      --prefix PYTHONPATH : "$program_PYTHONPATH" \
+      --set PYTHONNOUSERSITE "true" \
+      --set GI_TYPELIB_PATH "$GI_TYPELIB_PATH" \
+      ''${makeWrapperArgs[@]}
   '';
 
-  meta = with lib; {
+  postInstall = ''
+    mkdir -p $out/share/applications
+    install -Dm755 extra/tauonmb.desktop $out/share/applications/tauonmb.desktop
+
+    mkdir -p $out/share/metainfo
+    install -Dm644 extra/com.github.taiko2k.tauonmb.metainfo.xml -t $out/share/metainfo
+    # desktop-id launchable tag must match the desktop file path in share/applications.
+    # https://www.freedesktop.org/software/appstream/docs/chap-Metadata.html#tag-launchable
+    substituteInPlace $out/share/metainfo/com.github.taiko2k.tauonmb.metainfo.xml --replace-fail com.github.taiko2k.tauonmb.desktop tauonmb.desktop
+
+    mkdir -p $out/share/icons/hicolor/scalable/apps
+    install -Dm644 extra/tauonmb{,-symbolic}.svg $out/share/icons/hicolor/scalable/apps
+
+    ln -s ${lib.getExe lrclib-solver} $out/${python3Packages.python.sitePackages}/tauon/lrclib-solver
+  '';
+
+  passthru = { inherit lrclib-solver; };
+
+  meta = {
     description = "Linux desktop music player from the future";
     mainProgram = "tauon";
     homepage = "https://tauonmusicbox.rocks/";
-    changelog = "https://github.com/Taiko2k/TauonMusicBox/releases/tag/v${finalAttrs.version}";
-    license = licenses.gpl3;
-    maintainers = with maintainers; [ jansol ];
-    platforms = platforms.linux ++ platforms.darwin;
+    changelog = "https://github.com/Taiko2k/Tauon/releases/tag/v${version}";
+    license = lib.licenses.gpl3;
+    maintainers = with lib.maintainers; [
+      jansol
+      alfarel
+    ];
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-})
+}

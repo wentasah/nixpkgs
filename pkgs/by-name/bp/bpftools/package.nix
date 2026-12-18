@@ -2,11 +2,11 @@
   lib,
   stdenv,
   linuxHeaders,
+  buildPackages,
   libopcodes,
-  libopcodes_2_38,
   libbfd,
-  libbfd_2_38,
   elfutils,
+  openssl,
   readline,
   zlib,
   python3,
@@ -14,7 +14,7 @@
   flex,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "bpftools";
 
   inherit (linuxHeaders) version src;
@@ -22,33 +22,30 @@ stdenv.mkDerivation rec {
   separateDebugInfo = true;
 
   patches = [
-    # fix unknown type name '__vector128' on ppc64le
-    ./include-asm-types-for-ppc64le.patch
+    # fix unknown type name '__vector128' on powerpc64*
+    # https://www.spinics.net/lists/bpf/msg28613.html
+    ./include-asm-types-for-powerpc64.patch
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isAarch64 [
+    # Fix unknown type name `__u128` on aarch64, analogous to
+    # https://github.com/libbpf/libbpf/commit/f90a9c487d7542d91fa584b83b6a624a4fbeb341
+    ./add-128-bit-integer-types-for-aarch64.patch
   ];
 
+  depsBuildBuild = [ buildPackages.stdenv.cc ];
   nativeBuildInputs = [
     python3
     bison
     flex
   ];
-  buildInputs =
-    (
-      if (lib.versionAtLeast version "5.20") then
-        [
-          libopcodes
-          libbfd
-        ]
-      else
-        [
-          libopcodes_2_38
-          libbfd_2_38
-        ]
-    )
-    ++ [
-      elfutils
-      zlib
-      readline
-    ];
+  buildInputs = [
+    libopcodes
+    libbfd
+    elfutils
+    zlib
+    openssl
+    readline
+  ];
 
   preConfigure = ''
     patchShebangs scripts/bpf_doc.py
@@ -66,20 +63,23 @@ stdenv.mkDerivation rec {
     "bpf_dbg"
   ];
 
+  # needed for cross to riscv64
+  makeFlags = [ "ARCH=${stdenv.hostPlatform.linuxArch}" ];
+
   installPhase = ''
     make -C bpftool install
     install -Dm755 -t $out/bin bpf_asm
     install -Dm755 -t $out/bin bpf_dbg
   '';
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/libbpf/bpftool";
     description = "Debugging/program analysis tools for the eBPF subsystem";
     license = [
-      licenses.gpl2Only
-      licenses.bsd2
+      lib.licenses.gpl2Only
+      lib.licenses.bsd2
     ];
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ thoughtpolice ];
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [ thoughtpolice ];
   };
-}
+})

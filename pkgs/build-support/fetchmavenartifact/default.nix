@@ -31,6 +31,9 @@ args@{
   # and `urls` can be specified, not both.
   url ? "",
   urls ? [ ],
+  # Metadata
+  meta ? { },
+  passthru ? { },
   # The rest of the arguments are just forwarded to `fetchurl`.
   ...
 }:
@@ -64,13 +67,15 @@ let
     else
       map mkJarUrl repos;
   jar = fetchurl (
-    builtins.removeAttrs args [
+    removeAttrs args [
       "groupId"
       "artifactId"
       "version"
       "classifier"
       "repos"
       "url"
+      "meta"
+      "passthru"
     ]
     // {
       urls = urls_;
@@ -79,8 +84,12 @@ let
   );
 in
 stdenv.mkDerivation {
-  inherit pname version;
+  inherit pname version meta;
   dontUnpack = true;
+
+  strictDeps = true;
+  __structuredAttrs = true;
+
   # By moving the jar to $out/share/java we make it discoverable by java
   # packages packages that mention this derivation in their buildInputs.
   installPhase = ''
@@ -89,5 +98,8 @@ stdenv.mkDerivation {
   '';
   # We also add a `jar` attribute that can be used to easily obtain the path
   # to the downloaded jar file.
-  passthru.jar = jar;
+  passthru = {
+    inherit jar;
+  }
+  // passthru;
 }

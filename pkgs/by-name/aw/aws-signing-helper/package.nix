@@ -4,17 +4,17 @@
   lib,
   bash,
 }:
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "aws-signing-helper";
-  version = "1.4.0";
+  version = "1.8.6";
 
   src = fetchFromGitHub {
     owner = "aws";
     repo = "rolesanywhere-credential-helper";
-    rev = "v${version}";
-    hash = "sha256-CIUhO+5gMIknB3NwYwaBbtZEkW2x/U2Bi9Qbqn9bLuc=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-agO/Kj2gZa3zECHK1mN+GlGi47f6b7oBeifwm1WAst0=";
   };
-  vendorHash = "sha256-QKKgBIocJoGbfs78PxNBLBi4KTDPtSuhzvsb6OBhNWQ=";
+  vendorHash = "sha256-55S1fSaG+O2FKVS18ibOdWjbAyvFZ9M0a/S4xEqTn34=";
 
   checkPhase = ''
     runHook preCheck
@@ -30,9 +30,9 @@ buildGoModule rec {
   meta = {
     description = "AWS Signing Helper for IAM Roles Anywhere";
     homepage = "https://github.com/aws/rolesanywhere-credential-helper";
-    changelog = "https://github.com/aws/rolesanywhere-credential-helper/releases/tag/v${version}";
+    changelog = "https://github.com/aws/rolesanywhere-credential-helper/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.asl20;
     mainProgram = "aws_signing_helper";
     maintainers = with lib.maintainers; [ pandanz ];
   };
-}
+})

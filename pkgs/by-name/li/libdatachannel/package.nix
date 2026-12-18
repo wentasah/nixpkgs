@@ -12,15 +12,15 @@
   usrsctp,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "libdatachannel";
-  version = "0.22.3";
+  version = "0.25.0";
 
   src = fetchFromGitHub {
     owner = "paullouisageneau";
     repo = "libdatachannel";
-    rev = "v${version}";
-    hash = "sha256-hGqqHMBC0dSF4J2SNjFTNen0iIUEvENcdLWPM3/X2xM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-DIxQ/734zcLiZr435m326vhKXd1/ivbXPX8zzIO72N8=";
   };
 
   outputs = [
@@ -56,11 +56,14 @@ stdenv.mkDerivation rec {
       --replace-fail "\''${_IMPORT_PREFIX}/include" "$dev/include"
   '';
 
-  meta = with lib; {
+  meta = {
     description = "C/C++ WebRTC network library featuring Data Channels, Media Transport, and WebSockets";
     homepage = "https://libdatachannel.org/";
-    license = with licenses; [ mpl20 ];
-    maintainers = with maintainers; [ erdnaxe ];
-    platforms = platforms.linux ++ platforms.darwin;
+    license = lib.licenses.mpl20;
+    maintainers = with lib.maintainers; [
+      erdnaxe
+      joturk
+    ];
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})

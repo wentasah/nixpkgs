@@ -7,9 +7,9 @@
   qtdeclarative,
 }:
 
-mkDerivation rec {
+mkDerivation {
   pname = "qtfeedback";
-  version = "unstable-2018-09-03";
+  version = "5.0.0-beta1-unstable-2018-03-29";
 
   outputs = [
     "out"
@@ -20,7 +20,7 @@ mkDerivation rec {
     owner = "qt";
     repo = "qtfeedback";
     rev = "a14bd0bb1373cde86e09e3619fb9dc70f34c71f2";
-    sha256 = "0kiiffvriagql1cark6g1qxy7l9c3q3s13cx3s2plbz19nlnikj7";
+    hash = "sha256-R85oqU3hL3qFHp2NoAceLNHjOw7PzKxYoPipmLdzMU4=";
   };
 
   nativeBuildInputs = [
@@ -42,14 +42,16 @@ mkDerivation rec {
       -exec sed -i -e '/^QMAKE_PRL_BUILD_DIR/d' {} \;
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Qt Tactile Feedback";
     homepage = "https://github.com/qt/qtfeedback";
-    license = with licenses; [
-      lgpl3Only # or
-      gpl2Plus
-    ];
-    maintainers = with maintainers; [
+    license =
+      with lib.licenses;
+      OR [
+        lgpl3Only
+        gpl2Plus
+      ];
+    maintainers = with lib.maintainers; [
       dotlambda
       OPNA2608
     ];

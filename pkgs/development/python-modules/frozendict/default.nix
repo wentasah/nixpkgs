@@ -4,21 +4,18 @@
   fetchFromGitHub,
   setuptools,
   pytestCheckHook,
-  pythonOlder,
 }:
 
 buildPythonPackage rec {
   pname = "frozendict";
-  version = "2.4.6";
+  version = "2.5.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.6";
 
   src = fetchFromGitHub {
     owner = "Marco-Sulla";
     repo = "python-frozendict";
     tag = "v${version}";
-    hash = "sha256-cdKI0wIr0w6seV12cigqyJL6PSkLVzwVxASUB8n7lFY=";
+    hash = "sha256-oYrIhRh1E9EHzY2lyT1aIxO6JrAqtuZJt0GmqMolOH0=";
   };
 
   # build C version if it exists
@@ -39,11 +36,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "frozendict" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module for immutable dictionary";
     homepage = "https://github.com/Marco-Sulla/python-frozendict";
     changelog = "https://github.com/Marco-Sulla/python-frozendict/releases/tag/v${version}";
-    license = licenses.lgpl3Only;
-    maintainers = with maintainers; [ pbsds ];
+    license = lib.licenses.lgpl3Only;
+    maintainers = with lib.maintainers; [ pbsds ];
   };
 }

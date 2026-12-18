@@ -11,15 +11,15 @@
   withAdms ? false,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "qucsator-rf";
-  version = "1.0.3";
+  version = "1.0.8";
 
   src = fetchFromGitHub {
     owner = "ra3xdh";
     repo = "qucsator_rf";
-    rev = version;
-    hash = "sha256-IvB4CTvK6x4wwUXMoXIqBku1Hh9em6ITTpwFllYsTEg=";
+    rev = finalAttrs.version;
+    hash = "sha256-ebgCoIHp4SzpEzF2dKxB66wbA6XDNdQArAsps2zxHS0=";
   };
 
   # Upstream forces NO_DEFAULT_PATH on APPLE
@@ -51,4 +51,4 @@ stdenv.mkDerivation rec {
     maintainers = with lib.maintainers; [ thomaslepoix ];
     platforms = lib.platforms.unix;
   };
-}
+})

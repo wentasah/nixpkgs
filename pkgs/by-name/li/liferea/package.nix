@@ -4,20 +4,26 @@
   fetchurl,
   pkg-config,
   intltool,
+  meson,
+  ninja,
   python3Packages,
-  wrapGAppsHook3,
+  wrapGAppsHook4,
+  dbus,
+  desktop-file-utils,
+  fribidi,
   glib,
+  libadwaita,
   libxml2,
   libxslt,
   sqlite,
   libsoup_3,
-  webkitgtk_4_1,
+  webkitgtk_6_0,
   json-glib,
   gst_all_1,
   libnotify,
-  gtk3,
+  gtk4,
   gsettings-desktop-schemas,
-  libpeas,
+  libpeas2,
   libsecret,
   gobject-introspection,
   glib-networking,
@@ -26,49 +32,54 @@
 
 stdenv.mkDerivation rec {
   pname = "liferea";
-  version = "1.15.8";
+  version = "2.0.4";
 
   src = fetchurl {
-    url = "https://github.com/lwindolf/${pname}/releases/download/v${version}/${pname}-${version}.tar.bz2";
-    hash = "sha256-eBnysEppgYar2QEHq4P+5blmBgrW4H0jHPmYMXri8f8=";
+    url = "https://github.com/lwindolf/${pname}/releases/download/v${version}/${pname}-${version}.tar.xz";
+    hash = "sha256-2onsqFod4wcVgRGsK9n0gTXFDAf8NyuQSpqGYmYrN1U=";
   };
 
   nativeBuildInputs = [
-    wrapGAppsHook3
+    desktop-file-utils
+    wrapGAppsHook4
     python3Packages.wrapPython
     intltool
+    meson
+    ninja
     pkg-config
     gobject-introspection
   ];
 
-  buildInputs =
-    [
-      glib
-      gtk3
-      webkitgtk_4_1
-      libxml2
-      libxslt
-      sqlite
-      libsoup_3
-      libpeas
-      gsettings-desktop-schemas
-      json-glib
-      libsecret
-      glib-networking
-      libnotify
-    ]
-    ++ (with gst_all_1; [
-      gstreamer
-      gst-plugins-base
-      gst-plugins-good
-      gst-plugins-bad
-    ]);
+  buildInputs = [
+    dbus
+    fribidi
+    glib
+    gtk4
+    webkitgtk_6_0
+    libadwaita
+    libxml2
+    libxslt
+    sqlite
+    libsoup_3
+    libpeas2
+    gsettings-desktop-schemas
+    json-glib
+    libsecret
+    glib-networking
+    libnotify
+  ]
+  ++ (with gst_all_1; [
+    gstreamer
+    gst-plugins-base
+    gst-plugins-good
+    gst-plugins-bad
+  ]);
 
   enableParallelBuilding = true;
 
   postFixup = ''
-    buildPythonPath ${python3Packages.pycairo}
-    patchPythonScript $out/lib/liferea/plugins/trayicon.py
+    buildPythonPath ${python3Packages.requests}
+    patchPythonScript $out/lib/liferea/plugins/download-manager.py
   '';
 
   passthru.updateScript = gitUpdater {
@@ -76,15 +87,15 @@ stdenv.mkDerivation rec {
     rev-prefix = "v";
   };
 
-  meta = with lib; {
+  meta = {
     description = "GTK-based news feed aggregator";
     homepage = "http://lzone.de/liferea/";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [
       romildo
       yayayayaka
     ];
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
 
     longDescription = ''
       Liferea (Linux Feed Reader) is an RSS/RDF feed reader.

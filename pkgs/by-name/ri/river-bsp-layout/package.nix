@@ -4,18 +4,18 @@
   fetchFromGitHub,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "river-bsp-layout";
-  version = "2.1.0";
+  version = "2.2.0";
 
   src = fetchFromGitHub {
     owner = "areif-dev";
     repo = "river-bsp-layout";
-    rev = "v${version}";
-    hash = "sha256-LRVZPAS4V5PtrqyOkKUfrZuwLqPZbLoyjn2DPxCFE2o=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-GfNCMYm97XMKm4oBkUZp1L28IqUL17kiDOEL4C9ZF78=";
   };
 
-  cargoHash = "sha256-CtVyRwfIS8R48LUecKXoak+HHB5yNZ5RgguIWOhyFA8=";
+  cargoHash = "sha256-iooSaG/eWcNnQ5GJrUaSWoulA9zuGZ0CqgWuj/9t44s=";
 
   meta = {
     homepage = "https://github.com/areif-dev/river-bsp-layout";
@@ -25,4 +25,4 @@ rustPlatform.buildRustPackage rec {
     mainProgram = "river-bsp-layout";
     platforms = lib.platforms.linux;
   };
-}
+})

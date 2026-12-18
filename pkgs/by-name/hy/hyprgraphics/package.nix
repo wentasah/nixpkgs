@@ -1,27 +1,35 @@
 {
   lib,
-  gcc14Stdenv,
+  gcc16Stdenv,
   fetchFromGitHub,
+  nix-update-script,
   cmake,
   pkg-config,
   cairo,
   file,
+  freefont_ttf,
+  giflib,
   hyprutils,
+  libGL,
+  libdrm,
   libjpeg,
   libjxl,
+  librsvg,
+  libspng,
   libwebp,
-  pixman,
+  makeFontsConf,
+  pango,
 }:
 
-gcc14Stdenv.mkDerivation (finalAttrs: {
+gcc16Stdenv.mkDerivation (finalAttrs: {
   pname = "hyprgraphics";
-  version = "0.1.1";
+  version = "0.8.0";
 
   src = fetchFromGitHub {
     owner = "hyprwm";
     repo = "hyprgraphics";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-FFLJzFTyNhS7tBEEECx0B8Ye/bpmxhFVEKlECgMLc6c=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AbJVB88enocK6i0rtpWI/qodiyurre5bal710sAFj+A=";
   };
 
   nativeBuildInputs = [
@@ -29,14 +37,22 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
     pkg-config
   ];
 
-  buildInputs = [
+  propagatedBuildInputs = [
     cairo
-    file
     hyprutils
+    libGL
+    pango
+  ];
+
+  buildInputs = [
+    file
+    giflib
+    libdrm
     libjpeg
     libjxl
+    librsvg
+    libspng
     libwebp
-    pixman
   ];
 
   outputs = [
@@ -46,14 +62,31 @@ gcc14Stdenv.mkDerivation (finalAttrs: {
 
   doCheck = true;
 
+  # Text rendering tests require a configured font environment.
+  preCheck = ''
+    export FONTCONFIG_FILE=${
+      makeFontsConf {
+        fontDirectories = [ freefont_ttf ];
+      }
+    }
+    export XDG_CACHE_HOME="$TMPDIR"
+  '';
+
+  strictDeps = true;
+
+  cmakeBuildType = "RelWithDebInfo";
+  separateDebugInfo = true;
+
+  passthru = {
+    updateScript = nix-update-script { };
+  };
+
   meta = {
-    homepage = "https://github.com/hyprwm/hyprlang";
-    description = "Official implementation library for the hypr config language";
-    license = lib.licenses.lgpl3Only;
-    platforms = lib.platforms.all;
-    maintainers = with lib.maintainers; [
-      fufexan
-      khaneliman
-    ];
+    homepage = "https://github.com/hyprwm/hyprgraphics";
+    changelog = "https://github.com/hyprwm/hyprgraphics/releases/tag/${finalAttrs.src.tag}";
+    description = "Cpp graphics library for Hypr* ecosystem";
+    license = lib.licenses.bsd3;
+    platforms = lib.platforms.linux ++ lib.platforms.freebsd;
+    teams = [ lib.teams.hyprland ];
   };
 })

@@ -2,26 +2,30 @@
   lib,
   buildGoModule,
   fetchFromGitHub,
+  versionCheckHook,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "certstrap";
-  version = "1.3.0";
+  version = "1.4.1";
 
   src = fetchFromGitHub {
     owner = "square";
     repo = "certstrap";
-    rev = "v${version}";
-    sha256 = "sha256-mbZtomR8nnawXr3nGVSEuVObe79M1CqTlYN/aEpKmcU=";
+    tag = "v${finalAttrs.version}";
+    sha256 = "sha256-5w79prxZrmB7KazOagmdJH9e5GM7iybQy8ttWxVNTMU=";
   };
 
-  vendorHash = "sha256-r7iYhTmFKTjfv11fEerC72M7JBp64rWfbkoTKzObNqM=";
+  vendorHash = "sha256-wIEr8du0aQvcvQ4VXL6VdhtNUMo/bWVH32gaRQktSA0=";
 
   subPackages = [ "." ];
 
-  ldflags = [ "-X main.release=${version}" ];
+  ldflags = [ "-X main.release=${finalAttrs.version}" ];
 
-  meta = with lib; {
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+
+  meta = {
     description = "Tools to bootstrap CAs, certificate requests, and signed certificates";
     mainProgram = "certstrap";
     longDescription = ''
@@ -29,8 +33,8 @@ buildGoModule rec {
       certificate authority and public key infrastructure. Adapted from etcd-ca.
     '';
     homepage = "https://github.com/square/certstrap";
-    changelog = "https://github.com/square/certstrap/releases/tag/${src.rev}";
-    license = licenses.asl20;
-    maintainers = [ ];
+    changelog = "https://github.com/square/certstrap/releases/tag/${finalAttrs.src.rev}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ kamadorueda ];
   };
-}
+})

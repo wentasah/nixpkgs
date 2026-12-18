@@ -1,99 +1,42 @@
 {
-  buildGo123Module,
-  buildPackages,
-  fetchFromGitHub,
-  fetchNpmDeps,
   lib,
-  nodejs,
-  npmHooks,
-  pkg-config,
-  stdenv,
+  symlinkJoin,
+  makeBinaryWrapper,
+  navidrome-unwrapped,
   ffmpeg-headless,
-  taglib,
-  zlib,
-  nixosTests,
-  nix-update-script,
   ffmpegSupport ? true,
+  plugins ? null,
+  wasmPlugins ? [ ],
 }:
+assert lib.warnIf (plugins != null)
+  "navidrome's 'plugins' input has been deprecated. Please use `navidrome.withPlugins (p: [ p.audiomuseai ])` to select plugins"
+  true;
+symlinkJoin (finalAttrs: {
+  inherit (navidrome-unwrapped) version meta;
+  pname = navidrome-unwrapped.pname + "-wrapped";
 
-buildGo123Module rec {
-  pname = "navidrome";
-  version = "0.54.3";
+  __structuredAttrs = true;
+  strictDeps = true;
 
-  src = fetchFromGitHub {
-    owner = "navidrome";
-    repo = "navidrome";
-    rev = "v${version}";
-    hash = "sha256-mOJSgX+1id8tZU8KVjWbf2LycrzdudhUV/9pxKa4yHw=";
-  };
-
-  vendorHash = "sha256-LpSmSbReQ3yHFvHhN/LERWQjf72/ELTjk4qhO4lyzW0=";
-
-  npmRoot = "ui";
-
-  npmDeps = fetchNpmDeps {
-    inherit src;
-    sourceRoot = "${src.name}/ui";
-    hash = "sha256-PaE1xcZX9wZRcKeqQCXbdhi4cIBWBL8ZQdww6AOB7sQ=";
-  };
+  paths = [
+    navidrome-unwrapped
+  ]
+  ++ wasmPlugins;
 
   nativeBuildInputs = [
-    buildPackages.makeWrapper
-    nodejs
-    npmHooks.npmConfigHook
-    pkg-config
+    makeBinaryWrapper
   ];
 
-  overrideModAttrs = oldAttrs: {
-    nativeBuildInputs = lib.filter (drv: drv != npmHooks.npmConfigHook) oldAttrs.nativeBuildInputs;
-    preBuild = null;
-  };
-
-  buildInputs = [
-    taglib
-    zlib
-  ];
-
-  ldflags = [
-    "-X github.com/navidrome/navidrome/consts.gitSha=${src.rev}"
-    "-X github.com/navidrome/navidrome/consts.gitTag=v${version}"
-  ];
-
-  CGO_CFLAGS = lib.optionals stdenv.cc.isGNU [ "-Wno-return-local-addr" ];
-
-  postPatch = ''
-    patchShebangs ui/bin/update-workbox.sh
-  '';
-
-  preBuild = ''
-    make buildjs
-  '';
-
-  tags = [
-    "netgo"
-  ];
-
-  postFixup = lib.optionalString ffmpegSupport ''
-    wrapProgram $out/bin/navidrome \
+  postBuild = lib.optionalString ffmpegSupport ''
+    makeWrapper ${lib.getExe navidrome-unwrapped} "$out/bin/navidrome" \
       --prefix PATH : ${lib.makeBinPath [ ffmpeg-headless ]}
   '';
 
   passthru = {
-    tests.navidrome = nixosTests.navidrome;
-    updateScript = nix-update-script { };
+    inherit (navidrome-unwrapped) withPlugins;
+    tests = {
+      unwrapped = navidrome-unwrapped.withPlugins (p: [ p.audiomuseai ]);
+      wrapped = finalAttrs.finalPackage.withPlugins (p: [ p.audiomuseai ]);
+    };
   };
-
-  meta = {
-    description = "Navidrome Music Server and Streamer compatible with Subsonic/Airsonic";
-    mainProgram = "navidrome";
-    homepage = "https://www.navidrome.org/";
-    license = lib.licenses.gpl3Only;
-    sourceProvenance = with lib.sourceTypes; [ fromSource ];
-    maintainers = with lib.maintainers; [
-      aciceri
-      squalus
-    ];
-    # Broken on Darwin: sandbox-exec: pattern serialization length exceeds maximum (NixOS/nix#4119)
-    broken = stdenv.hostPlatform.isDarwin;
-  };
-}
+})

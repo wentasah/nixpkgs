@@ -4,25 +4,26 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "go-dnscollector";
-  version = "1.3.0";
+  version = "3.3.8";
 
   src = fetchFromGitHub {
     owner = "dmachard";
-    repo = "go-dnscollector";
-    rev = "v${version}";
-    sha256 = "sha256-kpVPQOeWlzJ2u04jHgLimZJcl/XkD+Tiok9LEcFywdU=";
+    repo = "DNS-collector";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-IpfNgkx5h/7nIKeiyMaZLxNVCh/hnBk0L8hS6V8EW4w=";
   };
 
-  vendorHash = "sha256-qAybkMVHxzNJalm1203Ox082PIRnveypzaKoibm7zlY=";
+  vendorHash = "sha256-dS8bKG7K2tD7JUq3gLG7J8V8SPccSUjr7KOP8Q/v7g0=";
 
   subPackages = [ "." ];
 
-  meta = with lib; {
-    description = "Ingesting, pipelining, and enhancing your DNS logs with usage indicators, security analysis, and additional metadata.";
-    homepage = "https://github.com/dmachard/go-dnscollector";
-    license = licenses.mit;
-    maintainers = with maintainers; [ shift ];
+  meta = {
+    description = "Ingesting, pipelining, and enhancing your DNS logs with usage indicators, security analysis, and additional metadata";
+    homepage = "https://github.com/dmachard/DNS-collector";
+    changelog = "https://github.com/dmachard/DNS-collector/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ shift ];
   };
-}
+})

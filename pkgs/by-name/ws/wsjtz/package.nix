@@ -1,31 +1,47 @@
 {
-  wsjtx,
-  fetchzip,
   lib,
+  fetchFromGitHub,
+  wsjtx,
 }:
 
-wsjtx.overrideAttrs (old: rec {
-  pname = "wsjtz";
-  version = "2.7.0-rc7-1.43";
+wsjtx.overrideAttrs (
+  finalAttrs: old: {
+    pname = "wsjtz";
+    version = "2.0.19";
 
-  src = fetchzip {
-    url = "mirror://sourceforge/wsjt-z/Source/wsjtz-${version}.zip";
-    hash = "sha256-m+P83S5P9v3NPtifc+XjZm/mAOs+NT9fTWXisxuWtZo=";
-  };
+    src = fetchFromGitHub {
+      owner = "sq9fve";
+      repo = "wsjt-z";
+      tag = "v${finalAttrs.version}";
+      hash = "sha256-E2uXkGP+7I4ToUcKhQ5lwDN5q88IH7x6tzUkUgX8uDc=";
+    };
 
-  postFixup = ''
-    mv $out/bin/wsjtx $out/bin/wsjtz
-    mv $out/bin/wsjtx_app_version $out/bin/wsjtz_app_version
-  '';
+    # GCC 16 warns about uninitialized fields in HRDTransceiver's placement-new
+    # message handling. Upstream's -Werror turns these warnings into build failures.
+    postPatch = (old.postPatch or "") + ''
+      substituteInPlace CMakeLists.txt \
+        --replace-fail " -Werror " " "
+    '';
 
-  meta = {
-    description = "WSJT-X fork, primarily focused on automation and enhanced functionality";
-    homepage = "https://sourceforge.net/projects/wsjt-z/";
-    license = lib.licenses.gpl3;
-    platforms = lib.platforms.linux;
-    maintainers = with lib.maintainers; [
-      scd31
-    ];
-    mainProgram = "wsjtz";
-  };
-})
+    postInstall = ''
+      mv $out/bin/wsjtx $out/bin/wsjtz
+      mv $out/bin/wsjtx_app_version $out/bin/wsjtz_app_version
+
+      substituteInPlace $out/share/applications/wsjtx.desktop \
+        --replace-fail "Exec=wsjtx" "Exec=wsjtz" \
+        --replace-fail "Name=wsjtx" "Name=wsjtz"
+    '';
+
+    meta = {
+      description = "WSJT-X fork, primarily focused on automation and enhanced functionality";
+      homepage = "https://github.com/sq9fve/wsjt-z";
+      license = lib.licenses.gpl3Only;
+      platforms = lib.platforms.linux;
+      maintainers = with lib.maintainers; [
+        Cryolitia
+        n3tcat
+      ];
+      mainProgram = "wsjtz";
+    };
+  }
+)

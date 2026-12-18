@@ -5,15 +5,15 @@
   nix-update-script,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "benthos";
-  version = "4.42.0";
+  version = "4.84.0";
 
   src = fetchFromGitHub {
     owner = "redpanda-data";
     repo = "benthos";
-    tag = "v${version}";
-    hash = "sha256-JLBH3eFhqPaLK5kCqsnUF54Izu+fEFQbP+cehvrHL9Q=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Tt4xXaILGCKfSrRi0oY90OfJhroaBrgR68EIO6UKHM0=";
   };
 
   proxyVendor = true;
@@ -22,14 +22,14 @@ buildGoModule rec {
     "cmd/benthos"
   ];
 
-  vendorHash = "sha256-a8FXB3sripwCqCZDQKl1f0rg11LXvwuDrOnsX+Q8UD0=";
+  vendorHash = "sha256-qE6D6PwTr+AD90N2yBArrMaV+VX0s92VAloxeolraPE=";
 
-#  doCheck = false;
+  #  doCheck = false;
 
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/redpanda-data/benthos/v4/internal/cli.Version=${version}"
+    "-X github.com/redpanda-data/benthos/v4/internal/cli.Version=${finalAttrs.version}"
   ];
 
   passthru.updateScript = nix-update-script { };
@@ -38,8 +38,8 @@ buildGoModule rec {
     description = "Fancy stream processing made operationally mundane";
     mainProgram = "benthos";
     homepage = "https://www.benthos.dev";
-    changelog = "https://github.com/benthosdev/benthos/blob/v${version}/CHANGELOG.md";
+    changelog = "https://github.com/benthosdev/benthos/blob/v${finalAttrs.version}/CHANGELOG.md";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ sagikazarmark ];
   };
-}
+})

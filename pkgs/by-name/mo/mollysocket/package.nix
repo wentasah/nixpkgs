@@ -5,36 +5,30 @@
   pkg-config,
   openssl,
   sqlite,
-  stdenv,
-  darwin,
   nixosTests,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "mollysocket";
-  version = "1.5.5";
+  version = "1.7.1";
 
   src = fetchFromGitHub {
     owner = "mollyim";
     repo = "mollysocket";
-    rev = version;
-    hash = "sha256-IJaWCawA1vM+3qdHbPZCn4laM7DAL19k1P1MjghtGv8=";
+    tag = finalAttrs.version;
+    hash = "sha256-QtyFIN04t4XuZfgTja14YAJmYqfZNDh1Dygv2QlXyxY=";
   };
 
-  cargoHash = "sha256-FNFTPjj9TQeIG7K/+qpOav/TcNsmt+G6EhBftHqNbB4=";
+  cargoHash = "sha256-CBRVFWr3FUy+aRT/xU9nbu8bvf0565jGkvSO1E8+1UI=";
 
   nativeBuildInputs = [
     pkg-config
   ];
 
-  buildInputs =
-    [
-      openssl
-      sqlite
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk.frameworks.Security
-    ];
+  buildInputs = [
+    openssl
+    sqlite
+  ];
 
   checkFlags = [
     # tests interact with Signal servers
@@ -51,11 +45,11 @@ rustPlatform.buildRustPackage rec {
   };
 
   meta = {
-    changelog = "https://github.com/mollyim/mollysocket/releases/tag/${version}";
+    changelog = "https://github.com/mollyim/mollysocket/releases/tag/${finalAttrs.version}";
     description = "Get Signal notifications via UnifiedPush";
     homepage = "https://github.com/mollyim/mollysocket";
     license = lib.licenses.agpl3Plus;
     mainProgram = "mollysocket";
     maintainers = with lib.maintainers; [ dotlambda ];
   };
-}
+})

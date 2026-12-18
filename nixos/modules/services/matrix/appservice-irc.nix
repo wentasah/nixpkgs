@@ -10,7 +10,8 @@ let
   pkg = pkgs.matrix-appservice-irc;
   bin = "${pkg}/bin/matrix-appservice-irc";
 
-  jsonType = (pkgs.formats.json { }).type;
+  jsonFormat = pkgs.formats.json { };
+  jsonType = jsonFormat.type;
 
   configFile =
     pkgs.runCommand "matrix-appservice-irc.yml"
@@ -22,8 +23,7 @@ let
         ];
         preferLocalBuild = true;
 
-        config = builtins.toJSON cfg.settings;
-        passAsFile = [ "config" ];
+        configPath = jsonFormat.generate "config.json" cfg.settings;
       }
       ''
         # The schema is given as yaml, we need to convert it to json
@@ -196,7 +196,7 @@ in
       description = "Matrix-IRC bridge";
       before = [ "matrix-synapse.service" ]; # So the registration can be used by Synapse
       after = lib.optionals (cfg.settings.database.engine == "postgres") [
-        "postgresql.service"
+        "postgresql.target"
       ];
       wantedBy = [ "multi-user.target" ];
 
@@ -228,8 +228,8 @@ in
           sed -i "s/^hs_token:.*$/$hs_token/g" ${registrationFile}
           sed -i "s/^as_token:.*$/$as_token/g" ${registrationFile}
         fi
-        if ! [ -f "${cfg.settings.ircService.mediaProxy.signingKeyPath}"]; then
-          ${lib.getExe pkgs.nodejs} ${pkg}/lib/generate-signing-key.js > "${cfg.settings.ircService.mediaProxy.signingKeyPath}"
+        if ! [ -f "${cfg.settings.ircService.mediaProxy.signingKeyPath}" ]; then
+          ${lib.getExe pkgs.nodejs-slim} ${pkg}/lib/generate-signing-key.js > "${cfg.settings.ircService.mediaProxy.signingKeyPath}"
         fi
         # Allow synapse access to the registration
         if ${pkgs.getent}/bin/getent group matrix-synapse > /dev/null; then

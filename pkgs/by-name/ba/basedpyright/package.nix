@@ -2,7 +2,13 @@
   lib,
   fetchFromGitHub,
   runCommand,
-  buildNpmPackage,
+  stdenv,
+  clang_20,
+  nodejs,
+  pnpm_11,
+  pnpmConfigHook,
+  fetchPnpmDeps,
+  makeWrapper,
   docify,
   testers,
   writeText,
@@ -14,40 +20,83 @@
   versionCheckHook,
 }:
 
-buildNpmPackage rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "basedpyright";
-  version = "1.23.1";
+  version = "1.40.2";
 
   src = fetchFromGitHub {
     owner = "detachhead";
     repo = "basedpyright";
-    tag = "v${version}";
-    hash = "sha256-w3QcvAHwEM1kdRY/780yr2kQQ2tCEvNeLHBm9bgAjMI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-HiF6TaZWuRisPBJ8a39SwnTGL+ghv4LQ0v5zuq/RPaA=";
   };
 
-  npmDepsHash = "sha256-cEpBeEjOdArnLekS5uUk9OrsACZrvY63i8pYYvDSnbI=";
-  npmWorkspace = "packages/pyright";
+  # packages/pyright bundles ../pyright-internal, so both workspaces' deps are needed.
+  # names must match "name" in packages/pyright/package.json and packages/pyright-internal/package.json
+  pnpmWorkspaces = [
+    "basedpyright"
+    "pyright-internal"
+  ];
 
-  preBuild = ''
-    # Build the docstubs
-    cp -r packages/pyright-internal/typeshed-fallback docstubs
-    docify docstubs/stdlib --builtins-only --in-place
-  '';
+  pnpmDeps = fetchPnpmDeps {
+    inherit (finalAttrs)
+      pname
+      version
+      src
+      pnpmWorkspaces
+      ;
+    pnpm = pnpm_11;
+    fetcherVersion = 5;
+    hash = "sha256-/81bd9hAeNQweWk8UOTDZHewbCT55Sa2GbYGYYvMR5c=";
+  };
+
+  strictDeps = true;
 
   nativeBuildInputs = [
+    nodejs
+    pnpm_11
+    pnpmConfigHook
+    makeWrapper
     docify
     pkg-config
-  ];
+  ]
+  ++ lib.optional stdenv.hostPlatform.isDarwin clang_20; # clang_21 breaks keytar
 
   buildInputs = [ libsecret ];
 
-  postInstall = ''
-    mv "$out/bin/pyright" "$out/bin/basedpyright"
-    mv "$out/bin/pyright-langserver" "$out/bin/basedpyright-langserver"
+  buildPhase = ''
+    runHook preBuild
+
+    # Build the docstubs
+    cp -r packages/pyright-internal/typeshed-fallback docstubs
+    docify docstubs/stdlib --builtins-only --in-place
+
+    pnpm --filter basedpyright run build
+
+    runHook postBuild
+  '';
+
+  installPhase = ''
+    runHook preInstall
+
+    pkg=$out/lib/node_modules/basedpyright
+    mkdir -p $pkg $out/bin
+    cp -r packages/pyright/{dist,index.js,langserver.index.js,package.json} $pkg/
+
+    makeWrapper ${lib.getExe nodejs} $out/bin/basedpyright \
+      --add-flags $pkg/index.js
+    makeWrapper ${lib.getExe nodejs} $out/bin/basedpyright-langserver \
+      --add-flags $pkg/langserver.index.js
+
+    runHook postInstall
+  '';
+
+  postInstall = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    mkdir -p $out/lib/node_modules/basedpyright/node_modules
+    cp -rL packages/pyright/node_modules/fsevents $out/lib/node_modules/basedpyright/node_modules/
   '';
 
   nativeInstallCheckInputs = [ versionCheckHook ];
-  versionCheckProgramArg = [ "--version" ];
   doInstallCheck = true;
 
   passthru = {
@@ -94,11 +143,15 @@ buildNpmPackage rec {
   };
 
   meta = {
-    changelog = "https://github.com/detachhead/basedpyright/releases/tag/${src.tag}";
+    changelog = "https://github.com/detachhead/basedpyright/releases/tag/${finalAttrs.src.tag}";
     description = "Type checker for the Python language";
     homepage = "https://github.com/detachhead/basedpyright";
     license = lib.licenses.mit;
     mainProgram = "basedpyright";
-    maintainers = with lib.maintainers; [ kiike ];
+    maintainers = with lib.maintainers; [
+      kiike
+      misilelab
+      sachin-sankar
+    ];
   };
-}
+})

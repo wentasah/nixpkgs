@@ -1,24 +1,24 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
   fonttools,
   protobuf,
+  gfmetadata,
   pytestCheckHook,
-  pythonOlder,
   setuptools-scm,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "axisregistry";
-  version = "0.4.11";
+  version = "0.6.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-p1/ocmWqrCJ4CylRgen/DR0LeqcwIxB1jAauJbw8ygY=";
+  src = fetchFromGitHub {
+    owner = "googlefonts";
+    repo = "axisregistry";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-EE5EzHBzah8shB95D5SeNFXgH0CLXG++y9jMzORLc2U=";
   };
 
   # Relax the dependency on protobuf 3. Other packages in the Google Fonts
@@ -33,6 +33,7 @@ buildPythonPackage rec {
 
   dependencies = [
     fonttools
+    gfmetadata
     protobuf
   ];
 
@@ -40,11 +41,14 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "axisregistry" ];
 
-  meta = with lib; {
+  meta = {
     description = "Google Fonts registry of OpenType variation axis tags";
     homepage = "https://github.com/googlefonts/axisregistry";
-    changelog = "https://github.com/googlefonts/axisregistry/blob/v${version}/CHANGELOG.md";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ danc86 ];
+    changelog = "https://github.com/googlefonts/axisregistry/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [
+      danc86
+      jopejoe1
+    ];
   };
-}
+})

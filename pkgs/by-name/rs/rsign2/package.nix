@@ -4,22 +4,22 @@
   fetchCrate,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "rsign2";
-  version = "0.6.3";
+  version = "0.7.0";
 
   src = fetchCrate {
-    inherit pname version;
-    hash = "sha256-bJeM1HTzmC8QZ488PpqQ0qqdFg1/rjPWuTtqo1GXyHM=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-V7pe4LaitTfQhdBW7OZxK3IRtsc/H2q4DR3yhQLKd+0=";
   };
 
-  cargoHash = "sha256-xqNFJFNV9mIVxzyQvhv5QwHVcXLuH76VYFAsgp5hW+w=";
+  cargoHash = "sha256-CYbWYjzdg87IoaH1HSC7xMgT6UkREa4jdfDzht7KG+k=";
 
-  meta = with lib; {
+  meta = {
     description = "Command-line tool to sign files and verify signatures";
     homepage = "https://github.com/jedisct1/rsign2";
-    license = licenses.mit;
-    maintainers = with maintainers; [ figsoda ];
+    license = lib.licenses.mit;
+    maintainers = [ ];
     mainProgram = "rsign";
   };
-}
+})

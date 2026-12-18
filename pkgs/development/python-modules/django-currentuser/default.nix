@@ -1,33 +1,38 @@
 {
   lib,
   buildPythonPackage,
-  fetchFromGitHub,
-  python,
-  pythonOlder,
   django,
+  fetchFromGitHub,
   hatchling,
   pyhamcrest,
+  python,
+  setuptools,
+  setuptools-scm,
 }:
-let
-  version = "0.6.1";
-in
-buildPythonPackage {
+
+buildPythonPackage rec {
   pname = "django-currentuser";
-  inherit version;
+  version = "0.10.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "zsoldosp";
     repo = "django-currentuser";
-    rev = "v${version}";
-    hash = "sha256-sxt4ZMkaFANINd1faIA5pqP8UoDMXElM3unsxcJU/ag=";
+    tag = "v${version}";
+    hash = "sha256-1fg1KRu685hnAyHCOKKqvwU/K8Sm4D7/TRKLBI2tBu0=";
   };
 
-  disabled = pythonOlder "3.8";
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail '"setuptools<81"' '"setuptools"'
+  '';
 
-  nativeBuildInputs = [ hatchling ];
+  build-system = [
+    setuptools
+    setuptools-scm
+  ];
 
-  propagatedBuildInputs = [ django ];
+  dependencies = [ django ];
 
   nativeCheckInputs = [ pyhamcrest ];
 
@@ -42,11 +47,11 @@ buildPythonPackage {
     runHook postCheck
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Conveniently store reference to request user on thread/db level";
     homepage = "https://github.com/zsoldosp/django-currentuser";
     changelog = "https://github.com/zsoldosp/django-currentuser/#release-notes";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ augustebaum ];
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ augustebaum ];
   };
 }

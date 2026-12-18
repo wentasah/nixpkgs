@@ -6,18 +6,17 @@
 
 php.buildComposerProject2 (finalAttrs: {
   pname = "pest";
-  version = "3.3.1";
+  version = "3.8.7";
 
   src = fetchFromGitHub {
     owner = "pestphp";
     repo = "pest";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-HLUzXL05hcTLcBhKvf/PPJoCmEYdFqNkBbiRAQfR9ik=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Y0FkZhxORkEm1tDTD6ktGr6VvimriPYF+1poGtsly38=";
   };
 
   composerLock = ./composer.lock;
-
-  vendorHash = "sha256-rd15W3aHot1MtLGZeU2QREnIE5wtNw28OSpli3Nye5Y=";
+  vendorHash = "sha256-0fllmZWw5YaHkwnPv6xV/W35oN852j3oyFp5DOIW2So=";
 
   meta = {
     changelog = "https://github.com/pestphp/pest/releases/tag/v${finalAttrs.version}";
@@ -25,6 +24,6 @@ php.buildComposerProject2 (finalAttrs: {
     homepage = "https://pestphp.com";
     license = lib.licenses.mit;
     mainProgram = "pest";
-    maintainers = [ ];
+    maintainers = [ lib.maintainers.patka ];
   };
 })

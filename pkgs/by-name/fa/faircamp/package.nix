@@ -2,58 +2,78 @@
   lib,
   stdenv,
   rustPlatform,
-  fetchFromGitea,
-  makeWrapper,
+  fetchFromCodeberg,
+  makeBinaryWrapper,
   pkg-config,
+  dbus,
   glib,
+  libglvnd,
   libopus,
-  vips,
+  libxkbcommon,
+  wayland,
   ffmpeg,
+  fontconfig,
   callPackage,
-  darwin,
   testers,
   faircamp,
+  zstd,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "faircamp";
-  version = "1.0.0";
+  version = "2.0.2";
 
-  src = fetchFromGitea {
-    domain = "codeberg.org";
+  src = fetchFromCodeberg {
     owner = "simonrepp";
     repo = "faircamp";
-    rev = version;
-    hash = "sha256-Pdt3HjjM4lR6CW3T10eMCvZWV29rbspGKHV7yEUA2U0=";
+    rev = finalAttrs.version;
+    hash = "sha256-2GlsI9lkoCobtkTnnmM6IGU3d44Ci29hn8tFVhkhDMA=";
   };
 
-  cargoLock = {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "enolib-0.5.0" = "sha256-NauWYmn1bUAJrIKJ2JN2XjcLsQehE3cjAxBOQ+Nme70=";
-    };
-  };
+  cargoHash = "sha256-H1bb4ETd5TqGAGPYN2GLp4P8ykcIO+cqzD30E2pdZGA=";
 
-  buildFeatures = [ "libvips" ];
+  postPatch = ''
+    # Link against the maintained system Opus instead of the bundled copy.
+    substituteInPlace $cargoDepsCopy/*/opusic-sys-*/Cargo.toml \
+      --replace-fail 'default = ["bundled"]' 'default = []'
+  '';
 
   nativeBuildInputs = [
-    makeWrapper
+    makeBinaryWrapper
     pkg-config
   ];
 
-  buildInputs =
-    [
-      glib
-      libopus
-      vips
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk.frameworks.CoreServices
-    ];
+  buildInputs = [
+    libopus
+    zstd
+  ]
+  ++ lib.optionals (!stdenv.hostPlatform.isDarwin) [
+    fontconfig
+    dbus
+    glib
+    libglvnd
+    libxkbcommon
+    wayland
+  ];
+
+  # Force linking to libEGL, which is always dlopen()ed, to
+  # libwayland-client & libxkbcommon, which is dlopen()ed based on the
+  # winit backend, and to libdbus-1, which is dlopen()ed by rfd to open file dialogs.
+  env.NIX_LDFLAGS = lib.optionalString (!stdenv.hostPlatform.isDarwin) (toString [
+    "--push-state"
+    "--no-as-needed"
+    "-lEGL"
+    "-ldbus-1"
+    "-lwayland-client"
+    "-lxkbcommon"
+    "--pop-state"
+  ]);
 
   postInstall = ''
-    wrapProgram $out/bin/faircamp \
-      --prefix PATH : ${lib.makeBinPath [ ffmpeg ]}
+    for program in "$out/bin/faircamp" "$out/bin/faircamp-cli"; do
+      wrapProgram "$program" \
+        --prefix PATH : ${lib.makeBinPath [ ffmpeg ]}
+    done
   '';
 
   passthru.tests = {
@@ -61,8 +81,8 @@ rustPlatform.buildRustPackage rec {
     version = testers.testVersion { package = faircamp; };
   };
 
-  meta = with lib; {
-    description = "Self-hostable, statically generated bandcamp alternative";
+  meta = {
+    description = "Static site generator for audio producers";
     mainProgram = "faircamp";
     longDescription = ''
       Faircamp takes a directory on your disk - your Catalog - and from it
@@ -76,9 +96,12 @@ rustPlatform.buildRustPackage rec {
       website for you automatically, otherwise you can use FTP or whichever
       means you prefer to do that manually.
     '';
-    homepage = "https://simonrepp.com/faircamp/";
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [ fgaz ];
-    platforms = platforms.all;
+    homepage = "https://faircamp.org/";
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [
+      fgaz
+      niklaskorz
+    ];
+    platforms = lib.platforms.all;
   };
-}
+})

@@ -10,27 +10,31 @@
   pexpect,
   pygments,
   pytestCheckHook,
+  pythonAtLeast,
   prompt-toolkit,
   setuptools,
   tkinter,
+  tstr,
   watchdog,
 }:
 
 buildPythonPackage rec {
   pname = "coconut";
-  version = "3.1.2";
+  version = "3.3.1";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "evhub";
     repo = "coconut";
     tag = "v${version}";
-    hash = "sha256-Vd6ZY3PlbPOy63/0/0YJ1U2PpsVdctOoInyKftj//cM=";
+    hash = "sha256-OluLd1kGZCo6oNlCnvKxBM7YpK09kDMVq0ZiWoGTANE=";
   };
 
-  nativeBuildInputs = [ setuptools ];
+  disabled = pythonAtLeast "3.14";
 
-  propagatedBuildInputs = [
+  build-system = [ setuptools ];
+
+  dependencies = [
     anyio
     async-generator
     cpyparsing
@@ -39,6 +43,7 @@ buildPythonPackage rec {
     pygments
     prompt-toolkit
     setuptools
+    tstr
     watchdog
   ];
 
@@ -49,15 +54,15 @@ buildPythonPackage rec {
   ];
 
   # Currently most tests have performance issues
-  pytestFlagsArray = [ "coconut/tests/constants_test.py" ];
+  enabledTestPaths = [ "coconut/tests/constants_test.py" ];
 
   pythonImportsCheck = [ "coconut" ];
 
-  meta = with lib; {
+  meta = {
     description = "Simple, elegant, Pythonic functional programming";
     homepage = "http://coconut-lang.org/";
-    changelog = "https://github.com/evhub/coconut/releases/tag/v${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fabianhjr ];
+    changelog = "https://github.com/evhub/coconut/releases/tag/${src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ fabianhjr ];
   };
 }

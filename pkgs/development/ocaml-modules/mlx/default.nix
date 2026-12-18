@@ -6,17 +6,22 @@
   menhir,
 }:
 
-buildDunePackage rec {
+buildDunePackage (finalAttrs: {
   pname = "mlx";
-  version = "0.9";
+  version = if lib.versionAtLeast ppxlib.version "0.38" then "0.12" else "0.11";
 
   minimalOCamlVersion = "4.14";
 
   src = fetchFromGitHub {
     owner = "ocaml-mlx";
     repo = "mlx";
-    rev = version;
-    hash = "sha256-3hPtyBKD2dp4UJBykOudW6KR2KXPnBuDnuJ1UNLpAp0=";
+    tag = finalAttrs.version;
+    hash =
+      {
+        "0.12" = "sha256-7CiSa7YYCnoK1wSVQYyX8WwuWCCtXFKGJabpGameMbU=";
+        "0.11" = "sha256-6cz/nbFGSxE1minncJujZi14TmM8ctDygJP4rmewYgo=";
+      }
+      ."${finalAttrs.version}";
   };
 
   buildInputs = [
@@ -24,10 +29,10 @@ buildDunePackage rec {
     menhir
   ];
 
-  meta = with lib; {
+  meta = {
     description = "OCaml syntax dialect which adds JSX syntax expressions";
     homepage = "https://github.com/ocaml-mlx/mlx";
-    license = licenses.lgpl21Plus;
-    maintainers = with maintainers; [ Denommus ];
+    license = lib.licenses.lgpl21Plus;
+    maintainers = with lib.maintainers; [ Denommus ];
   };
-}
+})

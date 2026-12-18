@@ -1,5 +1,6 @@
 {
   lib,
+  bashNonInteractive,
   bzip2,
   callPackage,
   coreutils,
@@ -8,14 +9,14 @@
   freetype,
   ghostscript,
   graphviz,
-  libX11,
+  libx11,
   libjpeg,
+  libjxl,
   libpng,
   libtiff,
   libtool,
   libwebp,
   libxml2,
-  libheifSupport ? true,
   libheif,
   nukeReferences,
   pkg-config,
@@ -28,11 +29,11 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "graphicsmagick";
-  version = "1.3.45";
+  version = "1.3.49";
 
   src = fetchurl {
     url = "mirror://sourceforge/graphicsmagick/GraphicsMagick-${finalAttrs.version}.tar.xz";
-    hash = "sha256-3OpRZ0FPfIBVV94tekepsxR7y/YXuR9fD0r+XmVDAms=";
+    hash = "sha256-fvoHDcMRFrQxUGGzn4S8cYHosGC/YSFOya+FETGvnIE=";
   };
 
   outputs = [
@@ -41,30 +42,40 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
+    bashNonInteractive
     bzip2
     freetype
     ghostscript
     graphviz
-    libX11
+    libx11
     libjpeg
+    libjxl
+    libheif
     libpng
     libtiff
     libtool
     libwebp
     libxml2
     zlib
-  ] ++ lib.optionals libheifSupport [ libheif ];
+  ];
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   nativeBuildInputs = [
     nukeReferences
     pkg-config
     xz
-  ] ++ lib.optionals stdenv.hostPlatform.isDarwin [ fixDarwinDylibNames ];
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ fixDarwinDylibNames ];
 
   configureFlags = [
     # specify delegates explicitly otherwise `gm` will invoke the build
     # coreutils for filetypes it doesn't natively support.
     "MVDelegate=${lib.getExe' coreutils "mv"}"
+    # Host delegate programs, which configure does not find in PATH
+    "DOTDecodeDelegate=${lib.getExe' graphviz "dot"}"
+    "PSDelegate=${lib.getExe ghostscript}"
     (lib.enableFeature true "shared")
     (lib.withFeature true "frozenpaths")
     (lib.withFeatureAs true "quantum-depth" (toString quantumdepth))
@@ -72,7 +83,7 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   # Remove CFLAGS from the binaries to avoid closure bloat.
-  # In the past we have had -dev packages in the closure of the binaries soley
+  # In the past we have had -dev packages in the closure of the binaries solely
   # due to the string references.
   postConfigure = ''
     nuke-refs -e $out ./magick/magick_config.h
@@ -108,8 +119,8 @@ stdenv.mkDerivation (finalAttrs: {
       including important formats like DPX, GIF, JPEG, JPEG-2000, JXL, PNG, PDF,
       PNM, TIFF, and WebP.
     '';
-    license = with lib.licenses; [ mit ];
-    maintainers = with lib.maintainers; [ AndersonTorres ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ ambossmann ];
     mainProgram = "gm";
     platforms = lib.platforms.all;
   };

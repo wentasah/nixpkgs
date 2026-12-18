@@ -2,38 +2,39 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
+  pythonOlder,
 
   pytestCheckHook,
 
-  pythonOlder,
-
-  setuptools,
-  setuptools-scm,
-  wheel,
+  hatchling,
 
   numpy,
+  mypy,
 
   typing-extensions,
 }:
 
 buildPythonPackage rec {
   pname = "typing-validation";
-  version = "1.2.11";
+  version = "2.3.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
+  disabled = pythonOlder "3.14";
 
   src = fetchFromGitHub {
     owner = "hashberg-io";
     repo = "typing-validation";
     tag = "v${version}";
-    hash = "sha256-0scXoAPkx/VBIbNRMtFoRRbmGpC2RzNRmQG4mRXSxrs=";
+    hash = "sha256-XtIXV56fvomUXdcKvLVIx24IQ/kTxpZccBljvjqKo6c=";
   };
 
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail "hatchling ==" "hatchling >="
+  '';
+
   build-system = [
-    setuptools
-    setuptools-scm
-    wheel
+    hatchling
   ];
 
   dependencies = [ typing-extensions ];
@@ -41,15 +42,16 @@ buildPythonPackage rec {
   nativeCheckInputs = [
     pytestCheckHook
     numpy
+    mypy
   ];
 
   pythonImportsCheck = [ "typing_validation" ];
 
-  meta = with lib; {
+  meta = {
     description = "Simple library for runtime type-checking";
     homepage = "https://github.com/hashberg-io/typing-validation";
-    changelog = "https://github.com/hashberg-io/typing-validation/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ vizid ];
+    changelog = "https://github.com/hashberg-io/typing-validation/releases/tag/${src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ vizid ];
   };
 }

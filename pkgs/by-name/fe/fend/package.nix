@@ -4,7 +4,7 @@
   rustPlatform,
   pandoc,
   pkg-config,
-  openssl,
+  aws-lc,
   installShellFiles,
   copyDesktopItems,
   makeDesktopItem,
@@ -15,18 +15,18 @@
   fend,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "fend";
-  version = "1.5.5";
+  version = "1.5.9";
 
   src = fetchFromGitHub {
     owner = "printfn";
     repo = "fend";
-    rev = "v${version}";
-    hash = "sha256-yRNfkP6DgXK1pLq50D9dMbbJaOX4ouQACJrfP5XrAJs=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-RYIgfe4uhD+Xm0vRt3I4oSPkYpO7/oHYqePVkANDUqw=";
   };
 
-  cargoHash = "sha256-y2H1BghzVvU/1WtAa4Yy2G9liKNbnyaufn5HbApwERA=";
+  cargoHash = "sha256-AISd8on8S58RmR8dpoYq0GJBwNsQAL8lW2MXv9NFqBk=";
 
   nativeBuildInputs = [
     pandoc
@@ -37,7 +37,7 @@ rustPlatform.buildRustPackage rec {
 
   buildInputs = [
     pkg-config
-    openssl
+    aws-lc
   ];
 
   postBuild = ''
@@ -92,15 +92,15 @@ rustPlatform.buildRustPackage rec {
     };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Arbitrary-precision unit-aware calculator";
     homepage = "https://github.com/printfn/fend";
-    changelog = "https://github.com/printfn/fend/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    changelog = "https://github.com/printfn/fend/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       djanatyn
       liff
     ];
     mainProgram = "fend";
   };
-}
+})

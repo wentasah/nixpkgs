@@ -28,7 +28,7 @@ let
     echo "VAR=$VAR"
   '';
   wrappedBinaryArgs = writeShellScript "wrapped-args" ''
-    echo "$@"
+    printf '%s\n' "$@"
   '';
 
   mkWrapperBinary =
@@ -46,10 +46,11 @@ let
         makeWrapper "${wrapped}" "$out/bin/${name}" ${lib.escapeShellArgs args}
       '';
 
+  mkArgTest = cmd: toExpect: mkTest cmd (builtins.concatStringsSep "\n" toExpect);
   mkTest = cmd: toExpect: ''
     output="$(${cmd})"
-    if [[ "$output" != '${toExpect}' ]]; then
-      echo "test failed: the output of ${cmd} was '$output', expected '${toExpect}'"
+    if [[ "$output" != ${lib.escapeShellArg toExpect} ]]; then
+      echo "test failed: the output of ${cmd} was '$output', expected ${lib.escapeShellArg toExpect}"
       echo "the wrapper contents:"
       for i in ${cmd}; do
         if [[ $i =~ ^test- ]]; then
@@ -123,6 +124,16 @@ runCommand "make-wrapper-test"
         wrapped = wrappedBinaryArgs;
       })
       (mkWrapperBinary {
+        name = "test-arg";
+        args = [
+          "--add-flag"
+          "abc 'aaaaa' jkhhjk"
+          "--append-flag"
+          "xyz ggg"
+        ];
+        wrapped = wrappedBinaryArgs;
+      })
+      (mkWrapperBinary {
         name = "test-prefix";
         args = [
           "--prefix"
@@ -157,6 +168,19 @@ runCommand "make-wrapper-test"
           ":"
           "foo"
           "--suffix"
+          "VAR"
+          ":"
+          "bar"
+        ];
+      })
+      (mkWrapperBinary {
+        name = "test-prefix-and-suffix-unchecked";
+        args = [
+          "--prefix-unchecked"
+          "VAR"
+          ":"
+          "foo"
+          "--suffix-unchecked"
           "VAR"
           ":"
           "bar"
@@ -225,9 +249,21 @@ runCommand "make-wrapper-test"
     + mkTest "VAR=foo test-unset" "VAR="
 
     # --add-flags and --append-flags work
-    + mkTest "test-args" "abc xyz"
+    + mkArgTest "test-args" [
+      "abc"
+      "xyz"
+    ]
+    # --add-flag and --append-flag work
+    + mkArgTest "test-arg" [
+      "abc 'aaaaa' jkhhjk"
+      "xyz ggg"
+    ]
     # given flags are kept
-    + mkTest "test-args foo" "abc foo xyz"
+    + mkArgTest "test-args foo" [
+      "abc"
+      "foo"
+      "xyz"
+    ]
 
     # --run works
     + mkTest "test-run" "bar\nVAR="
@@ -260,6 +296,7 @@ runCommand "make-wrapper-test"
     + mkTest "VAR=abc:foo test-suffix" "VAR=abc:foo"
     # --prefix in combination with --suffix
     + mkTest "VAR=abc test-prefix-and-suffix" "VAR=foo:abc:bar"
+    + mkTest "VAR=abc test-prefix-and-suffix-unchecked" "VAR=foo:abc:bar"
 
     # --suffix-each works
     + mkTest "VAR=abc test-suffix-each" "VAR=abc:foo:bar:def"

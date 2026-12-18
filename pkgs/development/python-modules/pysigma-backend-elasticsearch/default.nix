@@ -4,53 +4,47 @@
   fetchFromGitHub,
   poetry-core,
   pysigma,
+  pytest-cov-stub,
   pytestCheckHook,
-  pythonOlder,
   requests,
+  writableTmpDirAsHomeHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pysigma-backend-elasticsearch";
-  version = "1.1.5";
+  version = "2.2.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "SigmaHQ";
     repo = "pySigma-backend-elasticsearch";
-    tag = "v${version}";
-    hash = "sha256-qIP+TP6lzviEAunYge/SIZQ6PI0EFnJo64FVpPmkdLY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-yO/t3b13zNz6PrpdqgS7bj3ALwC4TceV+6Gnkd1M0m0=";
   };
 
-  postPatch = ''
-    substituteInPlace pyproject.toml \
-      --replace-fail " --cov=sigma --cov-report term --cov-report xml:cov.xml" ""
-  '';
+  pythonRelaxDeps = [ "pysigma" ];
 
   build-system = [ poetry-core ];
 
   dependencies = [ pysigma ];
 
   nativeCheckInputs = [
+    pytest-cov-stub
     pytestCheckHook
     requests
+    writableTmpDirAsHomeHook
   ];
+
+  # All tests require network access
+  doCheck = false;
 
   pythonImportsCheck = [ "sigma.backends.elasticsearch" ];
 
-  disabledTests = [
-    # Tests requires network access
-    "test_connect_lucene"
-    # AssertionError
-    "correlation_rule_stats"
-  ];
-
-  meta = with lib; {
+  meta = {
     description = "Library to support Elasticsearch for pySigma";
     homepage = "https://github.com/SigmaHQ/pySigma-backend-elasticsearch";
-    changelog = "https://github.com/SigmaHQ/pySigma-backend-elasticsearch/releases/tag/v${version}";
-    license = with licenses; [ lgpl21Only ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/SigmaHQ/pySigma-backend-elasticsearch/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.lgpl21Only;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

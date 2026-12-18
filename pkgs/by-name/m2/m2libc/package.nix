@@ -7,7 +7,10 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "m2libc";
-  version = "unstable-2023-05-22";
+  version = "0.2.1-unstable-2023-05-22";
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "oriansj";
@@ -34,11 +37,11 @@ stdenv.mkDerivation (finalAttrs: {
     runHook postInstall
   '';
 
-  meta = with lib; {
+  meta = {
     description = "More standards compliant C library written in M2-Planet's C subset";
     homepage = "https://github.com/oriansj/m2libc";
-    license = licenses.gpl3Only;
-    maintainers = teams.minimal-bootstrap.members;
+    license = lib.licenses.gpl3Only;
+    teams = [ lib.teams.minimal-bootstrap ];
     platforms = [
       "i686-linux"
       "x86_64-linux"

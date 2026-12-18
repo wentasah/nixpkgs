@@ -6,29 +6,32 @@
   freetype,
   gettext,
   glib,
-  gtk2,
   libGL,
   libGLU,
   libmpeg2,
-  lua,
+  libx11,
+  libxi,
   openal,
   pkg-config,
   strip-nondeterminism,
   stdenv,
   zip,
   zlib,
+  nix-update-script,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
-  pname = "fs-uae";
-  version = "3.1.66";
+  pname = "fsuae";
+  version = "3.2.35";
 
   src = fetchFromGitHub {
     owner = "FrodeSolheim";
     repo = "fs-uae";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-zPVRPazelmNaxcoCStB0j9b9qwQDTgv3O7Bg3VlW9ys=";
+    hash = "sha256-e+Q+PC6Kpq3OBKsgoRvmu2p9dQfJeRCdFO1agXIGcU8=";
   };
+
+  enableParallelBuilding = true;
 
   nativeBuildInputs = [
     autoreconfHook
@@ -42,14 +45,18 @@ stdenv.mkDerivation (finalAttrs: {
     freetype
     gettext
     glib
-    gtk2
     libGL
     libGLU
     libmpeg2
-    lua
+    libx11
+    libxi
     openal
     zlib
   ];
+
+  # GCC 16 defaults to C++20, where std::numbers clashes with the
+  # `numbers` array in src/statusline.cpp. Build with C++17 like older GCC.
+  env.NIX_CFLAGS_COMPILE = "-std=gnu++17";
 
   strictDeps = true;
 
@@ -57,6 +64,11 @@ stdenv.mkDerivation (finalAttrs: {
   postFixup = ''
     strip-nondeterminism --type zip $out/share/fs-uae/fs-uae.dat
   '';
+
+  passthru.updateScript = nix-update-script {
+    # Upstream also tags development versions, only follow releases
+    extraArgs = [ "--use-github-releases" ];
+  };
 
   meta = {
     homepage = "https://fs-uae.net";
@@ -69,7 +81,9 @@ stdenv.mkDerivation (finalAttrs: {
     '';
     license = lib.licenses.gpl2Plus;
     mainProgram = "fs-uae";
-    maintainers = with lib.maintainers; [ AndersonTorres ];
+    maintainers = with lib.maintainers; [
+      c4patino
+    ];
     platforms = with lib.systems.inspect; patternLogicalAnd patterns.isx86 patterns.isLinux;
   };
 })

@@ -7,18 +7,18 @@
   testers,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "riffdiff";
-  version = "3.3.7";
+  version = "3.7.0";
 
   src = fetchFromGitHub {
     owner = "walles";
     repo = "riff";
-    tag = version;
-    hash = "sha256-PlE94OikRabxSr+23903nveXXa0DqqQmGgUJJfSZg1M=";
+    tag = finalAttrs.version;
+    hash = "sha256-HODY43et4YYcxp2E7G414auTWh1PSWeAuKRXtltVkU4=";
   };
 
-  cargoHash = "sha256-ZDlhU6izva0lPi66Gv0fjpLcGiBBo/Ym6FizBhqmcuQ=";
+  cargoHash = "sha256-YhXlMDR8AdLXBKOuC5rF8l0ltrizyeZrN49AaoQwIEc=";
 
   passthru = {
     tests.version = testers.testVersion { package = riffdiff; };
@@ -28,7 +28,7 @@ rustPlatform.buildRustPackage rec {
   meta = {
     description = "Diff filter highlighting which line parts have changed";
     homepage = "https://github.com/walles/riff";
-    changelog = "https://github.com/walles/riff/releases/tag/${version}";
+    changelog = "https://github.com/walles/riff/releases/tag/${finalAttrs.version}";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [
       johnpyp
@@ -36,4 +36,4 @@ rustPlatform.buildRustPackage rec {
     ];
     mainProgram = "riff";
   };
-}
+})

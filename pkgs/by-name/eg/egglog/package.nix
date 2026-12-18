@@ -2,33 +2,34 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
+  nix-update-script,
 }:
 
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "egglog";
-  version = "0-unstable-2024-01-26";
+  version = "3.0.0";
 
   src = fetchFromGitHub {
     owner = "egraphs-good";
     repo = "egglog";
-    rev = "b78f69ca1f7187c363bb31271c8e8958f477f15d";
-    hash = "sha256-/1ktyz8wU1yLTdAFPnupK6jUFjiK6nQfotGRNOWiOsA=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-TY7GsN2Jh1P6tAf65dOtwXuK5Yhj68wqaKrGCXM6uU0=";
   };
+
+  cargoHash = "sha256-ehjJ3wuhyvHR5LgrGWhwDVgBohIuIFXhLZ7x3akINhs=";
 
   useNextest = true;
 
-  cargoLock = {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "generic_symbolic_expressions-5.0.3" = "sha256-UX6fS470YJMdNnn0GR3earMGQK3p/YvaFia7IEvGGKg=";
-    };
-  };
+  passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     description = "Fixpoint reasoning system that unifies Datalog and equality saturation";
     mainProgram = "egglog";
     homepage = "https://github.com/egraphs-good/egglog";
-    license = licenses.mit;
-    maintainers = with maintainers; [ figsoda ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      XBagon
+      jinser
+    ];
   };
-}
+})

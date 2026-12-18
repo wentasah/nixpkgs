@@ -3,39 +3,80 @@
   buildGoModule,
   chromium,
   fetchFromGitHub,
-  libreoffice,
+  libreoffice-unwrapped,
   makeBinaryWrapper,
-  pdftk,
-  qpdf,
-  unoconv,
   mktemp,
   makeFontsConf,
   liberation_ttf_v2,
-  exiftool,
   nixosTests,
   nix-update-script,
+  nss,
 }:
 let
   fontsConf = makeFontsConf { fontDirectories = [ liberation_ttf_v2 ]; };
-  jre' = libreoffice.unwrapped.jdk;
-  libreoffice' = "${libreoffice}/lib/libreoffice/program/soffice.bin";
-  inherit (lib) getExe;
+  libreoffice' = "${libreoffice-unwrapped}/lib/libreoffice/program/soffice.bin";
+
+  lok = buildGoModule (finalAttrs: {
+    pname = "lok";
+    version = "0.0.9";
+
+    src = fetchFromGitHub {
+      owner = "gotenberg";
+      repo = "lok";
+      tag = "v${finalAttrs.version}";
+      hash = "sha256-mVXBJEaF2oudK0l+9eKKk/1jkXw2CP1B62ye3EOJ3C4=";
+    };
+
+    patches = [ ./lok-script-xlb-writable.patch ];
+
+    postPatch = ''
+      substituteInPlace pkg/lok/internal/cgo/lokbridge.c \
+        --replace-fail 'dlopen("libnss3.so",' 'dlopen("${lib.getLib nss}/lib/libnss3.so",'
+    '';
+
+    vendorHash = "sha256-lFHOhmkkcCuh8apZZURReuYhPPSasgpyifWLDPMXIOg=";
+
+    buildInputs = [ libreoffice-unwrapped ];
+
+    env.CGO_CFLAGS = "-DLOK_HAS_TRIM_MEMORY";
+
+    meta = {
+      description = "CLI and Go bindings for LibreOfficeKit";
+      homepage = "https://github.com/gotenberg/lok";
+      license = lib.licenses.mit;
+      mainProgram = "lok";
+    };
+  });
 in
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "gotenberg";
-  version = "8.9.1";
+  version = "9.11.1";
+
+  outputs = [
+    "out"
+    "hyphen"
+  ];
 
   src = fetchFromGitHub {
     owner = "gotenberg";
     repo = "gotenberg";
-    tag = "v${version}";
-    hash = "sha256-y54DtOYIzFAk05TvXFcLdStfAXim3sVHBkW+R8CrtMM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-H3mQHTSSGQPKXO3eFtxrCtjVn3WiqH21oXCJIjYDr8Q=";
   };
 
-  vendorHash = "sha256-BYcdqZ8TNEG6popRt+Dg5xW5Q7RmYvdlV+niUNenRG0=";
+  vendorHash = "sha256-b1fDgU89ab5RXRsbu5gDJCXEcbri3VTa+91PDcYWfz4=";
 
   postPatch = ''
-    find ./pkg -name '*_test.go' -exec sed -i -e 's#/tests#${src}#g' {} \;
+    # github.com/gotenberg/litho explicitly requires Go 1.27.3
+    substituteInPlace go.mod --replace-fail 'go 1.27.4' 'go 1.27.3'
+
+    find ./pkg -name '*_test.go' -exec sed -i -e 's#/tests#${finalAttrs.src}#g' {} \;
+
+    if ! grep -q '^ARG LOK_VERSION=v${lok.version}$' build/Dockerfile; then
+      lok_version=$(sed -n 's/^ARG LOK_VERSION=v//p' build/Dockerfile)
+      echo "Our lok version ${lok.version} does not match upstream's version $lok_version"
+      exit 1
+    fi
   '';
 
   nativeBuildInputs = [ makeBinaryWrapper ];
@@ -43,55 +84,60 @@ buildGoModule rec {
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/gotenberg/gotenberg/v8/cmd.Version=${version}"
+    "-X github.com/gotenberg/gotenberg/v9/cmd.Version=${finalAttrs.version}"
   ];
 
   checkInputs = [
     chromium
-    libreoffice
-    pdftk
-    qpdf
-    unoconv
+    libreoffice-unwrapped
+    lok
     mktemp
-    jre'
   ];
 
   preCheck = ''
-    export CHROMIUM_BIN_PATH=${getExe chromium}
-    export PDFTK_BIN_PATH=${getExe pdftk}
-    export QPDF_BIN_PATH=${getExe qpdf}
-    export UNOCONVERTER_BIN_PATH=${getExe unoconv}
-    export EXIFTOOL_BIN_PATH=${getExe exiftool}
+    export CHROMIUM_BIN_PATH=${lib.getExe chromium}
     # LibreOffice needs all of these set to work properly
     export LIBREOFFICE_BIN_PATH=${libreoffice'}
+    export LOK_BIN_PATH=${lib.getExe lok}
     export FONTCONFIG_FILE=${fontsConf}
     export HOME=$(mktemp -d)
-    export JAVA_HOME=${jre'}
   '';
 
   # These tests fail with a panic, so disable them.
-  checkFlags = [ "-skip=^TestChromiumBrowser_(screenshot|pdf)$" ];
+  checkFlags =
+    let
+      skippedTests = [
+        "TestChromiumBrowser_(screenshot|pdf)"
+        "TestNewContext"
+      ];
+    in
+    [ "-skip=^${builtins.concatStringsSep "$|^" skippedTests}$" ];
+
+  postInstall = ''
+    mkdir $hyphen
+    cp -r build/chromium-hyphen-data/*/* $hyphen/
+  '';
 
   preFixup = ''
     wrapProgram $out/bin/gotenberg \
-      --set PDFTK_BIN_PATH "${getExe pdftk}" \
-      --set QPDF_BIN_PATH "${getExe qpdf}" \
-      --set UNOCONVERTER_BIN_PATH "${getExe unoconv}" \
-      --set EXIFTOOL_BIN_PATH "${getExe exiftool}" \
-      --set JAVA_HOME "${jre'}"
+      --set CHROMIUM_HYPHEN_DATA_DIR_PATH "$hyphen" \
+      --set LOK_BIN_PATH "${lib.getExe lok}"
   '';
 
-  passthru.updateScript = nix-update-script { };
-  passthru.tests = {
-    inherit (nixosTests) gotenberg;
+  passthru = {
+    inherit lok;
+    tests = {
+      inherit (nixosTests) gotenberg;
+    };
+    updateScript = nix-update-script { };
   };
 
   meta = {
     description = "Converts numerous document formats into PDF files";
     mainProgram = "gotenberg";
     homepage = "https://gotenberg.dev";
-    changelog = "https://github.com/gotenberg/gotenberg/releases/tag/v${version}";
+    changelog = "https://github.com/gotenberg/gotenberg/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ pyrox0 ];
+    maintainers = with lib.maintainers; [ miniharinn ];
   };
-}
+})

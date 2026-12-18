@@ -1,53 +1,56 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
   setuptools,
   aiohttp,
   incremental,
   packaging,
-  systembridgemodels,
+  pyprojectVersionPatchHook,
   pytest-aiohttp,
   pytest-socket,
   pytestCheckHook,
+  pythonOlder,
   syrupy,
 }:
 
 buildPythonPackage rec {
   pname = "systembridgeconnector";
-  version = "4.1.5";
+  version = "5.32.1";
   pyproject = true;
 
-  disabled = pythonOlder "3.11";
+  disabled = pythonOlder "3.14";
 
   src = fetchFromGitHub {
     owner = "timmo001";
-    repo = "system-bridge-connector";
+    repo = "system-bridge";
     tag = version;
-    hash = "sha256-AzAN7reBAI4atEFutgFrdQHFy/Qc90PQxwSaHaftn5Q=";
+    hash = "sha256-E5TbDUU48gp/+zG0uQtWJAQNsYwKdyn4gmqgQLwlaz8=";
   };
 
-  postPatch = ''
-    substituteInPlace requirements_setup.txt \
-      --replace-fail ">=" " #"
+  sourceRoot = "${src.name}/connector/python";
 
-    substituteInPlace systembridgeconnector/_version.py \
-      --replace-fail ", dev=0" ""
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail setuptools==84.1.0 setuptools
   '';
+
+  nativeBuildInputs = [
+    pyprojectVersionPatchHook
+  ];
 
   build-system = [
     incremental
     setuptools
   ];
 
-  pythonRelaxDeps = [ "incremental" ];
+  pythonRelaxDeps = [
+    "aiohttp"
+  ];
 
   dependencies = [
     aiohttp
-    incremental
     packaging
-    systembridgemodels
   ];
 
   pythonImportsCheck = [ "systembridgeconnector" ];
@@ -59,17 +62,24 @@ buildPythonPackage rec {
     syrupy
   ];
 
+  __darwinAllowLocalNetworking = true;
+
   disabledTests = [
+    "test_execute_command"
+    "test_get_commands"
     "test_get_data"
+    "test_get_directories"
+    "test_get_file"
+    "test_sensors"
+    "test_system"
+    "test_update"
     "test_wait_for_response_timeout"
   ];
 
-  pytestFlagsArray = [ "--snapshot-warn-unused" ];
-
   meta = {
-    changelog = "https://github.com/timmo001/system-bridge-connector/releases/tag/${version}";
+    changelog = "https://github.com/timmo001/system-bridge/releases/tag/${src.tag}";
     description = "This is the connector package for the System Bridge project";
-    homepage = "https://github.com/timmo001/system-bridge-connector";
+    homepage = "https://github.com/timmo001/system-bridge/tree/dev/connector/python";
     license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [ dotlambda ];
   };

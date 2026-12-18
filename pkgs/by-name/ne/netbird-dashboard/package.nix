@@ -6,17 +6,16 @@
 
 buildNpmPackage rec {
   pname = "netbird-dashboard";
-  version = "2.8.2";
+  version = "2.102.1";
 
   src = fetchFromGitHub {
     owner = "netbirdio";
     repo = "dashboard";
     rev = "v${version}";
-    hash = "sha256-netq6VCZcGBj5jv+pekRTxd6s0Lr45yuqZThs0qoc64=";
+    hash = "sha256-fh4ePBydV0yAwLlasSbEjUwcxylFJndZfZLYGlG7nxM=";
   };
 
-  npmDepsHash = "sha256-MbVBeZWX9e4eLz2ZRG0qYr9oTkBGhFPJ5m/rVEfGLuc=";
-  npmFlags = [ "--legacy-peer-deps" ];
+  npmDepsHash = "sha256-SO5T7cPNx+k+gSVSMIRCIsEYJH0N5be5pWe6Anc6S8w=";
 
   installPhase = ''
     cp -R out $out
@@ -24,12 +23,14 @@ buildNpmPackage rec {
 
   env = {
     CYPRESS_INSTALL_BINARY = 0;
+    NEXT_PUBLIC_DASHBOARD_VERSION = version;
   };
 
-  meta = with lib; {
+  meta = {
     description = "NetBird Management Service Web UI Panel";
     homepage = "https://github.com/netbirdio/dashboard";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ vrifox ];
+    license = lib.licenses.bsd3;
+    maintainers = [
+    ];
   };
 }

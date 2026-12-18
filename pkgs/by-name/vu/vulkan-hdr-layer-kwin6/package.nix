@@ -3,19 +3,20 @@
   stdenv,
   cmake,
   fetchFromGitHub,
-  libX11,
+  libx11,
   meson,
   ninja,
   pkg-config,
+  unstableGitUpdater,
   vulkan-headers,
   vulkan-loader,
   wayland-scanner,
   wayland,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "vulkan-hdr-layer-kwin6";
-  version = "0-unstable-2024-10-19";
+  version = "0-unstable-2026-08-05";
 
   depsBuildBuild = [ pkg-config ];
 
@@ -30,7 +31,7 @@ stdenv.mkDerivation rec {
   buildInputs = [
     vulkan-headers
     vulkan-loader
-    libX11
+    libx11
     wayland
   ];
 
@@ -39,10 +40,12 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "Zamundaaa";
     repo = "VK_hdr_layer";
-    rev = "e173f2617262664901039e3c821929afce05d2c1";
-    hash = "sha256-hBxRwbn29zFeHcRpfMF6I4piSASpN2AvZY0ci5Utj4U=";
+    rev = "8ec9b54d21f7474a9c406cf7366598a298d145f7";
+    hash = "sha256-gD+BOfM/2QN0UxhlVZNgsHCgIJkGZppHfM1ONsnMe2U=";
     fetchSubmodules = true;
   };
+
+  passthru.updateScript = unstableGitUpdater { };
 
   meta = {
     description = "Vulkan Wayland HDR WSI Layer (Xaver Hugl's fork for KWin 6)";

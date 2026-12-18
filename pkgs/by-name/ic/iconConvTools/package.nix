@@ -1,6 +1,7 @@
 {
   lib,
   stdenv,
+  bashNonInteractive,
   icoutils,
 }:
 
@@ -10,7 +11,13 @@ stdenv.mkDerivation {
 
   src = ./bin;
 
-  buildInputs = [ icoutils ];
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  buildInputs = [
+    bashNonInteractive # Shebangs of the installed scripts
+    icoutils
+  ];
 
   patchPhase = ''
     substituteInPlace extractWinRscIconsToStdFreeDesktopDir.sh \
@@ -28,9 +35,10 @@ stdenv.mkDerivation {
   dontPatchELF = true;
   dontStrip = true;
 
-  meta = with lib; {
+  meta = {
     description = "Tools for icon conversion specific to nix package manager";
-    maintainers = with maintainers; [ jraygauthier ];
-    platforms = platforms.linux;
+    maintainers = with lib.maintainers; [ jraygauthier ];
+    platforms = lib.platforms.unix;
+    license = lib.licenses.mit;
   };
 }

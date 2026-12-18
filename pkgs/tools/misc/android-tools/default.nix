@@ -2,13 +2,16 @@
   lib,
   stdenv,
   fetchurl,
+  cargo,
   cmake,
+  corrosion,
   ninja,
   pkg-config,
   perl,
-  go,
   python3,
   protobuf,
+  rustc,
+  rustPlatform,
   zlib,
   gtest,
   brotli,
@@ -16,6 +19,7 @@
   zstd,
   libusb1,
   pcre2,
+  fmt,
 }:
 
 let
@@ -24,21 +28,34 @@ in
 
 stdenv.mkDerivation rec {
   pname = "android-tools";
-  version = "35.0.1";
+  version = "37.0.1";
 
   src = fetchurl {
     url = "https://github.com/nmeum/android-tools/releases/download/${version}/android-tools-${version}.tar.xz";
-    hash = "sha256-ZUAwx/ltJdciTNaGH6wUoEPPHTmA9AKIzfviGflP+vk=";
+    hash = "sha256-v5ZH3Zzf6/lUB2XAdcACtKViuukR0ibvR75Ns4o3zAM=";
   };
 
+  cargoDeps = rustPlatform.importCargoLock {
+    lockFile = ./Cargo.lock;
+  };
+
+  cargoRoot = "vendor/adb/client/adbmdns";
+
+  postPatch = ''
+    ln -s ${./Cargo.lock} vendor/adb/client/adbmdns/Cargo.lock
+  '';
+
   nativeBuildInputs = [
+    cargo
     cmake
     ninja
     pkg-config
     perl
-    go
+    rustc
+    rustPlatform.cargoSetupHook
   ];
   buildInputs = [
+    corrosion
     protobuf
     zlib
     gtest
@@ -47,14 +64,15 @@ stdenv.mkDerivation rec {
     zstd
     libusb1
     pcre2
+    fmt
   ];
   propagatedBuildInputs = [ pythonEnv ];
 
-  preConfigure = ''
-    export GOCACHE=$TMPDIR/go-cache
-  '';
+  cmakeFlags = [
+    (lib.cmakeBool "ANDROID_TOOLS_ADB_ENABLE_MDNS" true)
+  ];
 
-  meta = with lib; {
+  meta = {
     description = "Android SDK platform tools";
     longDescription = ''
       Android SDK Platform-Tools is a component for the Android SDK. It
@@ -74,11 +92,12 @@ stdenv.mkDerivation rec {
     # https://developer.android.com/studio/command-line#tools-platform
     # https://developer.android.com/studio/releases/platform-tools
     homepage = "https://github.com/nmeum/android-tools";
-    license = with licenses; [
+    license = with lib.licenses; [
       asl20
       unicode-dfs-2015
+      mit
     ];
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ primeos ];
+    platforms = lib.platforms.unix;
+    teams = [ lib.teams.android ];
   };
 }

@@ -9,7 +9,6 @@
   moto,
   pyjwt,
   pytestCheckHook,
-  pythonOlder,
   requests,
   requests-mock,
   setuptools,
@@ -20,10 +19,8 @@ buildPythonPackage rec {
   version = "2024.5.1";
   pyproject = true;
 
-  disabled = pythonOlder "3.8";
-
   src = fetchFromGitHub {
-    owner = "pvizeli";
+    owner = "NabuCasa";
     repo = "pycognito";
     tag = version;
     hash = "sha256-U23fFLru4j6GnWMcYtsCW9BVJkVcCoefPH6oMijYGew=";
@@ -36,7 +33,8 @@ buildPythonPackage rec {
     envs
     pyjwt
     requests
-  ] ++ pyjwt.optional-dependencies.crypto;
+  ]
+  ++ pyjwt.optional-dependencies.crypto;
 
   nativeCheckInputs = [
     freezegun
@@ -44,9 +42,10 @@ buildPythonPackage rec {
     moto
     pytestCheckHook
     requests-mock
-  ] ++ moto.optional-dependencies.cognitoidp;
+  ]
+  ++ moto.optional-dependencies.cognitoidp;
 
-  pytestFlagsArray = [ "tests.py" ];
+  enabledTestPaths = [ "tests.py" ];
 
   disabledTests = [
     # Test requires network access
@@ -55,11 +54,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pycognito" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python class to integrate Boto3's Cognito client so it is easy to login users. With SRP support";
-    homepage = "https://github.com/pvizeli/pycognito";
+    homepage = "https://github.com/NabuCasa/pycognito";
     changelog = "https://github.com/NabuCasa/pycognito/releases/tag/${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ mic92 ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ mic92 ];
   };
 }

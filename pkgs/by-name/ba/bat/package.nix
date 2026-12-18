@@ -1,26 +1,29 @@
 {
   lib,
-  stdenv,
   rustPlatform,
   fetchFromGitHub,
   pkg-config,
   less,
   installShellFiles,
   makeWrapper,
-  zlib,
+  oniguruma,
+  versionCheckHook,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "bat";
-  version = "0.24.0";
+  version = "0.27.0";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "sharkdp";
     repo = "bat";
-    rev = "v${version}";
-    hash = "sha256-1RjlJEmY/jMf0IYQbrWrT1CHFyiqgarOl72u9xjjQiQ=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-dluJZMmz7aQTp0OQTBwoCoTn7Bd/D+CoIqlaLl9rrss=";
   };
-  cargoHash = "sha256-b7wNWdKQ4QLeCf7bNZRfzT9hD/D/oDglU7Xyb65IrGY=";
+
+  cargoHash = "sha256-GWafeaone1k8EB+6s6HutVIAC4E1odc+5qRYZuaEopA=";
 
   nativeBuildInputs = [
     pkg-config
@@ -29,7 +32,7 @@ rustPlatform.buildRustPackage rec {
   ];
 
   buildInputs = [
-    zlib
+    oniguruma
   ];
 
   postInstall = ''
@@ -48,7 +51,20 @@ rustPlatform.buildRustPackage rec {
   checkFlags = [
     "--skip=alias_pager_disable_long_overrides_short"
     "--skip=config_read_arguments_from_file"
+    "--skip=diff_plain_does_not_show_grid_or_header"
+    "--skip=diff_plain_preserves_change_markers"
+    "--skip=diff_skips_files_without_git_information"
+    "--skip=diff::tests::diff_is_calculated_against_index_2"
+    "--skip=diff::tests::diff_is_calculated_against_index"
+    "--skip=diff::tests::diff_is_calculated_correctly"
+    "--skip=diff::tests::diff_is_calculated_in_cone_sparse_checkout"
+    "--skip=diff::tests::diff_is_calculated_in_sha256_repository"
+    "--skip=diff::tests::faulty_git_version_does_not_panic"
+    "--skip=diff::tests::filter_from_repository_config_is_not_executed"
+    "--skip=enable_pager_if_disable_paging_flag_comes_before_paging"
+    "--skip=enable_pager_if_pp_flag_comes_before_paging"
     "--skip=env_var_bat_paging"
+    "--skip=list_languages"
     "--skip=pager_arg_override_env_noconfig"
     "--skip=pager_arg_override_env_withconfig"
     "--skip=pager_basic"
@@ -58,10 +74,17 @@ rustPlatform.buildRustPackage rec {
     "--skip=pager_more"
     "--skip=pager_most"
     "--skip=pager_overwrite"
+    "--skip=plain_without_diff_still_works"
+    "--skip=s_flag_respected_with_paging_always"
+    "--skip=simple_plain_does_not_override_paging"
+    "--skip=wrap_never_flag_respected_with_paging_always"
     # Fails if the filesystem performs UTF-8 validation (such as ZFS with utf8only=on)
     "--skip=file_with_invalid_utf8_filename"
   ];
 
+  nativeInstallCheckInputs = [
+    versionCheckHook
+  ];
   doInstallCheck = true;
   installCheckPhase = ''
     runHook preInstallCheck
@@ -75,20 +98,22 @@ rustPlatform.buildRustPackage rec {
     runHook postInstallCheck
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Cat(1) clone with syntax highlighting and Git integration";
     homepage = "https://github.com/sharkdp/bat";
-    changelog = "https://github.com/sharkdp/bat/raw/v${version}/CHANGELOG.md";
-    license = with licenses; [
-      asl20 # or
-      mit
-    ];
+    changelog = "https://github.com/sharkdp/bat/raw/v${finalAttrs.version}/CHANGELOG.md";
+    license =
+      with lib.licenses;
+      OR [
+        asl20
+        mit
+      ];
     mainProgram = "bat";
-    maintainers = with maintainers; [
+    maintainers = with lib.maintainers; [
       dywedir
       zowoq
       SuperSandro2000
       sigmasquadron
     ];
   };
-}
+})

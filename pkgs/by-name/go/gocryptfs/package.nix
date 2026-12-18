@@ -2,26 +2,30 @@
   lib,
   buildGoModule,
   fetchFromGitHub,
-  fuse,
   makeWrapper,
   openssl,
   pandoc,
   pkg-config,
   libfido2,
+  nixosTests,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "gocryptfs";
-  version = "2.4.0";
+  version = "2.7.0";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "rfjakob";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-lStaMj2f8lQZx2E42o4ikPmFQzydlN3PFKwFvUx37SI=";
+    repo = "gocryptfs";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-c7vBcaNlISzbkK5MFFFzmQMstvinYH4jX/hBBUbGZWk=";
   };
 
-  vendorHash = "sha256-ir7FR7ndbPhzUOCVPrYO0SEe03wDFIP74I4X6HJxtE8=";
+  patches = [ ./0001-mount.go-try-fusermount3-suid-wrapper-and-fallback-t.patch ];
+
+  vendorHash = "sha256-6K8J4VttEbvehq8mc8sc0jgh8/buS295JWyJJA9QIBQ=";
 
   nativeBuildInputs = [
     makeWrapper
@@ -34,7 +38,7 @@ buildGoModule rec {
   propagatedBuildInputs = [ libfido2 ];
 
   ldflags = [
-    "-X main.GitVersion=${version}"
+    "-X main.GitVersion=${finalAttrs.version}"
     "-X main.GitVersionFuse=[vendored]"
     "-X main.BuildDate=unknown"
   ];
@@ -55,23 +59,20 @@ buildGoModule rec {
     popd
   '';
 
-  # use --suffix here to ensure we don't shadow /run/wrappers/bin/fusermount,
-  # as the setuid wrapper is required to use gocryptfs as non-root on NixOS
   postInstall = ''
-    wrapProgram $out/bin/gocryptfs \
-      --suffix PATH : ${lib.makeBinPath [ fuse ]}
     ln -s $out/bin/gocryptfs $out/bin/mount.fuse.gocryptfs
   '';
 
-  meta = with lib; {
+  passthru.tests.gocryptfs = nixosTests.gocryptfs;
+
+  meta = {
     description = "Encrypted overlay filesystem written in Go";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     homepage = "https://nuetzlich.net/gocryptfs/";
-    maintainers = with maintainers; [
+    maintainers = with lib.maintainers; [
       flokli
-      offline
       prusnak
     ];
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
-}
+})

@@ -10,18 +10,17 @@ with lib;
 let
   cfg = config.services.powerdns-admin;
 
-  configText =
-    ''
-      ${cfg.config}
-    ''
-    + optionalString (cfg.secretKeyFile != null) ''
-      with open('${cfg.secretKeyFile}') as file:
-        SECRET_KEY = file.read()
-    ''
-    + optionalString (cfg.saltFile != null) ''
-      with open('${cfg.saltFile}') as file:
-        SALT = file.read()
-    '';
+  configText = ''
+    ${cfg.config}
+  ''
+  + optionalString (cfg.secretKeyFile != null) ''
+    with open('${cfg.secretKeyFile}') as file:
+      SECRET_KEY = file.read().strip()
+  ''
+  + optionalString (cfg.saltFile != null) ''
+    with open('${cfg.saltFile}') as file:
+      SALT = file.read().strip()
+  '';
 in
 {
   options.services.powerdns-admin = {
@@ -42,14 +41,21 @@ in
       type = types.str;
       default = "";
       example = ''
+        import cachelib
+
         BIND_ADDRESS = '127.0.0.1'
         PORT = 8000
         SQLALCHEMY_DATABASE_URI = 'postgresql://powerdnsadmin@/powerdnsadmin?host=/run/postgresql'
+        SESSION_TYPE = 'cachelib'
+        SESSION_CACHELIB = cachelib.simple.SimpleCache()
       '';
       description = ''
         Configuration python file.
         See [the example configuration](https://github.com/ngoduykhanh/PowerDNS-Admin/blob/v${pkgs.powerdns-admin.version}/configs/development.py)
         for options.
+        Also see [Flask Session configuration](https://flask-session.readthedocs.io/en/latest/config.html#SESSION_TYPE)
+        as the version shipped with NixOS is more recent than the one PowerDNS-Admin expects
+        and it requires explicit configuration.
       '';
     };
 
@@ -57,8 +63,9 @@ in
       type = types.nullOr types.path;
       example = "/etc/powerdns-admin/secret";
       description = ''
-        The secret used to create cookies.
-        This needs to be set, otherwise the default is used and everyone can forge valid login cookies.
+        The secret used to sign cookies and email-confirmation links.
+        It must be at least 32 characters long, otherwise PowerDNS-Admin refuses
+        to start. Generate one with e.g. `openssl rand -hex 32`.
         Set this to null to ignore this setting and configure it through another way.
       '';
     };
@@ -67,8 +74,10 @@ in
       type = types.nullOr types.path;
       example = "/etc/powerdns-admin/salt";
       description = ''
-        The salt used for serialization.
-        This should be set, otherwise the default is used.
+        The bcrypt salt used to hash API keys, in the `$2b$12$` plus 22
+        characters form. It must be valid, otherwise PowerDNS-Admin refuses to
+        start. Generate one with
+        `nix-shell -p 'python3.withPackages (p: [ p.bcrypt ])' --run "python3 -c 'import bcrypt; print(bcrypt.gensalt().decode())'"`.
         Set this to null to ignore this setting and configure it through another way.
       '';
     };
@@ -78,14 +87,18 @@ in
     systemd.services.powerdns-admin = {
       description = "PowerDNS web interface";
       wantedBy = [ "multi-user.target" ];
-      after = [ "networking.target" ];
+      after = [ "network.target" ];
 
       environment.FLASK_CONF = builtins.toFile "powerdns-admin-config.py" configText;
       environment.PYTHONPATH = pkgs.powerdns-admin.pythonPath;
+      environment.POWERDNSADMIN_ASSETS_PREBUILT = "1";
       serviceConfig = {
         ExecStart = "${pkgs.powerdns-admin}/bin/powerdns-admin --pid /run/powerdns-admin/pid ${escapeShellArgs cfg.extraArgs}";
-        # Set environment variables only for starting flask database upgrade
-        ExecStartPre = "${pkgs.coreutils}/bin/env FLASK_APP=${pkgs.powerdns-admin}/share/powerdnsadmin/__init__.py SESSION_TYPE= ${pkgs.python3Packages.flask}/bin/flask db upgrade -d ${pkgs.powerdns-admin}/share/migrations";
+        ExecStartPre = [
+          "${pkgs.coreutils}/bin/env FLASK_APP=${pkgs.powerdns-admin}/share/powerdnsadmin/__init__.py ${pkgs.python3Packages.flask}/bin/flask db upgrade -d ${pkgs.powerdns-admin}/share/migrations"
+          # Fails when the table the last migration creates is missing.
+          "${pkgs.coreutils}/bin/env FLASK_APP=${pkgs.powerdns-admin}/share/powerdnsadmin/__init__.py ${pkgs.python3Packages.flask}/bin/flask check-auth-throttle"
+        ];
         ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
         ExecStop = "${pkgs.coreutils}/bin/kill -TERM $MAINPID";
         PIDFile = "/run/powerdns-admin/pid";
@@ -93,16 +106,15 @@ in
         User = "powerdnsadmin";
         Group = "powerdnsadmin";
 
-        BindReadOnlyPaths =
-          [
-            "/nix/store"
-            "-/etc/resolv.conf"
-            "-/etc/nsswitch.conf"
-            "-/etc/hosts"
-            "-/etc/localtime"
-          ]
-          ++ (optional (cfg.secretKeyFile != null) cfg.secretKeyFile)
-          ++ (optional (cfg.saltFile != null) cfg.saltFile);
+        BindReadOnlyPaths = [
+          "/nix/store"
+          "-/etc/resolv.conf"
+          "-/etc/nsswitch.conf"
+          "-/etc/hosts"
+          "-/etc/localtime"
+        ]
+        ++ (optional (cfg.secretKeyFile != null) cfg.secretKeyFile)
+        ++ (optional (cfg.saltFile != null) cfg.saltFile);
         # ProtectClock= adds DeviceAllow=char-rtc r
         DeviceAllow = "";
         # Implies ProtectSystem=strict, which re-mounts all paths

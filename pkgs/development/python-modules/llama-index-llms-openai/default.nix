@@ -4,29 +4,25 @@
   fetchPypi,
   llama-index-core,
   openai,
-  poetry-core,
-  pythonOlder,
+  hatchling,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "llama-index-llms-openai";
-  version = "0.3.12";
+  version = "0.9.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchPypi {
     pname = "llama_index_llms_openai";
-    inherit version;
-    hash = "sha256-GIAnOn5AnAXx28zbrFzjwhR3GQHNNpautVainf7YR3o=";
+    inherit (finalAttrs) version;
+    hash = "sha256-tk3AaA0n3ZkyLDvYG2cMoGOshmVPq7zeOBFSqI5bLlw=";
   };
 
-  pythonRemoveDeps = [
-    # Circular dependency
-    "llama-index-agent-openai"
-  ];
+  build-system = [ hatchling ];
 
-  build-system = [ poetry-core ];
+  pythonRelaxDeps = [
+    "openai"
+  ];
 
   dependencies = [
     llama-index-core
@@ -38,10 +34,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "llama_index.llms.openai" ];
 
-  meta = with lib; {
+  meta = {
     description = "LlamaIndex LLMS Integration for OpenAI";
     homepage = "https://github.com/run-llama/llama_index/tree/main/llama-index-integrations/llms/llama-index-llms-openai";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

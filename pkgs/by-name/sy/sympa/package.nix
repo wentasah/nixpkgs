@@ -12,7 +12,7 @@ let
   runtimeDir = "/run/sympa";
   perlEnv = perl.withPackages (
     p: with p; [
-      ArchiveZip
+      ArchiveZipSimpleZip
       CGI
       CGIFast
       ClassSingleton
@@ -25,6 +25,7 @@ let
       FileCopyRecursive
       FileNFSLock
       FilePath
+      GetoptLong
       HTMLParser
       HTMLFormatter
       HTMLTree
@@ -46,13 +47,21 @@ let
       TermProgressBar
       TemplateToolkit
       URI
+      URIFind
       UnicodeLineBreak
+      UnicodeUTF8
       XMLLibXML
 
       ### Features
+      AuthCAS
       Clone
       CryptEksblowfish
+      CryptOpenSSLX509
+      CryptSMIME
+      CryptX
+      LWPProtocolHttps
 
+      DBDCSV
       DBDPg
       DBDSQLite
       DBDmysql
@@ -68,15 +77,15 @@ let
     ]
   );
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "sympa";
-  version = "6.2.74";
+  version = "6.2.80";
 
   src = fetchFromGitHub {
     owner = "sympa-community";
-    repo = pname;
-    rev = version;
-    sha256 = "sha256-Z5V4LqogIobs8pT+ED6iZGjnC+J+GQBHq2opu1yv/7k=";
+    repo = "sympa";
+    rev = finalAttrs.version;
+    sha256 = "sha256-VTIJzq6oELAFUXIVJjf8Z5G5fu3KWdukkhbKHGyC+lc=";
   };
 
   configureFlags = [
@@ -92,13 +101,14 @@ stdenv.mkDerivation rec {
     "--with-spooldir=${dataDir}/spool"
     "--with-expldir=${dataDir}/list_data"
   ];
-  nativeBuildInputs = [ autoreconfHook ];
-  buildInputs = [ perlEnv ];
-  patches = [ ./make-docs.patch ];
-
-  prePatch = ''
-    patchShebangs po/sympa/add-lang.pl
-  '';
+  nativeBuildInputs = [
+    autoreconfHook
+    perlEnv
+  ];
+  strictDeps = true;
+  patches = [
+    ./make-docs.patch
+  ];
 
   preInstall = ''
     mkdir "$TMP/bin"
@@ -109,6 +119,15 @@ stdenv.mkDerivation rec {
     PATH="$TMP/bin:$PATH"
   '';
 
+  installFlags = [
+    "confdir=${placeholder "out"}/var/lib/sympa/etc"
+    "expldir=${placeholder "out"}/var/lib/sympa/list_data"
+    "lockdir=${placeholder "out"}/run/sympa"
+    "piddir=${placeholder "out"}/run/sympa"
+    "spooldir=${placeholder "out"}/var/lib/sympa/spool"
+    "sysconfdir=${placeholder "out"}/var/lib/sympa/etc"
+  ];
+
   postInstall = ''
     rm -rf "$TMP/bin"
   '';
@@ -117,14 +136,13 @@ stdenv.mkDerivation rec {
     inherit (nixosTests) sympa;
   };
 
-  meta = with lib; {
+  meta = {
     description = "Open source mailing list manager";
-    homepage = "https://www.sympa.org";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [
+    homepage = "https://www.sympa.community/sympa/";
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [
       sorki
-      mmilata
     ];
-    platforms = platforms.all;
+    platforms = lib.platforms.all;
   };
-}
+})

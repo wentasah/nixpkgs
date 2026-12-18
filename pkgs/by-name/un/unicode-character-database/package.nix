@@ -5,14 +5,18 @@
   unzip,
 }:
 
-stdenvNoCC.mkDerivation rec {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "unicode-character-database";
-  version = "16.0.0";
+  version = "18.0.0";
 
   src = fetchurl {
-    url = "https://www.unicode.org/Public/zipped/${version}/UCD.zip";
-    sha256 = "sha256-yG3YHysUpDsMwGSqX4mqckE4aAHjXFnHmE5XmDJjTrI=";
+    url = "https://www.unicode.org/Public/${finalAttrs.version}/ucd/UCD.zip";
+    sha256 = "sha256-ez5VVRQGC5IpDRVPU2VcXrD6YrFusEwDQ0/3LRpmoNg=";
   };
+  __structuredAttrs = true;
+  strictDeps = true;
+  enableParallelBuilding = false; # nothing to build
+  doCheck = false; # no tests to run
 
   nativeBuildInputs = [
     unzip
@@ -30,10 +34,13 @@ stdenvNoCC.mkDerivation rec {
     runHook postInstall
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Unicode Character Database";
     homepage = "https://www.unicode.org/";
-    license = licenses.unicode-dfs-2016;
-    platforms = platforms.all;
+    license = lib.licenses.unicode-30;
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [
+      sandarukasa
+    ];
   };
-}
+})

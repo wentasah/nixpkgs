@@ -9,6 +9,7 @@
   glib,
   libredirect,
   nixosTests,
+  udevCheckHook,
 }:
 let
   myPatchElf = file: ''
@@ -21,16 +22,18 @@ let
 in
 stdenv.mkDerivation rec {
   pname = "brscan5";
-  version = "1.3.1-0";
+  version = "1.8.1-0";
   src =
     {
+      # Note that these downloads may be region-locked; testing further updates locally could
+      # require a VPN depending on your region.
       "i686-linux" = fetchurl {
         url = "https://download.brother.com/welcome/dlf104034/${pname}-${version}.i386.deb";
-        hash = "sha256-BgS64vwsKESJBDz9H2MDwcGiresROSNFP1b+7+zlE5c=";
+        hash = "sha256-uOX2NX7H+Tsyz5TX7SyAQD0UYYg6qGjAG6qxQu/wxLI=";
       };
       "x86_64-linux" = fetchurl {
         url = "https://download.brother.com/welcome/dlf104033/${pname}-${version}.amd64.deb";
-        hash = "sha256-0UMbXMBlyiZI90WG5FWEP2mIZEBsxXd11dtgtyuSDnY=";
+        hash = "sha256-jmxEnstL6zkXWTPkZS7SeUJjIvWfR1bsLh8FH8ELL+g=";
       };
     }
     ."${system}" or (throw "Unsupported system: ${system}");
@@ -43,6 +46,7 @@ stdenv.mkDerivation rec {
   nativeBuildInputs = [
     makeWrapper
     patchelf
+    udevCheckHook
   ];
   buildInputs = [
     libusb1
@@ -59,9 +63,9 @@ stdenv.mkDerivation rec {
       # strings -n 10 --radix=d opt/brother/scanner/brscan5/libsane-brother5.so.1.0.7 | grep "/opt/brother/scanner/brscan5/models"
       patchOffsetBytes =
         if system == "x86_64-linux" then
-          86592
+          86976
         else if system == "i686-linux" then
-          79236
+          79536
         else
           throw "Unsupported system: ${system}";
     in
@@ -72,13 +76,16 @@ stdenv.mkDerivation rec {
 
       for file in opt/brother/scanner/brscan5/*.so.* opt/brother/scanner/brscan5/brscan_[cg]netconfig; do
         if ! test -L $file; then
-          patchelf --set-rpath ${lib.makeLibraryPath buildInputs} $file
+          patchelf --set-rpath ${lib.makeLibraryPath buildInputs}:$out/opt/brother/scanner/brscan5 $file
         fi
       done
 
       # driver is hardcoded to look in /opt/brother/scanner/brscan5/models for model metadata.
       # patch it to look in /etc/opt/brother/scanner/models instead, so nixos environment.etc can make it available
       printf '/etc/opt/brother/scanner/models\x00' | dd of=opt/brother/scanner/brscan5/libsane-brother5.so.1.0.7 bs=1 seek=${toString patchOffsetBytes} conv=notrunc
+
+      # remove deprecated SYSFS udev rule
+      sed -i -e '/^SYSFS/d' opt/brother/scanner/brscan5/udev-rules/*.rules
     '';
 
   installPhase = ''
@@ -91,7 +98,7 @@ stdenv.mkDerivation rec {
     pushd $out/$PATH_TO_BRSCAN5
       ln -s libLxBsDeviceAccs.so.1.0.0 libLxBsDeviceAccs.so.1
       ln -s libLxBsNetDevAccs.so.1.0.0 libLxBsNetDevAccs.so.1
-      ln -s libLxBsScanCoreApi.so.3.2.0 libLxBsScanCoreApi.so.3
+      ln -s libLxBsScanCoreApi.so.3.2.6 libLxBsScanCoreApi.so.3
       ln -s libLxBsUsbDevAccs.so.1.0.0 libLxBsUsbDevAccs.so.1
       ln -s libsane-brother5.so.1.0.7 libsane-brother5.so.1
     popd
@@ -104,26 +111,32 @@ stdenv.mkDerivation rec {
     makeWrapper \
       "$out/$PATH_TO_BRSCAN5/brsaneconfig5" \
       "$out/bin/brsaneconfig5" \
-      --suffix-each NIX_REDIRECT ":" "/etc/opt/brother/scanner/brscan5=$out/opt/brother/scanner/brscan5 /opt/brother/scanner/brscan5=$out/opt/brother/scanner/brscan5" \
+      --suffix-each NIX_REDIRECTS ":" "/etc/opt/brother/scanner/brscan5=$out/opt/brother/scanner/brscan5 /opt/brother/scanner/brscan5=$out/opt/brother/scanner/brscan5" \
       --set LD_PRELOAD ${libredirect}/lib/libredirect.so
 
     mkdir -p $out/etc/sane.d/dll.d
     echo "brother5" > $out/etc/sane.d/dll.d/brother5.conf
 
     mkdir -p $out/etc/udev/rules.d
-    cp -p $PATH_TO_BRSCAN5/udev-rules/NN-brother-mfp-brscan5-1.0.2-2.rules \
+    install -m 0444 $PATH_TO_BRSCAN5/udev-rules/NN-brother-mfp-brscan5-1.0.2-2.rules \
       $out/etc/udev/rules.d/49-brother-mfp-brscan5-1.0.2-2.rules
 
     ETCDIR=$out/etc/opt/brother/scanner/brscan5
     mkdir -p $ETCDIR
-    cp -rp $PATH_TO_BRSCAN5/{models,brscan5.ini,brsanenetdevice.cfg} $ETCDIR/
+    cp -rp $PATH_TO_BRSCAN5/{models,brscan5.ini,brsanenetdevice} $ETCDIR/
 
     runHook postInstall
   '';
 
+  # We want to run the udevCheckHook
+  doInstallCheck = true;
+
   dontPatchELF = true;
 
-  passthru.tests = { inherit (nixosTests) brscan5; };
+  passthru = {
+    saneBackendNames = [ "brother5" ];
+    tests = { inherit (nixosTests) brscan5; };
+  };
 
   meta = {
     description = "Brother brscan5 sane backend driver";

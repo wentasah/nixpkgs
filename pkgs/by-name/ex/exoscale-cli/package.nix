@@ -5,26 +5,31 @@
   installShellFiles,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "exoscale-cli";
-  version = "1.77.2";
+  version = "1.104.1";
 
   src = fetchFromGitHub {
     owner = "exoscale";
     repo = "cli";
-    rev = "v${version}";
-    sha256 = "sha256-hVuQBdmVBEwioNYHPUneF5Ink12Lh5cdS7UU2hd6SXs=";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-Xp1GZYAyez6PkpX2lVXmUktGpw9IOEkUF6m1lQLcC7c=";
   };
 
   vendorHash = null;
 
   nativeBuildInputs = [ installShellFiles ];
 
+  excludedPackages = [
+    "tests/e2e"
+    "tests/integ"
+  ];
+
   ldflags = [
     "-s"
     "-w"
-    "-X main.version=${version}"
-    "-X main.commit=${src.rev}"
+    "-X main.version=${finalAttrs.version}"
+    "-X main.commit=${finalAttrs.src.rev}"
   ];
 
   # we need to rename the resulting binary but can't use buildFlags with -o here
@@ -53,4 +58,4 @@ buildGoModule rec {
     maintainers = with lib.maintainers; [ viraptor ];
     mainProgram = "exo";
   };
-}
+})

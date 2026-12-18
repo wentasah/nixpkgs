@@ -5,31 +5,31 @@
   fetchFromGitHub,
   pytest-asyncio,
   pytestCheckHook,
-  pythonOlder,
+  setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pywizlight";
-  version = "0.5.14";
-  format = "setuptools";
-
-  disabled = pythonOlder "3.7";
+  version = "0.6.7";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "sbidy";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-IkuAYEg5nuUT6zxmuJe6afp4MVWf0+HAnEoAdOrdTvQ=";
+    repo = "pywizlight";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-pgN+iEiAoK55wviZkecpOzoWJ3dL+/U+z8TSffTt//M=";
   };
 
-  propagatedBuildInputs = [ click ];
+  build-system = [ setuptools ];
+
+  dependencies = [ click ];
 
   nativeCheckInputs = [
     pytest-asyncio
     pytestCheckHook
   ];
 
-  pytestFlagsArray = [ "--asyncio-mode=auto" ];
+  pytestFlags = [ "--asyncio-mode=auto" ];
 
   disabledTests = [
     # Tests requires network features (e. g., discovery testing)
@@ -42,12 +42,19 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pywizlight" ];
 
-  meta = with lib; {
-    description = "Python connector for WiZ light bulbs";
-    mainProgram = "wizlight";
-    homepage = "https://github.com/sbidy/pywizlight";
-    changelog = "https://github.com/sbidy/pywizlight/releases/tag/v${version}";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+  passthru = {
+    # 0.6.4 made `wizlight.state` a list (multi-zone bulbs), which the wiz
+    # component of Home Assistant, the only user, can't handle yet; update
+    # once its manifest requires >= 0.6.4 (home-assistant/core#177502)
+    skipBulkUpdate = true; # nixpkgs-update: no auto update
   };
-}
+
+  meta = {
+    description = "Python connector for WiZ light bulbs";
+    homepage = "https://github.com/sbidy/pywizlight";
+    changelog = "https://github.com/sbidy/pywizlight/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
+    mainProgram = "wizlight";
+  };
+})

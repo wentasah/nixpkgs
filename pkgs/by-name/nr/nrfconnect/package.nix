@@ -1,43 +1,38 @@
 {
   lib,
+  stdenv,
   fetchurl,
   appimageTools,
+  segger-jlink-headless,
 }:
 
-let
+appimageTools.wrapType2 (finalAttrs: {
   pname = "nrfconnect";
-  version = "4.4.1";
-
+  version = "5.3.1";
   src = fetchurl {
-    url = "https://nsscprodmedia.blob.core.windows.net/prod/software-and-other-downloads/desktop-software/nrf-connect-for-desktop/${lib.versions.major version}-${lib.versions.minor version}-${lib.versions.patch version}/nrfconnect-${version}-x86_64.appimage";
-    hash = "sha256-x/vVSOEajuQtLATRXk8DVLlXHegCqP+acecaOFNeBb8=";
-    name = "${pname}-${version}.AppImage";
+    url = "https://eu.files.nordicsemi.com/ui/api/v1/download?repoKey=web-assets-com_nordicsemi&path=external%2fswtools%2fncd%2flauncher%2fv${finalAttrs.version}%2fnrfconnect-${finalAttrs.version}-x86_64.AppImage";
+    hash = "sha256-IRpY8D9jigQjWvBVEfFshqTV4h9/6OaJf9T178B2m/c=";
+    name = "${finalAttrs.pname}-${finalAttrs.version}.AppImage";
   };
 
-  appimageContents = appimageTools.extractType2 {
-    inherit pname version src;
-  };
-
-in
-appimageTools.wrapType2 {
-  inherit pname version src;
-
-  extraPkgs = pkgs: [ pkgs.segger-jlink ];
+  extraPkgs = pkgs: [
+    segger-jlink-headless
+  ];
 
   extraInstallCommands = ''
-    install -Dm444 ${appimageContents}/nrfconnect.desktop -t $out/share/applications
-    install -Dm444 ${appimageContents}/usr/share/icons/hicolor/512x512/apps/nrfconnect.png \
+    install -Dm444 ${finalAttrs.contents}/nrfconnect.desktop -t $out/share/applications
+    install -Dm444 ${finalAttrs.contents}/usr/share/icons/hicolor/512x512/apps/nrfconnect.png \
       -t $out/share/icons/hicolor/512x512/apps
     substituteInPlace $out/share/applications/nrfconnect.desktop \
-      --replace 'Exec=AppRun' 'Exec=nrfconnect'
+      --replace-fail 'Exec=AppRun' 'Exec=nrfconnect'
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Nordic Semiconductor nRF Connect for Desktop";
     homepage = "https://www.nordicsemi.com/Products/Development-tools/nRF-Connect-for-desktop";
-    license = licenses.unfree;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ stargate01 ];
+    license = lib.licenses.unfree;
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [ stargate01 ];
     mainProgram = "nrfconnect";
   };
-}
+})

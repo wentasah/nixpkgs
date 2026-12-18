@@ -3,9 +3,10 @@
   stdenvNoCC,
   fetchurl,
   nixosTests,
-  nextcloud28Packages,
-  nextcloud29Packages,
-  nextcloud30Packages,
+  nix-update-script,
+  nextcloud33Packages,
+  nextcloud34Packages,
+  nextcloud35Packages,
 }:
 
 let
@@ -21,16 +22,12 @@ let
       pname = "nextcloud";
       inherit version;
 
+      __structuredAttrs = true;
+      strictDeps = true;
+
       src = fetchurl {
         url = "https://download.nextcloud.com/server/releases/nextcloud-${version}.tar.bz2";
         inherit hash;
-      };
-
-      passthru = {
-        tests = lib.filterAttrs (
-          key: _: (lib.hasSuffix (lib.versions.major version) key)
-        ) nixosTests.nextcloud;
-        inherit packages;
       };
 
       installPhase = ''
@@ -40,16 +37,22 @@ let
         runHook postInstall
       '';
 
+      passthru = {
+        tests = nixosTests.nextcloud."nextcloud${lib.versions.major version}";
+        inherit packages;
+        updateScript = nix-update-script {
+          extraArgs = [
+            "--url=https://github.com/nextcloud/server"
+            "--version-regex=^v(${lib.versions.major version}\\.[0-9]+\\.[0-9]+)$"
+          ];
+        };
+      };
+
       meta = {
         changelog = "https://nextcloud.com/changelog/#${lib.replaceStrings [ "." ] [ "-" ] version}";
         description = "Sharing solution for files, calendars, contacts and more";
         homepage = "https://nextcloud.com";
-        maintainers = with lib.maintainers; [
-          schneefux
-          bachp
-          globin
-          ma27
-        ];
+        teams = [ lib.teams.nextcloud ];
         license = lib.licenses.agpl3Plus;
         platforms = lib.platforms.linux;
         knownVulnerabilities =
@@ -58,24 +61,22 @@ let
     };
 in
 {
-  nextcloud28 = generic {
-    version = "28.0.14";
-    hash = "sha256-SpN/GIJIZCbJcD5Z7EspP2Ib6NCAt/hQFvYpkDw68zY=";
-    packages = nextcloud28Packages;
+  nextcloud33 = generic {
+    version = "33.0.12";
+    hash = "sha256-J+lk9NKw5wnLN3pl4KnuN14D+5Z1IhWlkxqmvDGLHlE=";
+    packages = nextcloud33Packages;
   };
 
-  nextcloud29 = generic {
-    version = "29.0.10";
-    hash = "sha256-pYY9nxOvF38n2IMxf5bD0XbnscpwsN3XlYSUWCtJRXc=";
-    packages = nextcloud29Packages;
+  nextcloud34 = generic {
+    version = "34.0.7";
+    hash = "sha256-d3Y2VR3TMYwL5bMGNXcKpMrJLRIrc+z78LcDz37GbC8=";
+    packages = nextcloud34Packages;
   };
 
-  nextcloud30 = generic {
-    version = "30.0.4";
-    hash = "sha256-62qrqazvRC8rPkqZa37ope0kRC+bumgSN/so7ZcOH6U=";
-    packages = nextcloud30Packages;
+  nextcloud35 = generic {
+    version = "35.0.4";
+    hash = "sha256-USumGliqAz1Cwf5nJjfCbDgmt4aE4YJg8UR6VdPR1ew=";
+    packages = nextcloud35Packages;
   };
 
-  # tip: get the sha with:
-  # curl 'https://download.nextcloud.com/server/releases/nextcloud-${version}.tar.bz2.sha256'
 }

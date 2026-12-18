@@ -7,7 +7,6 @@
   numpy,
   pandas,
   pytestCheckHook,
-  pythonOlder,
   setuptools,
   setuptools-scm,
   jpype1,
@@ -15,16 +14,14 @@
 
 buildPythonPackage rec {
   pname = "tabula-py";
-  version = "2.10.0";
+  version = "2.11.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.9";
 
   src = fetchFromGitHub {
     owner = "chezou";
     repo = "tabula-py";
     tag = "v${version}";
-    hash = "sha256-PQbwm9ho3XtpmZ7N7ASkrV8gk9Jom+yQKlt2fUa948s=";
+    hash = "sha256-ZAknvFHh1RyGDGkwcK9aQLbXY34eET/04rfj1ZMvYyE=";
   };
 
   postPatch = ''
@@ -63,11 +60,11 @@ buildPythonPackage rec {
     "test_read_pdf_with_silent_true"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Module to extract table from PDF into pandas DataFrame";
     homepage = "https://github.com/chezou/tabula-py";
     changelog = "https://github.com/chezou/tabula-py/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
 }

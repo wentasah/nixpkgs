@@ -10,42 +10,54 @@
 
   # native dependencies
   abseil-cpp,
-  darwin,
 
   # tests
   pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "webrtc-noise-gain";
-  version = "1.2.5";
+  version = "1.3.0";
   pyproject = true;
 
   src = fetchFromGitHub {
-    owner = "rhasspy";
+    owner = "OHF-Voice";
     repo = "webrtc-noise-gain";
-    tag = "v${version}";
-    hash = "sha256-GbdG2XM11zgPk2VZ0mu7qMv256jaMyJDHdBCBUnynMY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-EfMqmtdW7k7DDPWxpOOsnpH9H4ifGQORnNlO+pnoLRk=";
   };
 
-  nativeBuildInputs = [
-    pybind11
-    setuptools
+  patches = [
+    ./0001-fix-missing-cstdint-include.patch
   ];
 
-  buildInputs = [
-    abseil-cpp
-  ] ++ lib.optionals (stdenv.hostPlatform.isDarwin) [ darwin.apple_sdk.frameworks.CoreServices ];
+  postPatch = with stdenv.hostPlatform.uname; ''
+    # Configure the correct host platform for cross builds
+    substituteInPlace setup.py --replace-fail \
+      "system = platform.system().lower()" \
+      'system = "${lib.toLower system}"'
+    substituteInPlace setup.py --replace-fail \
+      "machine = platform.machine().lower()" \
+      'machine = "${lib.toLower processor}"'
+  '';
+
+  build-system = [ setuptools ];
+
+  buildInputs = [ abseil-cpp ];
 
   pythonImportsCheck = [ "webrtc_noise_gain" ];
 
   nativeCheckInputs = [ pytestCheckHook ];
 
-  meta = with lib; {
+  preCheck = ''
+    rm -rf webrtc_noise_gain
+  '';
+
+  meta = {
     description = "Tiny wrapper around webrtc-audio-processing for noise suppression/auto gain only";
-    homepage = "https://github.com/rhasspy/webrtc-noise-gain";
-    changelog = "https://github.com/rhasspy/webrtc-noise-gain/blob/${src.rev}/CHANGELOG.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [ hexa ];
+    homepage = "https://github.com/OHF-Voice/webrtc-noise-gain";
+    changelog = "https://github.com/OHF-Voice/webrtc-noise-gain/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ hexa ];
   };
-}
+})

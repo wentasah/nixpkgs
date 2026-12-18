@@ -2,29 +2,67 @@
   rustPlatform,
   fetchFromGitHub,
   lib,
+  acl,
+  nix-update-script,
+  installShellFiles,
+  stdenv,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "xcp";
-  version = "0.23.0";
+  version = "0.24.9";
 
   src = fetchFromGitHub {
     owner = "tarka";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-W9gSVZcL171ibcBBblQo1+baux78q+ZuGAOC7nAyQ20=";
+    repo = "xcp";
+    tag = "xcp-v${finalAttrs.version}";
+    hash = "sha256-wTQMaMepYa8mr0I9oXeIDIV4TYhwZTECR5VsWpdmrxA=";
   };
 
-  # no such file or directory errors
-  doCheck = false;
+  cargoHash = "sha256-WSUbRn+OJ6bs7G08ntOSXF/Hk8DydI4Hu5qb9eLECHg=";
 
-  cargoHash = "sha256-P6A1tO+XlZobvptwfJ4KH6iE/p/T1Md1sOSKZ/H/xt4=";
+  nativeBuildInputs = [ installShellFiles ];
 
-  meta = with lib; {
+  checkInputs = lib.optionals stdenv.hostPlatform.isLinux [ acl ];
+
+  # disable tests depending on special filesystem features
+  checkNoDefaultFeatures = true;
+  checkFeatures = [
+    "test_no_reflink"
+    "test_no_sparse"
+    "test_no_extents"
+    "test_no_acl"
+    "test_no_xattr"
+    "test_no_perms"
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    # socket copy is not supported on macOS, upstream CI enables this as well
+    "test_no_sockets"
+  ];
+
+  # had concurrency issues on 64 cores, also tests are quite fast compared to build
+  dontUseCargoParallelTests = true;
+  checkFlags = lib.optionals stdenv.hostPlatform.isDarwin [
+    # failing in sandbox
+    # match on the test function only, test-case >= 3.4 prefixes generated names with `test_case_<n>_`
+    "--skip=dir_copy_deref_symlinks::"
+  ];
+
+  postInstall = ''
+    installShellCompletion --cmd xcp \
+      --bash completions/xcp.bash \
+      --fish completions/xcp.fish \
+      --zsh completions/xcp.zsh
+  '';
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Extended cp(1)";
     homepage = "https://github.com/tarka/xcp";
-    license = licenses.gpl3Only;
-    maintainers = with maintainers; [ lom ];
+    changelog = "https://github.com/tarka/xcp/releases/tag/xcp-v${finalAttrs.version}";
+    license = lib.licenses.gpl3Only;
+    maintainers = [ ];
     mainProgram = "xcp";
   };
-}
+})

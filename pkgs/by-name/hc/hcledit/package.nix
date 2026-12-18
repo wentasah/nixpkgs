@@ -4,24 +4,24 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "hcledit";
-  version = "0.2.15";
+  version = "0.2.19";
 
   src = fetchFromGitHub {
     owner = "minamijoyo";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-EJSV7CsxnRCsVcqsJcImqeELdeg6Mnf7N6S9TlMbTaE=";
+    repo = "hcledit";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-hX3ioyzZFdas4aPE6/fdxevA3leAn9foYiuoIzkfYA0=";
   };
 
-  vendorHash = "sha256-G6jmdosQHBA+n7MgVAlzdSTqPYb5d+k4b4EzAI384FQ=";
+  vendorHash = "sha256-3LNpAj0R0wI3Mhs7wryt2S5AWEt+UQ28tDrAQl20PK8=";
 
-  meta = with lib; {
+  meta = {
     description = "Command line editor for HCL";
     mainProgram = "hcledit";
     homepage = "https://github.com/minamijoyo/hcledit";
-    license = licenses.mit;
-    maintainers = with maintainers; [ aleksana ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ aleksana ];
   };
-}
+})

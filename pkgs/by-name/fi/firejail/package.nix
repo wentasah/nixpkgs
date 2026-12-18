@@ -3,30 +3,35 @@
   stdenv,
   fetchFromGitHub,
   pkg-config,
+  bashNonInteractive,
   libapparmor,
   which,
   xdg-dbus-proxy,
   nixosTests,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "firejail";
-  version = "0.9.72";
+  version = "0.9.82.2";
 
   src = fetchFromGitHub {
     owner = "netblue30";
     repo = "firejail";
-    rev = version;
-    sha256 = "sha256-XAlb6SSyY2S1iWDaulIlghQ16OGvT/wBCog95/nxkog=";
+    rev = finalAttrs.version;
+    sha256 = "sha256-wxpSw5smOW4vm+Pz3zRUO4ULwkx1YrLQvoi5RiQ3GY8=";
   };
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   nativeBuildInputs = [
     pkg-config
+    which # Used in preConfigure
   ];
 
   buildInputs = [
+    bashNonInteractive # Shebang of lib/firejail/update_deb.sh
     libapparmor
-    which
   ];
 
   configureFlags = [
@@ -34,10 +39,6 @@ stdenv.mkDerivation rec {
   ];
 
   patches = [
-    # Adds the /nix directory when using an overlay.
-    # Required to run any programs under this mode.
-    ./mount-nix-dir-on-overlay.patch
-
     # By default fbuilder hardcodes the firejail binary to the install path.
     # On NixOS the firejail binary is a setuid wrapper available in $PATH.
     ./fbuilder-call-firejail-on-path.patch
@@ -99,5 +100,6 @@ stdenv.mkDerivation rec {
     maintainers = [ lib.maintainers.raskin ];
     platforms = lib.platforms.linux;
     homepage = "https://firejail.wordpress.com/";
+    mainProgram = "firejail";
   };
-}
+})

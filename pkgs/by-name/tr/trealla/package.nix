@@ -2,6 +2,7 @@
   lib,
   fetchFromGitHub,
   libffi,
+  nix-update-script,
   openssl,
   readline,
   stdenv,
@@ -23,20 +24,20 @@ assert lib.elem lineEditingLibrary [
 ];
 stdenv.mkDerivation (finalAttrs: {
   pname = "trealla";
-  version = "2.63.11";
+  version = "4.1.2";
 
   src = fetchFromGitHub {
     owner = "trealla-prolog";
-    repo = "trealla";
+    repo = "trealla-prolog";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-3Z8LML2BTHAaNEg65YqYg0HyLNG1HwHpztGfSY1VGyw=";
+    hash = "sha256-wa+czIR1PQysXHeH0vDhMfJ0IsmhKracXSfXySkHMiU=";
   };
 
   postPatch = ''
-    substituteInPlace Makefile \
-      --replace '-I/usr/local/include' "" \
-      --replace '-L/usr/local/lib' "" \
-      --replace 'GIT_VERSION :=' 'GIT_VERSION ?='
+    substituteInPlace GNUmakefile \
+      --replace-fail '-I/usr/local/include' "" \
+      --replace-fail '-I/usr/local/opt/libffi/include' "" \
+      --replace-fail '-L/usr/local/lib' ""
   '';
 
   nativeBuildInputs = [ xxd ];
@@ -50,19 +51,22 @@ stdenv.mkDerivation (finalAttrs: {
 
   strictDeps = true;
 
-  makeFlags =
-    [ "GIT_VERSION=\"v${finalAttrs.version}\"" ]
-    ++ lib.optionals (lineEditingLibrary == "isocline") [ "ISOCLINE=1" ]
-    ++ lib.optionals (!enableFFI) [ "NOFFI=1" ]
-    ++ lib.optionals (!enableSSL) [ "NOSSL=1" ]
-    ++ lib.optionals enableThreads [ "THREADS=1" ];
+  env.LC_ALL = if stdenv.hostPlatform.isDarwin then "en_US.UTF-8" else "C.UTF-8";
+
+  makeFlags = [
+    "GIT_VERSION=\"v${finalAttrs.version}\""
+    "PREFIX=$(out)"
+  ]
+  ++ lib.optionals (lineEditingLibrary == "isocline") [ "ISOCLINE=1" ]
+  ++ lib.optionals (!enableFFI) [ "NOFFI=1" ]
+  ++ lib.optionals (!enableSSL) [ "NOSSL=1" ]
+  ++ lib.optionals (!enableThreads) [ "NOTHREADS=1" ];
 
   enableParallelBuilding = true;
 
-  installPhase = ''
-    runHook preInstall
-    install -Dm755 -t $out/bin tpl
-    runHook postInstall
+  postInstall = ''
+    find $out/share/trealla/library -type f \
+      \( -name '*.c' -o -name '*.d' -o -name '*.o' \) -delete
   '';
 
   doCheck = !valgrind.meta.broken;
@@ -70,6 +74,8 @@ stdenv.mkDerivation (finalAttrs: {
   checkFlags = [ "test" ] ++ lib.optionals checkLeaks [ "leaks" ];
 
   passthru = {
+    updateScript = nix-update-script { };
+
     tests = {
       version = testers.testVersion {
         package = finalAttrs.finalPackage;
@@ -92,14 +98,12 @@ stdenv.mkDerivation (finalAttrs: {
       (where it doesn't seem to mean anything) and also a reference to the
       Trealla region of Western Australia.
     '';
-    changelog = "https://github.com/trealla-prolog/trealla/releases/tag/v${finalAttrs.version}";
+    changelog = "https://github.com/trealla-prolog/trealla-prolog/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [
       siraben
-      AndersonTorres
     ];
     mainProgram = "tpl";
     platforms = lib.platforms.all;
-    broken = stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isx86_64;
   };
 })

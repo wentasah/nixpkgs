@@ -4,15 +4,15 @@
   fetchFromGitHub,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "tbox";
-  version = "1.7.6";
+  version = "1.8.3";
 
   src = fetchFromGitHub {
     owner = "tboox";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-cwpZ7F8WzT/46HrckHe0Aug2mxirCkNA68aCxg/FcsE=";
+    repo = "tbox";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-xqUECDcqduMxTL6N4ZdoUPTWofHfnj3c4SbsukPXClI=";
   };
 
   configureFlags = [
@@ -27,11 +27,11 @@ stdenv.mkDerivation rec {
     substituteAll ${./libtbox.pc.in} $out/lib/pkgconfig/libtbox.pc
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Glib-like multi-platform c library";
-    homepage = "https://docs.tboox.org";
-    license = licenses.asl20;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ rewine ];
+    homepage = "https://tboox.top";
+    license = lib.licenses.asl20;
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [ wineee ];
   };
-}
+})

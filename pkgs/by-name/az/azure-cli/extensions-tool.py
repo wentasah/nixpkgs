@@ -6,7 +6,9 @@ import datetime
 import json
 import logging
 import os
+import subprocess
 import sys
+from collections.abc import Callable
 from dataclasses import asdict, dataclass, replace
 from pathlib import Path
 from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
@@ -42,20 +44,20 @@ def _read_cached_index(path: Path) -> Tuple[datetime.datetime, Any]:
     return cache_date, data
 
 
-def _write_index_to_cache(data: Any, path: Path):
+def _write_index_to_cache(data: Any, path: Path) -> None:
     j = json.loads(data)
     j["cache_date"] = datetime.datetime.now().isoformat()
     with open(path, "w") as f:
         json.dump(j, f, indent=2)
 
 
-def _fetch_remote_index():
+def _fetch_remote_index() -> Any:
     r = Request(INDEX_URL)
     with urlopen(r) as resp:
         return resp.read()
 
 
-def get_extension_index(cache_dir: Path) -> Set[Ext]:
+def get_extension_index(cache_dir: Path) -> Any:
     index_file = cache_dir / "index.json"
     os.makedirs(cache_dir, exist_ok=True)
 
@@ -154,7 +156,7 @@ def _filter_invalid(o: Dict[str, Any]) -> bool:
 
 def _filter_compatible(o: Dict[str, Any], cli_version: Version) -> bool:
     minCliVersion = parse(o["metadata"]["azext.minCliCoreVersion"])
-    return cli_version >= minCliVersion
+    return bool(cli_version >= minCliVersion)
 
 
 def _transform_dict_to_obj(o: Dict[str, Any]) -> Ext:
@@ -172,12 +174,12 @@ def _get_latest_version(versions: dict) -> dict:
     return max(versions, key=lambda e: parse(e["metadata"]["version"]), default=None)
 
 
-def processExtension(
+def find_extension_version(
     extVersions: dict,
     cli_version: Version,
     ext_name: Optional[str] = None,
     requirements: bool = False,
-) -> Optional[Ext]:
+) -> Optional[Dict[str, Any]]:
     versions = filter(_filter_invalid, extVersions)
     versions = filter(lambda v: _filter_compatible(v, cli_version), versions)
     latest = _get_latest_version(versions)
@@ -185,7 +187,19 @@ def processExtension(
         return None
     if ext_name and latest["metadata"]["name"] != ext_name:
         return None
-    if not requirements and "run_requires" in latest["metadata"]:
+    if not requirements and latest["metadata"].get("run_requires"):
+        return None
+    return latest
+
+
+def find_and_transform_extension_version(
+    extVersions: dict,
+    cli_version: Version,
+    ext_name: Optional[str] = None,
+    requirements: bool = False,
+) -> Optional[Ext]:
+    latest = find_extension_version(extVersions, cli_version, ext_name, requirements)
+    if not latest:
         return None
 
     return _transform_dict_to_obj(latest)
@@ -209,6 +223,93 @@ def _diff_sets(
 def _filter_updated(e: Tuple[Ext, Ext]) -> bool:
     prev, new = e
     return prev != new
+
+
+@dataclass(frozen=True)
+class AttrPos:
+    file: str
+    line: int
+    column: int
+
+
+def nix_get_value(attr_path: str) -> Optional[str]:
+    try:
+        output = (
+            subprocess.run(
+                [
+                    "nix-instantiate",
+                    "--eval",
+                    "--strict",
+                    "--json",
+                    "-E",
+                    f"with import ./. {{ }}; {attr_path}",
+                ],
+                stdout=subprocess.PIPE,
+                text=True,
+                check=True,
+            )
+            .stdout.rstrip()
+            .strip('"')
+        )
+    except subprocess.CalledProcessError as e:
+        logger.error("failed to nix-instantiate: %s", e)
+        return None
+    return output
+
+
+def nix_unsafe_get_attr_pos(attr: str, attr_path: str) -> Optional[AttrPos]:
+    try:
+        output = subprocess.run(
+            [
+                "nix-instantiate",
+                "--eval",
+                "--strict",
+                "--json",
+                "-E",
+                f'with import ./. {{ }}; (builtins.unsafeGetAttrPos "{attr}" {attr_path})',
+            ],
+            stdout=subprocess.PIPE,
+            text=True,
+            check=True,
+        ).stdout.rstrip()
+    except subprocess.CalledProcessError as e:
+        logger.error("failed to unsafeGetAttrPos: %s", e)
+        return None
+    if output == "null":
+        logger.error("failed to unsafeGetAttrPos: nix-instantiate returned 'null'")
+        return None
+    pos = json.loads(output)
+    return AttrPos(pos["file"], pos["line"] - 1, pos["column"])
+
+
+def edit_file(file: str, rewrite: Callable[[str], str]) -> None:
+    with open(file, "r") as f:
+        lines = f.readlines()
+    lines = [rewrite(line) for line in lines]
+    with open(file, "w") as f:
+        f.writelines(lines)
+
+
+def edit_file_at_pos(pos: AttrPos, rewrite: Callable[[str], str]) -> None:
+    with open(pos.file, "r") as f:
+        lines = f.readlines()
+    lines[pos.line] = rewrite(lines[pos.line])
+    with open(pos.file, "w") as f:
+        f.writelines(lines)
+
+
+def read_value_at_pos(pos: AttrPos) -> str:
+    with open(pos.file, "r") as f:
+        lines = f.readlines()
+        return value_from_nix_line(lines[pos.line])
+
+
+def value_from_nix_line(line: str) -> str:
+    return line.split("=")[1].strip().strip(";").strip('"')
+
+
+def replace_value_in_nix_line(new: str) -> Callable[[str], str]:
+    return lambda line: line.replace(value_from_nix_line(line), new)
 
 
 def main() -> None:
@@ -246,7 +347,13 @@ def main() -> None:
         action=argparse.BooleanOptionalAction,
         help="whether to commit changes to git",
     )
+    parser.add_argument(
+        "--init",
+        action=argparse.BooleanOptionalAction,
+        help="whether you want to init a new extension",
+    )
     args = parser.parse_args()
+    cli_version = parse(args.cli_version)
 
     repo = git.Repo(Path(".").resolve(), search_parent_directories=True)
     # Workaround for https://github.com/gitpython-developers/GitPython/issues/1923
@@ -258,13 +365,107 @@ def main() -> None:
     assert index["formatVersion"] == "1"  # only support formatVersion 1
     extensions_remote = index["extensions"]
 
-    cli_version = parse(args.cli_version)
+    # init just prints the json of the extension version that matches the cli version.
+    if args.init:
+        if not args.extension:
+            logger.error("extension name is required for --init")
+            exit(1)
+
+        for ext_name, ext_versions in extensions_remote.items():
+            if ext_name != args.extension:
+                continue
+            ext = find_extension_version(
+                ext_versions,
+                cli_version,
+                args.extension,
+                requirements=True,
+            )
+            break
+        if not ext:
+            logger.error(f"Extension {args.extension} not found in index")
+            exit(1)
+
+        ext_translated = {
+            "pname": ext["metadata"]["name"],
+            "version": ext["metadata"]["version"],
+            "url": ext["downloadUrl"],
+            "hash": _convert_hash_digest_from_hex_to_b64_sri(ext["sha256Digest"]),
+            "description": ext["metadata"]["summary"].rstrip("."),
+            "license": ext["metadata"]["license"],
+            "requirements": ext["metadata"]["run_requires"][0]["requires"],
+        }
+        print(json.dumps(ext_translated, indent=2))
+        return
+
+    if args.extension:
+        logger.info(f"updating extension: {args.extension}")
+
+        ext = Optional[Ext]
+        for _ext_name, extension in extensions_remote.items():
+            extension = find_and_transform_extension_version(
+                extension, cli_version, args.extension, requirements=True
+            )
+            if extension:
+                ext = extension
+                break
+        if not ext:
+            logger.error(f"Extension {args.extension} not found in index")
+            exit(1)
+
+        version_pos = nix_unsafe_get_attr_pos(
+            "version", f"azure-cli-extensions.{ext.pname}"
+        )
+        if not version_pos:
+            logger.error(
+                f"no position for attribute 'version' found on attribute path {ext.pname}"
+            )
+            exit(1)
+        version = read_value_at_pos(version_pos)
+        current_version = parse(version)
+
+        if ext.version == current_version:
+            logger.info(
+                f"no update needed for {ext.pname}, latest version is {ext.version}"
+            )
+            return
+        logger.info("updated extensions:")
+        logger.info(f"  {ext.pname} {current_version} -> {ext.version}")
+        edit_file_at_pos(version_pos, replace_value_in_nix_line(str(ext.version)))
+
+        current_hash = nix_get_value(f"azure-cli-extensions.{ext.pname}.src.outputHash")
+        if not current_hash:
+            logger.error(
+                f"no attribute 'src.outputHash' found on attribute path {ext.pname}"
+            )
+            exit(1)
+        edit_file(version_pos.file, lambda line: line.replace(current_hash, ext.hash))
+
+        if args.commit:
+            commit_msg = (
+                f"azure-cli-extensions.{ext.pname}: {current_version} -> {ext.version}"
+            )
+            _commit(repo, commit_msg, [Path(version_pos.file)], actor)
+        return
+
+    logger.info("updating generated extension set")
 
     extensions_remote_filtered = set()
+    extensions_gained_requirements = set()
     for _ext_name, extension in extensions_remote.items():
-        extension = processExtension(extension, cli_version, args.extension)
-        if extension:
-            extensions_remote_filtered.add(extension)
+        without_req = find_and_transform_extension_version(
+            extension, cli_version, requirements=False
+        )
+        if without_req:
+            extensions_remote_filtered.add(without_req)
+            continue
+        # The latest compatible version was dropped by the requirement-less
+        # filter, i.e. it declares run_requires. Keep track of it so we can tell
+        # extensions that merely gained requirements apart from genuine removals.
+        with_req = find_and_transform_extension_version(
+            extension, cli_version, requirements=True
+        )
+        if with_req:
+            extensions_gained_requirements.add(with_req)
 
     extension_file = (
         Path(repo.working_dir) / "pkgs/by-name/az/azure-cli/extensions-generated.json"
@@ -283,9 +484,24 @@ def main() -> None:
     )
     updated = set(filter(_filter_updated, updated))
 
+    # An extension reported as removed that still has a compatible version in the
+    # index was not actually removed: its latest version now declares
+    # requirements, so the requirement-less filter drops it. Report these
+    # separately and leave them untouched instead of removing them.
+    gained_by_pname = {ext.pname: ext for ext in extensions_gained_requirements}
+    gained_requirements = {
+        (prev, gained_by_pname[prev.pname])
+        for prev in removed
+        if prev.pname in gained_by_pname
+    }
+    removed = {prev for prev in removed if prev.pname not in gained_by_pname}
+
     logger.info("initialized extensions:")
     for ext in init:
         logger.info(f"  {ext.pname} {ext.version}")
+    logger.info("extensions that gained requirements (previously without):")
+    for prev, new in gained_requirements:
+        logger.info(f"  {prev.pname} {prev.version} -> {new.version}")
     logger.info("removed extensions:")
     for ext in removed:
         logger.info(f"  {ext.pname} {ext.version}")

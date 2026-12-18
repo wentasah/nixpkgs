@@ -1,23 +1,39 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  autoreconfHook,
+  fetchFromGitLab,
   perl,
+  buildPackages,
 }:
 
-stdenv.mkDerivation rec {
-  version = "3.7.7";
+stdenv.mkDerivation (finalAttrs: {
+  version = "3.7.8";
   pname = "taktuk";
+
+  nativeBuildInputs = [
+    autoreconfHook
+    perl # pod2man pod2html
+  ];
 
   buildInputs = [ perl ];
 
-  src = fetchurl {
-    url = "https://gforge.inria.fr/frs/download.php/33412/${pname}-${version}.tar.gz";
-    sha256 = "0w0h3ynlcxvq2nzm8hkj20g0805ww3vkw53g0qwj7wvp7p3gcvnr";
+  src = fetchFromGitLab {
+    domain = "gitlab.inria.fr";
+    owner = "taktuk";
+    repo = "taktuk";
+    tag = "version-${finalAttrs.version}";
+    hash = "sha256-/Xr2Jl3WbL68ZunBpko7jLbgAbDkERnrtuJnS0m59qY=";
   };
 
   preBuild = ''
-    substituteInPlace ./taktuk --replace "/usr/bin/perl" "${perl}/bin/perl"
+    substituteInPlace ./taktuk --replace-fail "/usr/bin/perl" "${lib.getExe buildPackages.perl}"
+  '';
+
+  enableParallelBuilding = true;
+
+  preFixup = ''
+    substituteInPlace ./taktuk --replace-fail "${lib.getExe buildPackages.perl}" "/usr/bin/env perl"
   '';
 
   meta = {
@@ -31,9 +47,10 @@ stdenv.mkDerivation rec {
       network to transport commands and perform I/Os multiplexing. It doesn't
       require any specific software on the nodes thanks to a self-propagation
       algorithm.'';
-    homepage = "http://taktuk.gforge.inria.fr/";
+    homepage = "https://taktuk.gitlabpages.inria.fr/";
+    changelog = "https://gitlab.inria.fr/taktuk/taktuk/-/blob/HEAD/ChangeLog";
     license = lib.licenses.gpl2;
     maintainers = [ lib.maintainers.bzizou ];
     platforms = lib.platforms.linux;
   };
-}
+})

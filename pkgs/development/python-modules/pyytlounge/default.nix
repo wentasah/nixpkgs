@@ -12,14 +12,14 @@
 
 buildPythonPackage rec {
   pname = "pyytlounge";
-  version = "2.1.1";
+  version = "3.6.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "FabioGNR";
     repo = "pyytlounge";
-    rev = "v${version}";
-    hash = "sha256-0QPa3EzOBv5fuw3FGgmoN4KiC4KHo1Z+Svjcneoe0pc=";
+    tag = "v${version}";
+    hash = "sha256-3svUxE3WK07VZww5T5R8DLjY6/LYlIpL2NPNN7lgDbI=";
   };
 
   build-system = [ hatchling ];
@@ -33,10 +33,14 @@ buildPythonPackage rec {
     pytest-asyncio
   ];
 
-  meta = with lib; {
+  pytestFlags = [
+    "tests/"
+  ];
+
+  meta = {
     description = "Python YouTube Lounge API";
     homepage = "https://github.com/FabioGNR/pyytlounge";
-    license = licenses.gpl3Only;
-    maintainers = [ maintainers.lukegb ];
+    license = lib.licenses.gpl3Only;
+    maintainers = [ lib.maintainers.lukegb ];
   };
 }

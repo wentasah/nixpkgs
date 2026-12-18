@@ -4,20 +4,27 @@
   fetchPypi,
   setuptools,
   pymupdf,
+  tkinter,
 }:
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "cardimpose";
-  version = "0.2.1";
+  version = "0.3.0";
   pyproject = true;
 
+  # Get source from Pypi as the GitHub repository doesn't have any version
+  # indicators, so there's no way to tell when a new version is available or
+  # what the version should be.
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-7GyLTUzWd9cZ8/k+0FfzKW3H2rKZ3NHqkZkNmiQ+Tec=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-NVRk/sDCEeQYx4bwJ268w7oitq9y4FqOo1m1pzPRLiE=";
   };
 
   build-system = [ setuptools ];
 
-  dependencies = [ pymupdf ];
+  dependencies = [
+    pymupdf
+    tkinter
+  ];
 
   pythonImportsCheck = [ "cardimpose" ];
 
@@ -36,4 +43,4 @@ buildPythonPackage rec {
     badPlatforms = pymupdf.meta.badPlatforms or [ ];
     maintainers = [ lib.maintainers.me-and ];
   };
-}
+})

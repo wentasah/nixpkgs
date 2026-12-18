@@ -1,9 +1,12 @@
 {
-  lib,
   stdenv,
   linux,
+  python3,
 }:
 
+let
+  thpmapsPython = python3.withPackages (ps: [ ps.numpy ]);
+in
 stdenv.mkDerivation {
   pname = "mm-tools";
   inherit (linux) version src;
@@ -12,9 +15,16 @@ stdenv.mkDerivation {
 
   preConfigure = "cd tools/mm";
 
-  meta = with lib; {
+  postInstall = ''
+    if [ -f "$out/bin/thpmaps" ]; then
+      substituteInPlace "$out/bin/thpmaps" \
+        --replace-fail '#!/usr/bin/env python3' '#!${thpmapsPython.interpreter}'
+    fi
+  '';
+
+  meta = {
     inherit (linux.meta) license platforms;
     description = "Set of virtual memory tools";
-    maintainers = [ maintainers.evils ];
+    maintainers = [ ];
   };
 }

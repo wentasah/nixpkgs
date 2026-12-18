@@ -2,72 +2,75 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  poetry-core,
+
+  # build-system
+  setuptools,
+
+  # dependencies
   huggingface-hub,
-  jsonlines,
-  mean-average-precision,
   numpy,
   opencv-python-headless,
   pillow,
+  safetensors,
   torch,
   torchvision,
-  tqdm,
+  transformers,
+
+  # tests
   pytestCheckHook,
+  writableTmpDirAsHomeHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "docling-ibm-models";
-  version = "2.0.4";
+  version = "4.0.5";
   pyproject = true;
 
   src = fetchFromGitHub {
-    owner = "DS4SD";
+    owner = "docling-project";
     repo = "docling-ibm-models";
-    tag = "v${version}";
-    hash = "sha256-QZvkkazxgkGuSQKIYI+YghH7pLlDSEbCGhg89gZsOpk=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-k8TYpe5bkMtfgZ4UARokkO9XJZ/K45WJKJF0FZosRck=";
   };
 
+  # No [build-system] table upstream, so it falls back to setuptools
   build-system = [
-    poetry-core
-  ];
-
-  dependencies = [
-    huggingface-hub
-    jsonlines
-    mean-average-precision
-    numpy
-    opencv-python-headless
-    pillow
-    torch
-    torchvision
-    tqdm
+    setuptools
   ];
 
   pythonRelaxDeps = [
-    "mean_average_precision"
-    "pillow"
-    "torchvision"
+    "huggingface_hub"
+  ];
+  dependencies = [
+    huggingface-hub
+    numpy
+    # Declared as an optional extra upstream, but cv2 is imported unconditionally by tableformer
+    opencv-python-headless
+    pillow
+    safetensors
+    torch
+    torchvision
+    transformers
   ];
 
-  pythonImportsCheck = [
-    "docling_ibm_models"
-  ];
+  pythonImportsCheck = [ "docling_ibm_models" ];
 
   nativeCheckInputs = [
     pytestCheckHook
+    writableTmpDirAsHomeHook
   ];
 
-  disabledTests = [
-    # Requires network access
-    "test_layoutpredictor"
-    "test_tf_predictor"
+  disabledTestPaths = [
+    # Require network access
+    "tests/test_tableformer_v2.py"
+    "tests/test_tf_predictor.py"
   ];
 
   meta = {
-    changelog = "https://github.com/DS4SD/docling-ibm-models/blob/${src.rev}/CHANGELOG.md";
+    changelog = "https://github.com/docling-project/docling-ibm-models/blob/${finalAttrs.src.tag}/CHANGELOG.md";
     description = "Docling IBM models";
-    homepage = "https://github.com/DS4SD/docling-ibm-models";
+    homepage = "https://github.com/docling-project/docling-ibm-models";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ drupol ];
+    maintainers = [ ];
   };
-}
+})

@@ -3,38 +3,38 @@
   stdenv,
   fetchFromGitHub,
   llvmPackages,
+  cmake,
+  nix-update-script,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "bsc";
-  version = "3.3.4";
+  version = "3.4.1";
 
   src = fetchFromGitHub {
     owner = "IlyaGrebnov";
     repo = "libbsc";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-reGg5xvoZBbNFFYPPyT2P1LA7oSCUIm9NIDjXyvkP9Q=";
+    hash = "sha256-EivobXngAMxlaEt7F5zr1cm7HBrxx1y2SZ0heHSp1eo=";
   };
 
   enableParallelBuilding = true;
 
+  nativeBuildInputs = [ cmake ];
+
   buildInputs = lib.optional stdenv.hostPlatform.isDarwin llvmPackages.openmp;
 
-  postPatch = lib.optional (!stdenv.hostPlatform.isx86) ''
-    substituteInPlace makefile \
-      --replace-fail "-mavx2" ""
-
-    substituteInPlace makefile.cuda \
-      --replace-fail "-mavx2" ""
+  postPatch = ''
+    substituteInPlace CMakeLists.txt \
+      --replace-fail "check_c_compiler_flag(-march=native COMPILER_SUPPORTS_MARCH_NATIVE_C)" "" \
+      --replace-fail "check_cxx_compiler_flag(-march=native COMPILER_SUPPORTS_MARCH_NATIVE_CXX)" ""
   '';
 
-  makeFlags = [
-    "CC=$(CXX)"
-    "PREFIX=${placeholder "out"}"
-  ];
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "High performance block-sorting data compression library";
+    changelog = "https://github.com/IlyaGrebnov/libbsc/blob/v${finalAttrs.version}/CHANGES";
     homepage = "http://libbsc.com/";
     maintainers = with lib.maintainers; [ sigmanificient ];
     license = lib.licenses.asl20;

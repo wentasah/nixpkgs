@@ -1,36 +1,38 @@
 {
   lib,
   stdenv,
-  aiomisc,
   buildPythonPackage,
   fetchFromGitHub,
-  pytest-aiohttp,
-  pytestCheckHook,
-  pythonOlder,
+
+  # build-system
   setuptools,
+
+  # tests
+  aiomisc-pytest,
+  pytest-rerunfailures,
+  pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "caio";
-  version = "0.9.17";
+  version = "0.12.10";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "mosquito";
     repo = "caio";
-    tag = version;
-    hash = "sha256-aTJ02dCLb3CsT6KmJxkmOzwtg5nuXeBwz+mT7ZTTU9o=";
+    tag = finalAttrs.version;
+    hash = "sha256-MVjvXdvJU3PN1veklNNO+ZhqCVq24LoRcl84diWbCso=";
   };
 
-  build-system = [ setuptools ];
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail \
+        'version = "0.10.2"' \
+        'version = "${finalAttrs.version}"'
+  '';
 
-  nativeCheckInputs = [
-    aiomisc
-    pytest-aiohttp
-    pytestCheckHook
-  ];
+  build-system = [ setuptools ];
 
   env.NIX_CFLAGS_COMPILE = toString (
     lib.optionals stdenv.cc.isClang [ "-Wno-error=implicit-function-declaration" ]
@@ -38,11 +40,17 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "caio" ];
 
-  meta = with lib; {
+  nativeCheckInputs = [
+    aiomisc-pytest
+    pytest-rerunfailures
+    pytestCheckHook
+  ];
+
+  meta = {
     description = "File operations with asyncio support";
     homepage = "https://github.com/mosquito/caio";
-    changelog = "https://github.com/mosquito/caio/releases/tag/${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/mosquito/caio/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

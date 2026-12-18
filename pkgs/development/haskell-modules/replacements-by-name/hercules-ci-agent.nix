@@ -80,8 +80,8 @@
 }:
 mkDerivation {
   pname = "hercules-ci-agent";
-  version = "0.10.5";
-  sha256 = "ab1c2370dbfdca7d7b67cb1985648edabf40d99f01b88a98d6961a2706c0e591";
+  version = "0.10.10";
+  sha256 = "54c2872e4f34fc736dd5d3ed545c79c84d78718a5e84af3e8b8d1b337c509c1d";
   isLibrary = true;
   isExecutable = true;
   setupHaskellDepends = [
@@ -251,5 +251,5 @@ mkDerivation {
   testToolDepends = [ hspec-discover ];
   homepage = "https://docs.hercules-ci.com";
   description = "Runs Continuous Integration tasks on your machines";
-  license = lib.licenses.asl20;
+  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
 }

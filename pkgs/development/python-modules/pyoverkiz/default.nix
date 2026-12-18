@@ -3,42 +3,43 @@
   aiohttp,
   attrs,
   backoff,
-  backports-strenum,
   boto3,
   buildPythonPackage,
+  cattrs,
   fetchFromGitHub,
-  poetry-core,
-  pyhumps,
+  hatchling,
+  pycognito,
   pytest-asyncio,
   pytestCheckHook,
-  pythonOlder,
-  warrant-lite,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pyoverkiz";
-  version = "1.15.5";
+  version = "2.3.3";
   pyproject = true;
-
-  disabled = pythonOlder "3.10";
 
   src = fetchFromGitHub {
     owner = "iMicknl";
     repo = "python-overkiz-api";
-    tag = "v${version}";
-    hash = "sha256-Oah/cTRWl1uj7M5VExDrRPwkWOSajZ2Zqh3jH90hXho=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Kt+YsmOfprwfkD1K3pBwezDYqAWa8IqJWYYFKPml9D8=";
   };
 
-  build-system = [ poetry-core ];
+  build-system = [ hatchling ];
 
   dependencies = [
     aiohttp
     attrs
     backoff
-    boto3
-    pyhumps
-    warrant-lite
-  ] ++ lib.optionals (pythonOlder "3.11") [ backports-strenum ];
+    cattrs
+  ];
+
+  optional-dependencies = {
+    nexity = [
+      boto3
+      pycognito
+    ];
+  };
 
   nativeCheckInputs = [
     pytest-asyncio
@@ -47,11 +48,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pyoverkiz" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module to interact with the Somfy TaHoma API or other OverKiz APIs";
     homepage = "https://github.com/iMicknl/python-overkiz-api";
-    changelog = "https://github.com/iMicknl/python-overkiz-api/releases/tag/v${version}";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/iMicknl/python-overkiz-api/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

@@ -3,56 +3,45 @@
   buildDunePackage,
   fetchFromGitHub,
   menhir,
-  alcotest,
   base,
+  cmdliner,
   dune-build-info,
   either,
-  fix,
   fpath,
   menhirLib,
-  menhirSdk,
   ocaml-version,
-  ocamlformat-rpc-lib,
   ocp-indent,
   stdio,
   uuseg,
-  csexp,
   astring,
-  result,
   camlp-streams,
-  odoc,
 }:
-buildDunePackage rec {
+buildDunePackage (finalAttrs: {
   pname = "ocamlformat-mlx-lib";
-  version = "0.26.2.0";
-  minimalOcamlVersion = "4.08";
+  version = "0.29.0.2";
+
+  minimalOCamlVersion = "4.14";
 
   src = fetchFromGitHub {
     owner = "ocaml-mlx";
     repo = "ocamlformat-mlx";
-    rev = version;
-    hash = "sha256-I9ZP8Ory/CRFbHUCe5NkZKKYMwtL1gl8xw965k5R718=";
+    tag = finalAttrs.version;
+    hash = "sha256-Ny9Uwc+rvIHoTfoO8iB9vHwXBJiRuhh8i8xKl9UWZjM=";
   };
 
   propagatedBuildInputs = [
-    alcotest
     base
+    cmdliner
     dune-build-info
     either
-    fix
     fpath
     menhirLib
-    menhirSdk
     ocaml-version
-    ocamlformat-rpc-lib
     ocp-indent
     stdio
     uuseg
-    csexp
     astring
-    result
     camlp-streams
-    odoc
   ];
 
   nativeBuildInputs = [
@@ -67,4 +56,4 @@ buildDunePackage rec {
     ];
     license = lib.licenses.mit;
   };
-}
+})

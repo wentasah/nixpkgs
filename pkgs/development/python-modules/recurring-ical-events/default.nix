@@ -1,9 +1,9 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
-  setuptools,
+  hatch-vcs,
+  hatchling,
   icalendar,
   python-dateutil,
   tzdata,
@@ -14,22 +14,27 @@
   pygments,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "recurring-ical-events";
-  version = "3.4.0";
-
-  disabled = pythonOlder "3.8";
-
+  version = "3.10.3";
   pyproject = true;
 
   src = fetchFromGitHub {
-    owner = "niccokunzmann";
-    repo = "python-recurring-ical-events";
-    tag = "v${version}";
-    hash = "sha256-+spbfeJ1hMMQqLj9IIu2xj4J6y1r2f94b4NK8vcDF5M=";
+    owner = "PyCalendar";
+    repo = "recurring-ical-events";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-MIqmAfiUryeN9WhHm6TKAVw9wyitdh5pb711mUUX/Ss=";
   };
 
-  build-system = [ setuptools ];
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace 'dynamic = ["urls", "version"]' 'version = "${finalAttrs.version}"'
+  '';
+
+  build-system = [
+    hatch-vcs
+    hatchling
+  ];
 
   dependencies = [
     icalendar
@@ -48,10 +53,10 @@ buildPythonPackage rec {
   pythonImportsCheck = [ "recurring_ical_events" ];
 
   meta = {
-    changelog = "https://github.com/niccokunzmann/python-recurring-ical-events/blob/${src.rev}/README.rst#changelog";
+    changelog = "https://github.com/PyCalendar/recurring-ical-events/blob/${finalAttrs.src.tag}/docs/changelog.md";
     description = "Repeat ICalendar events by RRULE, RDATE and EXDATE";
-    homepage = "https://github.com/niccokunzmann/python-recurring-ical-events";
+    homepage = "https://github.com/PyCalendar/recurring-ical-events";
     license = lib.licenses.lgpl3Plus;
     maintainers = with lib.maintainers; [ dotlambda ];
   };
-}
+})

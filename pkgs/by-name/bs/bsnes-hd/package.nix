@@ -5,8 +5,8 @@
   fetchFromGitHub,
   gtk3,
   gtksourceview3,
-  libX11,
-  libXv,
+  libx11,
+  libxv,
   libao,
   libicns,
   libpulseaudio,
@@ -17,6 +17,7 @@
   udev,
   unstableGitUpdater,
   wrapGAppsHook3,
+  writeShellScript,
 }:
 
 stdenv.mkDerivation {
@@ -43,39 +44,44 @@ stdenv.mkDerivation {
     # to $out, so this will result in the .app ending up in the Applications
     # directory in the current nix profile.
     ./patches/0001-macos-copy-app-to-prefix.patch
+
+    # hiro's Cocoa label and viewport fill their dirty rect, which on macOS 14+
+    # can be the whole window, painting over the video. Fill only their own
+    # bounds, as in
+    # https://github.com/ares-emulator/ares/commit/693447d0e038188035d81e3d0d54c404e494efb1
+    ./patches/0002-macos-hiro-draw-in-bounds.patch
   ];
 
-  nativeBuildInputs =
-    [ pkg-config ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [ wrapGAppsHook3 ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      libicns
-      makeWrapper
-    ];
+  nativeBuildInputs = [
+    pkg-config
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ wrapGAppsHook3 ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    libicns
+    makeWrapper
+  ];
 
-  buildInputs =
-    [
-      SDL2
-      libao
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      libX11
-      libXv
-      udev
-      gtk3
-      gtksourceview3
-      alsa-lib
-      openal
-      libpulseaudio
-    ];
+  buildInputs = [
+    SDL2
+    libao
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    libx11
+    libxv
+    udev
+    gtk3
+    gtksourceview3
+    alsa-lib
+    openal
+    libpulseaudio
+  ];
 
-  makeFlags =
-    [
-      "-C bsnes"
-      "prefix=$(out)"
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [ "hiro=gtk3" ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [ "hiro=cocoa" ];
+  makeFlags = [
+    "-C bsnes"
+    "prefix=$(out)"
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ "hiro=gtk3" ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ "hiro=cocoa" ];
 
   enableParallelBuilding = true;
 
@@ -92,7 +98,11 @@ stdenv.mkDerivation {
   '';
 
   passthru = {
-    updateScript = unstableGitUpdater { };
+    updateScript = unstableGitUpdater {
+      tagConverter = writeShellScript "bsnes-hd-tag-converter.sh" ''
+        sed -e 's/^beta_//g' -e 's/_/./g'
+      '';
+    };
   };
 
   meta = {
@@ -101,7 +111,6 @@ stdenv.mkDerivation {
     license = lib.licenses.gpl3Only;
     mainProgram = "bsnes";
     maintainers = with lib.maintainers; [
-      AndersonTorres
       stevebob
     ];
     platforms = lib.platforms.unix;

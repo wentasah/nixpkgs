@@ -9,19 +9,20 @@
 let
   generator = pkgsBuildBuild.buildGoModule rec {
     pname = "v2ray-domain-list-community";
-    version = "20241221105938";
+    version = "20261212083538";
     src = fetchFromGitHub {
       owner = "v2fly";
       repo = "domain-list-community";
       rev = version;
-      hash = "sha256-k42qnHQY9bfSjyGGtaqKdIxlvU/C7TiN8sD0AiRQmVU=";
+      hash = "sha256-GjyGmmZgaBINC/8mNL1td811xnJznCaFIhKFnUaxlKQ=";
     };
-    vendorHash = "sha256-NLh14rXRci4hgDkBJVJDIDvobndB7KYRKAX7UjyqSsg=";
-    meta = with lib; {
-      description = "community managed domain list";
+    vendorHash = "sha256-sxmdef7HYrzwDRRkrazYatODKU1KM7Te1HXKN+IrHV0=";
+    __structuredAttrs = true;
+    meta = {
+      description = "Community managed domain list";
       homepage = "https://github.com/v2fly/domain-list-community";
-      license = licenses.mit;
-      maintainers = with maintainers; [ nickcao ];
+      license = lib.licenses.mit;
+      maintainers = with lib.maintainers; [ nickcao ];
     };
   };
 in
@@ -32,14 +33,18 @@ stdenv.mkDerivation {
     src
     meta
     ;
+  __structuredAttrs = true;
+  strictDeps = true;
   buildPhase = ''
     runHook preBuild
     ${generator}/bin/domain-list-community -datapath $src/data
+    ${generator}/bin/datdump --inputdata=dlc.dat --exportlists=_all_
     runHook postBuild
   '';
   installPhase = ''
     runHook preInstall
-    install -Dm644 dlc.dat $out/share/v2ray/geosite.dat
+    install -Dm644 dlc.dat           $out/share/v2ray/geosite.dat
+    install -Dm644 dlc.dat_plain.yml $out/share/v2ray/geosite.dat_plain.yml
     runHook postInstall
   '';
   passthru = {

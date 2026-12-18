@@ -2,9 +2,7 @@
   lib,
   stdenvNoCC,
   fetchFromGitHub,
-  gitUpdater,
-  gnome-themes-extra,
-  gtk-engine-murrine,
+  nix-update-script,
   jdupes,
   sassc,
   themeVariants ? [ ], # default: blue
@@ -60,49 +58,56 @@ lib.checkListOfEnum "${pname}: theme variants"
   grubScreens
 
   stdenvNoCC.mkDerivation
-  rec {
+  (finalAttrs: {
     inherit pname;
-    version = "2024-07-15";
+    version = "2026-08-23";
 
     src = fetchFromGitHub {
       owner = "vinceliuice";
-      repo = pname;
-      rev = version;
-      hash = "sha256-k93l/7DF0HSKPfiIxzBLz0mBflgbdYJyGLEmWZx3q7o=";
+      repo = "graphite-gtk-theme";
+      tag = finalAttrs.version;
+      hash = "sha256-hovFi3UQb/DFVtQv43TjSoTF2IMNrkjtozj29dPJY64=";
     };
+
+    __structuredAttrs = true;
+    strictDeps = true;
 
     nativeBuildInputs = [
       jdupes
       sassc
     ];
 
-    buildInputs = [
-      gnome-themes-extra
-    ];
+    # The GTK2 themes need gtk-engine-murrine, which is no longer packaged.
+    # Replace with --no-gtk2 once merged:
+    # https://github.com/vinceliuice/Graphite-gtk-theme/pull/228
+    patches = [ ./remove-gtk2.patch ];
 
-    propagatedUserEnvPkgs = [
-      gtk-engine-murrine
-    ];
+    postPatch = ''
+      patchShebangs .
+
+      # install_app puts a GTK4 theme-switcher GUI in $HOME; this package ships themes.
+      substituteInPlace install.sh \
+        --replace-fail "install_theme && install_app" "install_theme"
+
+      substituteInPlace wallpaper/install-wallpapers.sh \
+       --replace-fail /usr/share $out/share \
+       --replace-fail '[[ "$UID" -eq "$ROOT_UID" ]]' true
+    '';
+
+    dontConfigure = true;
+    dontBuild = true;
 
     installPhase = ''
       runHook preInstall
 
-      patchShebangs install.sh
-
       name= ./install.sh \
-        ${lib.optionalString (themeVariants != [ ]) "--theme " + builtins.toString themeVariants} \
-        ${lib.optionalString (colorVariants != [ ]) "--color " + builtins.toString colorVariants} \
-        ${lib.optionalString (sizeVariants != [ ]) "--size " + builtins.toString sizeVariants} \
-        ${lib.optionalString (tweaks != [ ]) "--tweaks " + builtins.toString tweaks} \
+        ${lib.optionalString (themeVariants != [ ]) "--theme " + toString themeVariants} \
+        ${lib.optionalString (colorVariants != [ ]) "--color " + toString colorVariants} \
+        ${lib.optionalString (sizeVariants != [ ]) "--size " + toString sizeVariants} \
+        ${lib.optionalString (tweaks != [ ]) "--tweaks " + toString tweaks} \
         --dest $out/share/themes
 
-      ${lib.optionalString wallpapers ''
-        mkdir -p $out/share/backgrounds
-        cp -a wallpaper/Graphite/*.png $out/share/backgrounds/
-        ${lib.optionalString (builtins.elem "nord" tweaks) ''
-          cp -a wallpaper/Graphite-nord/*.png $out/share/backgrounds/
-        ''}
-      ''}
+      ${lib.optionalString wallpapers "sh -x wallpaper/install-wallpapers.sh"}
 
       ${lib.optionalString withGrub ''
         (
@@ -112,7 +117,7 @@ lib.checkListOfEnum "${pname}: theme variants"
 
         ./install.sh --justcopy --dest $out/share/grub/themes \
           ${lib.optionalString (builtins.elem "nord" tweaks) "--theme nord"} \
-          ${lib.optionalString (grubScreens != [ ]) "--screen " + builtins.toString grubScreens}
+          ${lib.optionalString (grubScreens != [ ]) "--screen " + toString grubScreens}
         )
       ''}
 
@@ -121,13 +126,13 @@ lib.checkListOfEnum "${pname}: theme variants"
       runHook postInstall
     '';
 
-    passthru.updateScript = gitUpdater { };
+    passthru.updateScript = nix-update-script { };
 
-    meta = with lib; {
+    meta = {
       description = "Flat Gtk+ theme based on Elegant Design";
       homepage = "https://github.com/vinceliuice/Graphite-gtk-theme";
-      license = licenses.gpl3Only;
-      platforms = platforms.unix;
-      maintainers = [ maintainers.romildo ];
+      license = lib.licenses.gpl3Only;
+      platforms = lib.platforms.all;
+      maintainers = with lib.maintainers; [ FlorianFranzen ];
     };
-  }
+  })

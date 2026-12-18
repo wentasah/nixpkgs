@@ -1,22 +1,22 @@
 {
+  lib,
   aiohttp,
   buildPythonPackage,
   fetchFromGitHub,
-  lib,
-  setuptools,
   pytestCheckHook,
+  setuptools,
 }:
 
 buildPythonPackage rec {
   pname = "agent-py";
-  version = "0.0.24";
+  version = "0.0.25";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "ispysoftware";
     repo = "agent-py";
     tag = "agent-py.${version}";
-    hash = "sha256-PP4gQ3AFYLJPUt9jhhiV9HkfBhIzd+JIsGpgK6FNmaE=";
+    hash = "sha256-G7rmOl2H/xpOSVmjvZXLm8WBqn+aCgOzqz/yKy2huMY=";
   };
 
   build-system = [ setuptools ];
@@ -29,10 +29,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "agent" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python wrapper around the Agent REST API";
     homepage = "https://github.com/ispysoftware/agent-py";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ jamiemagee ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ jamiemagee ];
   };
 }

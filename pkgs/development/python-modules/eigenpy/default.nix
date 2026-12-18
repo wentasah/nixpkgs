@@ -1,26 +1,38 @@
 {
   lib,
+
   buildPythonPackage,
   fetchFromGitHub,
-  cmake,
-  doxygen,
-  boost,
-  eigen,
-  jrl-cmakemodules,
-  numpy,
-  scipy,
-}:
+  fontconfig,
+  stdenv,
 
-buildPythonPackage rec {
+  # buildInputs
+  boost,
+  jrl-cmakemodules,
+  suitesparse,
+
+  # propagatedBuildInputs
+  eigen,
+  numpy,
+
+  # checks
+  scipy,
+  testers,
+
+  # options
+  withAccelerate ? stdenv.hostPlatform.isDarwin && (lib.versionAtLeast eigen.version "3.4.90"),
+  withCholmod ? false,
+}:
+buildPythonPackage (finalAttrs: {
   pname = "eigenpy";
-  version = "3.10.1";
+  version = "3.14.0";
   pyproject = false; # Built with cmake
 
   src = fetchFromGitHub {
     owner = "stack-of-tasks";
     repo = "eigenpy";
-    tag = "v${version}";
-    hash = "sha256-9hKYCCKgPn1IJDezX/ARJHr5+0ridmGd1b3k/ZaVRG0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-fYQVXCn2hElsZFQXEm313IdK/CZ+ZCmuK+Gj5uHb1c8=";
   };
 
   outputs = [
@@ -29,38 +41,54 @@ buildPythonPackage rec {
     "out"
   ];
 
-  cmakeFlags = [
-    "-DINSTALL_DOCUMENTATION=ON"
-    "-DBUILD_TESTING_SCIPY=ON"
+  cmakeFlags = jrl-cmakemodules.docsCmakeFlags ++ [
+    (lib.cmakeBool "BUILD_TESTING" finalAttrs.finalPackage.doInstallCheck)
+    (lib.cmakeBool "BUILD_TESTING_SCIPY" finalAttrs.finalPackage.doInstallCheck)
+    (lib.cmakeBool "BUILD_WITH_CHOLMOD_SUPPORT" withCholmod)
+    (lib.cmakeBool "BUILD_WITH_ACCELERATE_SUPPORT" withAccelerate)
   ];
 
-  strictDeps = true;
+  # Fontconfig error: Cannot load default config file: No such file: (null)
+  env.FONTCONFIG_FILE = "${fontconfig.out}/etc/fonts/fonts.conf";
 
-  nativeBuildInputs = [
-    cmake
-    doxygen
-    scipy
-  ];
+  nativeBuildInputs = jrl-cmakemodules.docsNativeBuildInputs;
 
-  buildInputs = [ boost ];
+  buildInputs = [
+    jrl-cmakemodules
+  ]
+  ++ lib.optional withCholmod suitesparse;
 
   propagatedBuildInputs = [
+    boost
     eigen
-    jrl-cmakemodules
     numpy
   ];
 
   pythonImportsCheck = [ "eigenpy" ];
 
-  meta = with lib; {
+  checkInputs = [
+    scipy
+  ];
+
+  passthru = {
+    inherit withCholmod;
+    tests = {
+      cmake-config = testers.hasCmakeConfigModules {
+        package = finalAttrs.finalPackage;
+      };
+    };
+  };
+
+  meta = {
     description = "Bindings between Numpy and Eigen using Boost.Python";
     homepage = "https://github.com/stack-of-tasks/eigenpy";
-    changelog = "https://github.com/stack-of-tasks/eigenpy/releases/tag/v${version}";
-    license = licenses.bsd2;
-    maintainers = with maintainers; [
+    changelog = "https://github.com/stack-of-tasks/eigenpy/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.bsd2;
+    maintainers = with lib.maintainers; [
       nim65s
       wegank
     ];
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
+    cmakeConfigModules = [ "eigenpy" ];
   };
-}
+})

@@ -1,49 +1,46 @@
 {
   lib,
-  stdenv,
+  gcc16Stdenv,
   cmake,
   pkg-config,
   fetchFromGitHub,
-  hyprutils,
-  kdePackages,
+  hyprlang,
+  hyprtoolkit,
+  libxkbcommon,
   polkit,
-  qt6,
+  sdbus-cpp_2,
+  systemd,
 }:
-stdenv.mkDerivation (finalAttrs: {
+gcc16Stdenv.mkDerivation (finalAttrs: {
   pname = "hyprpolkitagent";
-  version = "0.1.1";
+  version = "0.2.0";
 
   src = fetchFromGitHub {
     owner = "hyprwm";
     repo = "hyprpolkitagent";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-fhG6YqByDW0DAixXXX6AwTJOH3MqDlQ2XrVvpusZ3Ek=";
+    hash = "sha256-Ygn+TD4GI3jSKCBNohgITdSicAgMCDq1lJzNN5QR/5o=";
   };
 
   nativeBuildInputs = [
     cmake
     pkg-config
-    qt6.wrapQtAppsHook
   ];
 
   buildInputs = [
-    hyprutils
-    kdePackages.kirigami-addons
-    kdePackages.polkit-qt-1
+    hyprlang
+    hyprtoolkit
+    libxkbcommon
     polkit
-    qt6.qtbase
-    qt6.qtsvg
-    qt6.qtwayland
+    sdbus-cpp_2
+    systemd
   ];
 
   meta = {
-    description = "Polkit authentication agent written in QT/QML";
+    description = "Polkit authentication agent built with hyprtoolkit";
     homepage = "https://github.com/hyprwm/hyprpolkitagent";
     license = lib.licenses.bsd3;
-    maintainers = with lib.maintainers; [
-      fufexan
-      johnrtitor
-    ];
+    teams = [ lib.teams.hyprland ];
     mainProgram = "hyprpolkitagent";
     platforms = lib.platforms.linux;
   };

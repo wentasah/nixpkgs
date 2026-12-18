@@ -2,32 +2,49 @@
   buildGoModule,
   fetchFromGitHub,
   lib,
+  versionCheckHook,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "summon";
-  version = "0.10.1";
+  version = "0.13.0";
 
   src = fetchFromGitHub {
     owner = "cyberark";
     repo = "summon";
-    rev = "v${version}";
-    hash = "sha256-Y61lVqsKZiHLJF0X4DIq6U7eRXJ0+6I/dBPwXYb2GmQ=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-bP5AaxyAJogPGefWZdDCkl3aYPVJcPAuaop4XYKcCfM=";
   };
 
-  vendorHash = "sha256-StcJvUtMfBh7p1sD8ucvHNJ572whRfqz3id6XsFoXtk=";
+  vendorHash = "sha256-eMW9HHbMR3Q3o/5Y1FKKstnEdtuPrR3cQeBUWJvsBEk=";
 
   subPackages = [ "cmd" ];
+
+  postPatch = ''
+    # Use the declared SDK version instead of forcing latest
+    substituteInPlace go.mod \
+      --replace-fail \
+      'replace github.com/cyberark/conjur-api-go => github.com/cyberark/conjur-api-go latest' \
+      ""
+  '';
+
+  ldflags = [
+    "-X github.com/cyberark/summon/pkg/version.Version=${finalAttrs.version}"
+    "-X github.com/cyberark/summon/pkg/version.Tag=nix"
+  ];
 
   postInstall = ''
     mv $out/bin/cmd $out/bin/summon
   '';
 
-  meta = with lib; {
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+
+  meta = {
     description = "CLI that provides on-demand secrets access for common DevOps tools";
     mainProgram = "summon";
     homepage = "https://cyberark.github.io/summon";
     license = lib.licenses.mit;
-    maintainers = with maintainers; [ quentini ];
+    maintainers = with lib.maintainers; [ quentini ];
   };
-}
+})

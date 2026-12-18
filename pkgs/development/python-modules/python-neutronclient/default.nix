@@ -1,13 +1,12 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
   setuptools,
   # Build and Runtime
   pbr,
   cliff,
   debtcollector,
-  iso8601,
   netaddr,
   openstacksdk,
   osc-lib,
@@ -15,7 +14,6 @@
   oslo-log,
   oslo-serialization,
   oslo-utils,
-  os-client-config,
   keystoneauth1,
   python-keystoneclient,
   requests,
@@ -25,29 +23,27 @@
   oslotest,
   osprofiler,
   python-openstackclient,
-  subunit,
   requests-mock,
-  stestr,
+  stestrCheckHook,
   testtools,
   testscenarios,
   tempest,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "python-neutronclient";
-  version = "11.3.1";
+  version = "14.0.0";
   pyproject = true;
 
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-U82ZI/Q6OwdypA41YfdGVa3IA4+QJhqz3gW2IR0S7cs=";
+  src = fetchFromGitHub {
+    owner = "openstack";
+    repo = "python-neutronclient";
+    tag = finalAttrs.version;
+    hash = "sha256-b2bw+O28bM761LAhlRjqDUj9bebrkLCyHFdumOMG0qE=";
   };
 
-  patches = [
-    # fix wheel metadata to support python 3.12
-    # based on https://github.com/openstack/python-neutronclient/commit/f882f1ddb60bcd77096eb8a74e9e86d10723e8be
-    ./python-3.12.diff
-  ];
+  # Manually set version since pbr wants to get it from git (not in a tarball)
+  env.PBR_VERSION = finalAttrs.version;
 
   build-system = [
     setuptools
@@ -57,7 +53,6 @@ buildPythonPackage rec {
   dependencies = [
     cliff
     debtcollector
-    iso8601
     netaddr
     openstacksdk
     osc-lib
@@ -65,7 +60,6 @@ buildPythonPackage rec {
     oslo-log
     oslo-serialization
     oslo-utils
-    os-client-config
     keystoneauth1
     python-keystoneclient
     requests
@@ -77,28 +71,19 @@ buildPythonPackage rec {
     oslotest
     osprofiler
     python-openstackclient
-    subunit
     requests-mock
-    stestr
+    stestrCheckHook
     testtools
     testscenarios
     tempest
   ];
 
-  checkPhase = ''
-    runHook preCheck
-
-    stestr run
-
-    runHook postCheck
-  '';
-
   pythonImportsCheck = [ "neutronclient" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python bindings for the OpenStack Networking API";
     homepage = "https://github.com/openstack/python-neutronclient/";
-    license = licenses.asl20;
-    maintainers = teams.openstack.members;
+    license = lib.licenses.asl20;
+    teams = [ lib.teams.openstack ];
   };
-}
+})

@@ -5,35 +5,34 @@
   lib,
   sqlcmd,
   testers,
+  writableTmpDirAsHomeHook,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "sqlcmd";
-  version = "1.8.2";
+  version = "1.11.0";
 
   src = fetchFromGitHub {
     repo = "go-sqlcmd";
     owner = "microsoft";
-    rev = "v${version}";
-    sha256 = "sha256-LHNH/Jybtv+P/mRby3/nn8XjDHYWDTtgefb8z35J2VM=";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-Rex3Hr2JKU16fy2HLxNFrMq+RDXZdZ1/9j1pFDlHxFQ=";
   };
 
-  vendorHash = "sha256-UeeCs3lm7jFO7QRtEhHG2JFLNd3CJB26PwF0dKrZQ78=";
+  vendorHash = "sha256-PONBoXFJh752BStvNYvS9/O4IV4oH9i37Jz+dnCXl1A=";
   proxyVendor = true;
 
   ldflags = [
     "-s"
     "-w"
-    "-X main.version=${version}"
+    "-X main.version=${finalAttrs.version}"
   ];
 
   subPackages = [ "cmd/modern" ];
 
   nativeBuildInputs = [ installShellFiles ];
 
-  preCheck = ''
-    export HOME=$(mktemp -d)
-  '';
+  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
 
   postInstall = ''
     mv $out/bin/modern $out/bin/sqlcmd
@@ -47,15 +46,15 @@ buildGoModule rec {
   passthru.tests.version = testers.testVersion {
     package = sqlcmd;
     command = "sqlcmd --version";
-    inherit version;
+    inherit (finalAttrs) version;
   };
 
   meta = {
     description = "Command line tool for working with Microsoft SQL Server, Azure SQL Database, and Azure Synapse";
     mainProgram = "sqlcmd";
     homepage = "https://github.com/microsoft/go-sqlcmd";
-    changelog = "https://github.com/microsoft/go-sqlcmd/releases/tag/v${version}";
+    changelog = "https://github.com/microsoft/go-sqlcmd/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.mit;
     maintainers = [ lib.maintainers.ratsclub ];
   };
-}
+})

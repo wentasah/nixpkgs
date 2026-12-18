@@ -3,7 +3,7 @@
   stdenv,
   fetchurl,
   pkg-config,
-  fltk13,
+  fltk_1_3,
   portaudio,
   lame,
   libvorbis,
@@ -16,15 +16,16 @@
   openssl,
   curl,
   portmidi,
+  autoPatchelfHook,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "butt";
-  version = "1.44.0";
+  version = "1.46.0";
 
   src = fetchurl {
     url = "https://danielnoethen.de/butt/release/${finalAttrs.version}/butt-${finalAttrs.version}.tar.gz";
-    hash = "sha256-2RC0ChDbyhzjd+4jnBRuR0botIVQugpA1rUZm1yH4Kc=";
+    hash = "sha256-3RIC2H5HMn/e5Bl4XCPxxpv+FET9RgV7MxtcOuscXzs=";
   };
 
   postPatch = ''
@@ -36,10 +37,13 @@ stdenv.mkDerivation (finalAttrs: {
       --replace-fail 'live365_logo, 124, 61, 4,' 'nullptr, 0, 0, 0,'
   '';
 
-  nativeBuildInputs = [ pkg-config ];
+  nativeBuildInputs = [
+    autoPatchelfHook
+    pkg-config
+  ];
 
   buildInputs = [
-    fltk13
+    fltk_1_3
     portaudio
     lame
     libvorbis
@@ -54,16 +58,19 @@ stdenv.mkDerivation (finalAttrs: {
     portmidi
   ];
 
+  runtimeDependencies = [
+    fdk_aac
+  ];
+
   postInstall = ''
     cp -r usr/share $out/
   '';
 
   meta = {
     changelog = "https://danielnoethen.de/butt/Changelog.html";
-    description = "butt (broadcast using this tool) is an easy to use, multi OS streaming tool";
+    description = "Easy to use, multi OS streaming tool";
     homepage = "https://danielnoethen.de/butt/";
     license = lib.licenses.gpl2;
-    maintainers = with lib.maintainers; [ ehmry ];
     mainProgram = "butt";
     platforms = lib.platforms.linux;
   };

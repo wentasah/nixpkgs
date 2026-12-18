@@ -5,24 +5,24 @@
   autoreconfHook,
   libtool,
 }:
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "getdata";
-  version = "0.11.0";
+  version = "0.12.0";
   src = fetchFromGitHub {
     owner = "ketiltrout";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-fuFakbkxDwDp6Z9VITPIB8NiYRSp98Ub1y5SC6W5S1E=";
+    repo = "getdata";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-WwWUfzeTZaW+PDLHIjZia0eXg9zrxqM5O0GYWNX6zMY=";
   };
 
   nativeBuildInputs = [ autoreconfHook ];
   buildInputs = [ libtool ];
 
-  meta = with lib; {
+  meta = {
     description = "Reference implementation of the Dirfile Standards";
-    license = licenses.lgpl21Plus;
-    platforms = platforms.all;
-    maintainers = [ maintainers.vbgl ];
+    license = lib.licenses.lgpl21Plus;
+    platforms = lib.platforms.all;
+    maintainers = [ lib.maintainers.vbgl ];
     homepage = "https://getdata.sourceforge.net/";
   };
-}
+})

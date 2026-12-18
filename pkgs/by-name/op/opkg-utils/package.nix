@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchgit,
+  bashNonInteractive,
 }:
 
 stdenv.mkDerivation {
@@ -15,15 +16,21 @@ stdenv.mkDerivation {
     sha256 = "09jfkq2p5wv0ifxkw62f4m7pkvpaalh74j2skymi8lh4268krfwz";
   };
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  # Shebangs of the shell scripts in bin, such as opkg-build
+  buildInputs = [ bashNonInteractive ];
+
   preBuild = ''
     makeFlagsArray+=(PREFIX="$out")
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Helper scripts for use with the opkg package manager";
     homepage = "http://git.yoctoproject.org/cgit/cgit.cgi/opkg-utils/";
-    license = licenses.gpl2Plus;
-    platforms = platforms.all;
-    maintainers = [ maintainers.bjornfor ];
+    license = lib.licenses.gpl2Plus;
+    platforms = lib.platforms.all;
+    maintainers = [ lib.maintainers.bjornfor ];
   };
 }

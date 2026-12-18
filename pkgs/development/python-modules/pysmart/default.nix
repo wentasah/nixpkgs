@@ -2,27 +2,33 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
+  fetchpatch2,
   chardet,
   humanfriendly,
   pytestCheckHook,
-  pythonOlder,
   setuptools-scm,
   smartmontools,
 }:
 
 buildPythonPackage rec {
   pname = "pysmart";
-  version = "1.4.0";
-  format = "pyproject";
-
-  disabled = pythonOlder "3.7";
+  version = "1.4.3";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "truenas";
     repo = "py-SMART";
     tag = "v${version}";
-    hash = "sha256-gsMFJbh2I64W1CDbwu9HUHjzS2pxsw91nD3lOYlBUEY=";
+    hash = "sha256-A3SqSo7dUiHB3twlVxNb+7CWki1AZdxlYMQWDwCb9QQ=";
   };
+
+  patches = [
+    (fetchpatch2 {
+      name = "chardet-v6-compat.patch";
+      url = "https://github.com/truenas/py-SMART/commit/5ace5d1092120ea98025414754394b54970a2050.patch?full_index=1";
+      hash = "sha256-vIQ14AToRQjTiz6h0nYdtqpXSdOqlNCTnT77acF+W0s=";
+    })
+  ];
 
   postPatch = ''
     substituteInPlace pySMART/utils.py \
@@ -40,11 +46,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pySMART" ];
 
-  meta = with lib; {
+  meta = {
     description = "Wrapper for smartctl (smartmontools)";
     homepage = "https://github.com/truenas/py-SMART";
-    changelog = "https://github.com/truenas/py-SMART/blob/v${version}/CHANGELOG.md";
-    license = licenses.lgpl21Only;
-    maintainers = with maintainers; [ nyanloutre ];
+    changelog = "https://github.com/truenas/py-SMART/blob/${src.tag}/CHANGELOG.md";
+    license = lib.licenses.lgpl21Only;
+    maintainers = with lib.maintainers; [ nyanloutre ];
   };
 }

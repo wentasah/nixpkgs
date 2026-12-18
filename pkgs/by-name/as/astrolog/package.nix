@@ -3,18 +3,18 @@
   stdenv,
   fetchzip,
   fetchurl,
-  xorg,
+  libx11,
   withBigAtlas ? true,
   withEphemeris ? true,
   withMoonsEphemeris ? true,
 }:
 stdenv.mkDerivation {
   pname = "astrolog";
-  version = "7.70";
+  version = "8.00";
 
   src = fetchzip {
-    url = "https://www.astrolog.org/ftp/ast77src.zip";
-    hash = "sha256-rG7njEtnHwUDqWstj0bQxm2c9CbsOmWOCYs0FtiVoJE=";
+    url = "https://www.astrolog.org/ftp/ast80src.zip";
+    hash = "sha256-3JA4piR4p5fqEn3aXt+j4FLaFfvdmDrlcUJ9ZMErCkA=";
     stripRoot = false;
   };
 
@@ -23,24 +23,24 @@ stdenv.mkDerivation {
     substituteInPlace Makefile --replace cc "$CC" --replace strip "$STRIP"
   '';
 
-  buildInputs = [ xorg.libX11 ];
+  buildInputs = [ libx11 ];
   env.NIX_CFLAGS_COMPILE = "-Wno-format-security";
 
   installPhase =
     let
       ephemeris = fetchzip {
-        url = "http://astrolog.org/ftp/ephem/astephem.zip";
-        sha256 = "1mwvpvfk3lxjcc79zvwl4ypqzgqzipnc01cjldxrmx56xkc35zn7";
+        url = "https://astrolog.org/ftp/ephem/astephem.zip";
+        hash = "sha256-a3K/G8jTYA845nPJPeJSlmFKRMRCCxUNPdhESh7xGsM=";
         stripRoot = false;
       };
       moonsEphemeris = fetchzip {
         url = "https://www.astrolog.org/ftp/ephem/moons/sepm.zip";
-        sha256 = "0labcidm8mrwvww93nwpp5738m9ff9q48cqzbgd18xny1jf6f8xd";
+        hash = "sha256-T3jEoW0ICzckzhJqvEQpcRrti79PW01KS2KIipCqRcw=";
         stripRoot = false;
       };
       atlas = fetchurl {
-        url = "http://astrolog.org/ftp/atlas/atlasbig.as";
-        sha256 = "001bmqyldsbk4bdliqfl4a9ydrh1ff13wccvfniwaxlmvkridx2q";
+        url = "https://astrolog.org/ftp/atlas/atlasbig.as";
+        hash = "sha256-P5M2sqJBom9J2dsquIsAOAMuQlh6EYwfETaIOGylAZ0=";
       };
     in
     ''
@@ -60,12 +60,12 @@ stdenv.mkDerivation {
       ''}
     '';
 
-  meta = with lib; {
-    maintainers = [ maintainers.kmein ];
+  meta = {
+    maintainers = with lib.maintainers; [ kmein ];
     homepage = "https://astrolog.org/astrolog.htm";
     description = "Freeware astrology program";
     mainProgram = "astrolog";
-    platforms = platforms.linux;
-    license = licenses.gpl2Plus;
+    platforms = lib.platforms.linux;
+    license = lib.licenses.gpl2Plus;
   };
 }

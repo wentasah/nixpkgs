@@ -2,27 +2,35 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
+  hatch-vcs,
+  hatchling,
   pytest,
   mockito,
   pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pytest-mockito";
-  version = "0.0.4";
-
-  format = "setuptools";
+  version = "0.0.7";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "kaste";
     repo = "pytest-mockito";
-    rev = version;
-    hash = "sha256-vY/i1YV1lo4mZvnxsXBOyaq31YTiF0BY6PTVwdVX10I=";
+    rev = finalAttrs.version;
+    hash = "sha256-1kACjJzr8s72OvfNU65M2SqT3Y4qVWIGlpm9/n/mOiU=";
   };
+
+  build-system = [
+    hatch-vcs
+    hatchling
+  ];
 
   buildInputs = [ pytest ];
 
-  propagatedBuildInputs = [ mockito ];
+  dependencies = [ mockito ];
+
+  pythonImportsCheck = [ "pytest_mockito" ];
 
   nativeCheckInputs = [ pytestCheckHook ];
 
@@ -32,4 +40,4 @@ buildPythonPackage rec {
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ dotlambda ];
   };
-}
+})

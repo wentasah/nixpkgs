@@ -11,18 +11,18 @@
   gitUpdater,
 }:
 
-python3Packages.buildPythonApplication rec {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "xdgmenumaker";
-  version = "2.3";
+  version = "2.7";
 
   src = fetchFromGitHub {
     owner = "gapan";
-    repo = pname;
-    rev = version;
-    sha256 = "uSSKiceHurk+qGVnaYa4uJEuq9FQROdhcotQxPBgPIs=";
+    repo = "xdgmenumaker";
+    rev = finalAttrs.version;
+    sha256 = "T0idkglBloxI7q85eaC1lwibxb+gc7OJLfePjY4S32A=";
   };
 
-  format = "other";
+  pyproject = false;
 
   strictDeps = false;
 
@@ -55,13 +55,13 @@ python3Packages.buildPythonApplication rec {
 
   passthru.updateScript = gitUpdater { };
 
-  meta = with lib; {
+  meta = {
     description = "Command line tool that generates XDG menus for several window managers";
     mainProgram = "xdgmenumaker";
     homepage = "https://github.com/gapan/xdgmenumaker";
-    license = licenses.gpl3Plus;
+    license = lib.licenses.gpl3Plus;
     # NOTE: exclude darwin from platforms because Travis reports hash mismatch
-    platforms = with platforms; filter (x: !(elem x darwin)) unix;
-    maintainers = [ maintainers.romildo ];
+    platforms = with lib.platforms; lib.filter (x: !(lib.elem x darwin)) unix;
+    maintainers = [ lib.maintainers.romildo ];
   };
-}
+})

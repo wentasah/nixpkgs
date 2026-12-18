@@ -1,35 +1,38 @@
 {
-  lib,
   buildPythonPackage,
+  hatch-vcs,
+  hatchling,
   fetchFromGitHub,
-  pythonOlder,
+  lib,
   pytestCheckHook,
   setuptools-scm,
 }:
 
 buildPythonPackage rec {
   pname = "bytecode";
-  version = "0.16.0";
-  format = "pyproject";
-  disabled = pythonOlder "3.6";
+  version = "0.19.2";
+  pyproject = true;
 
   src = fetchFromGitHub {
-    owner = "vstinner";
-    repo = pname;
+    owner = "MatthieuDartiailh";
+    repo = "bytecode";
     tag = version;
-    hash = "sha256-Nj/GKZC+zZt1M4Qd7CMXQCLwTIu64aidasH4PwBLtzw=";
+    hash = "sha256-UyIFc+bYjMuzRdgqhCKvLBj9ACLnrU4Neb5lVZfsl6g=";
   };
 
-  nativeBuildInputs = [ setuptools-scm ];
+  build-system = [
+    hatch-vcs
+    hatchling
+  ];
 
   nativeCheckInputs = [ pytestCheckHook ];
 
   pythonImportsCheck = [ "bytecode" ];
 
-  meta = with lib; {
-    homepage = "https://github.com/vstinner/bytecode";
+  meta = {
+    homepage = "https://bytecode.readthedocs.io";
     description = "Python module to generate and modify bytecode";
-    license = licenses.mit;
-    maintainers = with maintainers; [ raboof ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ raboof ];
   };
 }

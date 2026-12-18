@@ -1,7 +1,6 @@
 {
   lib,
   stdenv,
-  darwin,
   fetchurl,
   openal,
   testers,
@@ -16,14 +15,22 @@ stdenv.mkDerivation (finalAttrs: {
     sha256 = "0kzlil6112x2429nw6mycmif8y6bxr2cwjcvp18vh6s7g63ymlb0";
   };
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   buildInputs = [
     openal
-  ] ++ lib.optional stdenv.hostPlatform.isDarwin darwin.apple_sdk.frameworks.OpenAL;
+  ];
 
   passthru.tests.pkg-config = testers.testMetaPkgConfig finalAttrs.finalPackage;
 
+  # freealut-config runs on the build platform
+  postFixup = ''
+    patchShebangs --build $out/bin/freealut-config
+  '';
+
   meta = {
-    homepage = "http://openal.org/";
+    homepage = "https://openal.org/";
     description = "Free implementation of OpenAL's ALUT standard";
     mainProgram = "freealut-config";
     license = lib.licenses.lgpl2;

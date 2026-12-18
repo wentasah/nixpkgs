@@ -1,18 +1,20 @@
 {
   lib,
+  stdenv,
   fetchFromGitHub,
   buildGoModule,
+  installShellFiles,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "miller";
-  version = "6.13.0";
+  version = "6.24.0";
 
   src = fetchFromGitHub {
     owner = "johnkerl";
     repo = "miller";
-    rev = "v${version}";
-    sha256 = "sha256-eHiYIw/sQMXLow2Vy4zFTGeON28LmG0pK2Uca4ooInU=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-FtqmGsL7L4JH0mebidqEQrxtc9C69o8bkCRhjN1Anzk=";
   };
 
   outputs = [
@@ -20,21 +22,29 @@ buildGoModule rec {
     "man"
   ];
 
-  vendorHash = "sha256-oc6Lp4rQ+MLmQDVcuNJ3CqYH277Vuuwu4zSSO2ICXsw=";
-
-  postInstall = ''
-    mkdir -p $man/share/man/man1
-    mv ./man/mlr.1 $man/share/man/man1
-  '';
+  vendorHash = "sha256-Y4IfqkFBSu/5L/3HKXpZEcuyk8Gb9GM/OqZEU4E2574=";
 
   subPackages = [ "cmd/mlr" ];
 
-  meta = with lib; {
+  nativeBuildInputs = [ installShellFiles ];
+
+  postInstall = ''
+    installManPage man/mlr.1
+  ''
+  + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
+    installShellCompletion \
+      --cmd mlr \
+      --bash <($out/bin/mlr completion bash) \
+      --zsh <($out/bin/mlr completion zsh)
+  '';
+
+  meta = {
+    changelog = "https://github.com/johnkerl/miller/releases/tag/${finalAttrs.src.tag}";
     description = "Like awk, sed, cut, join, and sort for data formats such as CSV, TSV, JSON, JSON Lines, and positionally-indexed";
-    homepage = "https://github.com/johnkerl/miller";
-    license = licenses.bsd2;
-    maintainers = with maintainers; [ mstarzyk ];
+    homepage = "https://miller.readthedocs.io/";
+    license = lib.licenses.bsd2;
+    maintainers = with lib.maintainers; [ mstarzyk ];
     mainProgram = "mlr";
-    platforms = platforms.all;
+    platforms = lib.platforms.all;
   };
-}
+})

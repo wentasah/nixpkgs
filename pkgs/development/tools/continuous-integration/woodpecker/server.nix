@@ -1,8 +1,11 @@
-{ buildGoModule, callPackage }:
+{
+  buildGo127Module,
+  callPackage,
+}:
 let
   common = callPackage ./common.nix { };
 in
-buildGoModule {
+buildGo127Module (finalAttrs: {
   pname = "woodpecker-server";
   inherit (common)
     version
@@ -14,9 +17,16 @@ buildGoModule {
 
   subPackages = "cmd/server";
 
+  tags = [ "sqlite" ];
+
   env.CGO_ENABLED = 1;
 
+  postPatch = ''
+    cp -r ${finalAttrs.passthru.webui} web/dist
+  '';
+
   passthru = {
+    webui = callPackage ./webui.nix { };
     updateScript = ./update.sh;
   };
 
@@ -24,4 +34,4 @@ buildGoModule {
     description = "Woodpecker Continuous Integration server";
     mainProgram = "woodpecker-server";
   };
-}
+})

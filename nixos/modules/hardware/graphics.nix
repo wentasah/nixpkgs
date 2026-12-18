@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 let
   cfg = config.hardware.graphics;
 
@@ -14,16 +19,35 @@ let
 in
 {
   imports = [
-    (lib.mkRenamedOptionModule [ "services" "xserver" "vaapiDrivers" ] [ "hardware" "graphics" "extraPackages" ])
-    (lib.mkRemovedOptionModule [ "hardware" "opengl" "s3tcSupport" ] "S3TC support is now always enabled in Mesa.")
-    (lib.mkRemovedOptionModule [ "hardware" "opengl" "driSupport"] "The setting can be removed.")
+    (lib.mkRenamedOptionModule
+      [ "services" "xserver" "vaapiDrivers" ]
+      [ "hardware" "graphics" "extraPackages" ]
+    )
+    (lib.mkRemovedOptionModule [
+      "hardware"
+      "opengl"
+      "s3tcSupport"
+    ] "S3TC support is now always enabled in Mesa.")
+    (lib.mkRemovedOptionModule [ "hardware" "opengl" "driSupport" ] "The setting can be removed.")
 
-    (lib.mkRenamedOptionModule [ "hardware" "opengl" "enable"] [ "hardware" "graphics" "enable" ])
-    (lib.mkRenamedOptionModule [ "hardware" "opengl" "driSupport32Bit"] [ "hardware" "graphics" "enable32Bit" ])
-    (lib.mkRenamedOptionModule [ "hardware" "opengl" "package"] [ "hardware" "graphics" "package" ])
-    (lib.mkRenamedOptionModule [ "hardware" "opengl" "package32"] [ "hardware" "graphics" "package32" ])
-    (lib.mkRenamedOptionModule [ "hardware" "opengl" "extraPackages"] [ "hardware" "graphics" "extraPackages" ])
-    (lib.mkRenamedOptionModule [ "hardware" "opengl" "extraPackages32"] [ "hardware" "graphics" "extraPackages32" ])
+    (lib.mkRenamedOptionModule [ "hardware" "opengl" "enable" ] [ "hardware" "graphics" "enable" ])
+    (lib.mkRenamedOptionModule
+      [ "hardware" "opengl" "driSupport32Bit" ]
+      [ "hardware" "graphics" "enable32Bit" ]
+    )
+    (lib.mkRenamedOptionModule [ "hardware" "opengl" "package" ] [ "hardware" "graphics" "package" ])
+    (lib.mkRenamedOptionModule
+      [ "hardware" "opengl" "package32" ]
+      [ "hardware" "graphics" "package32" ]
+    )
+    (lib.mkRenamedOptionModule
+      [ "hardware" "opengl" "extraPackages" ]
+      [ "hardware" "graphics" "extraPackages" ]
+    )
+    (lib.mkRenamedOptionModule
+      [ "hardware" "opengl" "extraPackages32" ]
+      [ "hardware" "graphics" "extraPackages32" ]
+    )
   ];
 
   options.hardware.graphics = {
@@ -56,16 +80,13 @@ in
         The package that provides the default driver set.
       '';
       type = lib.types.package;
-      internal = true;
     };
 
     package32 = lib.mkOption {
       description = ''
         The package that provides the 32-bit driver set. Used when {option}`enable32Bit` is enabled.
-        set.
       '';
       type = lib.types.package;
-      internal = true;
     };
 
     extraPackages = lib.mkOption {
@@ -76,9 +97,18 @@ in
         ::: {.note}
         intel-media-driver supports hardware Broadwell (2014) or newer. Older hardware should use the mostly unmaintained intel-vaapi-driver driver.
         :::
+        ::: {.note}
+        intel-media-driver includes nonfree render kernels by default. If you
+        prefer, and you're willing to forgo any extra functionality provided by these
+        render kernels for your hardware, you can install the version with only free
+        software render kernels, intel-media-driver-free. Consult [the upstream
+        README](https://github.com/intel/media-driver#components-and-features) for
+        more information on which feature/hardware combinations require unfree render
+        kernels.
+        :::
       '';
       type = lib.types.listOf lib.types.package;
-      default = [];
+      default = [ ];
       example = lib.literalExpression "with pkgs; [ intel-media-driver intel-ocl intel-vaapi-driver ]";
     };
 
@@ -90,9 +120,18 @@ in
         ::: {.note}
         intel-media-driver supports hardware Broadwell (2014) or newer. Older hardware should use the mostly unmaintained intel-vaapi-driver driver.
         :::
+        ::: {.note}
+        intel-media-driver includes nonfree render kernels by default. If you
+        prefer, and you're willing to forgo any extra functionality provided by these
+        render kernels for your hardware, you can install the version with only free
+        software render kernels, intel-media-driver-free. Consult [the upstream
+        README](https://github.com/intel/media-driver#components-and-features) for
+        more information on which feature/hardware combinations require unfree render
+        kernels.
+        :::
       '';
       type = lib.types.listOf lib.types.package;
-      default = [];
+      default = [ ];
       example = lib.literalExpression "with pkgs.pkgsi686Linux; [ intel-media-driver intel-vaapi-driver ]";
     };
   };
@@ -117,10 +156,10 @@ in
         else if cfg.enable32Bit then
           { "L+".argument = toString driversEnv32; }
         else
-          { "r" = {}; };
+          { "r" = { }; };
     };
 
-    hardware.graphics.package = lib.mkDefault pkgs.mesa.drivers;
-    hardware.graphics.package32 = lib.mkDefault pkgs.pkgsi686Linux.mesa.drivers;
+    hardware.graphics.package = lib.mkDefault pkgs.mesa;
+    hardware.graphics.package32 = lib.mkDefault pkgs.pkgsi686Linux.mesa;
   };
 }

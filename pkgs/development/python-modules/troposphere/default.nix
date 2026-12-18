@@ -4,26 +4,25 @@
   buildPythonPackage,
   cfn-flip,
   fetchFromGitHub,
-  pythonOlder,
-  typing-extensions,
+  setuptools,
   unittestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "troposphere";
-  version = "4.8.3";
-  format = "setuptools";
-
-  disabled = pythonOlder "3.7";
+  version = "4.10.2";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "cloudtools";
-    repo = pname;
-    tag = version;
-    hash = "sha256-Mz6n7QjNvK2HEQeWCySdxioA1dD5CLUh7jCQb1Q6mdc=";
+    repo = "troposphere";
+    tag = finalAttrs.version;
+    hash = "sha256-o8Wq1kRBg4yFozQo02jlR5huBtpuLGZLTkLG5LuoI8s=";
   };
 
-  propagatedBuildInputs = [ cfn-flip ] ++ lib.optionals (pythonOlder "3.8") [ typing-extensions ];
+  build-system = [ setuptools ];
+
+  dependencies = [ cfn-flip ];
 
   nativeCheckInputs = [
     awacs
@@ -36,11 +35,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "troposphere" ];
 
-  meta = with lib; {
+  meta = {
     description = "Library to create AWS CloudFormation descriptions";
     homepage = "https://github.com/cloudtools/troposphere";
-    changelog = "https://github.com/cloudtools/troposphere/blob/${version}/CHANGELOG.rst";
-    license = licenses.bsd2;
-    maintainers = with maintainers; [ jlesquembre ];
+    changelog = "https://github.com/cloudtools/troposphere/blob/${finalAttrs.version}/CHANGELOG.rst";
+    license = lib.licenses.bsd2;
+    maintainers = with lib.maintainers; [ jlesquembre ];
   };
-}
+})

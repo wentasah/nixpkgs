@@ -1,20 +1,21 @@
 {
   lib,
   fetchFromGitHub,
-  singularity,
+  apptainer,
   python3Packages,
   testers,
   udocker,
 }:
 
-python3Packages.buildPythonApplication rec {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "udocker";
   version = "1.3.17";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "indigo-dc";
     repo = "udocker";
-    tag = version;
+    tag = finalAttrs.version;
     hash = "sha256-P49fkLvdCm/Eco+nD3SGM04PRQatBzq9CHlayueQetk=";
   };
 
@@ -26,7 +27,11 @@ python3Packages.buildPythonApplication rec {
   # crun patchelf proot runc fakechroot
   # are download statistically linked during runtime
   buildInputs = [
-    singularity
+    apptainer
+  ];
+
+  build-system = with python3Packages; [
+    setuptools
   ];
 
   dependencies = with python3Packages; [
@@ -48,17 +53,19 @@ python3Packages.buildPythonApplication rec {
     "tests/unit/test_dockerioapi.py"
   ];
 
+  pythonImportsCheck = [ "udocker" ];
+
   passthru = {
     tests.version = testers.testVersion { package = udocker; };
   };
 
   meta = {
-    description = "basic user tool to execute simple docker containers in user space without root privileges";
+    description = "Basic user tool to execute simple docker containers in user space without root privileges";
     homepage = "https://indigo-dc.gitbooks.io/udocker";
-    changelog = "https://github.com/indigo-dc/udocker/releases/tag/${version}";
+    changelog = "https://github.com/indigo-dc/udocker/releases/tag/${finalAttrs.version}";
     license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [ bzizou ];
     platforms = lib.platforms.linux;
     mainProgram = "udocker";
   };
-}
+})

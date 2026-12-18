@@ -2,8 +2,9 @@
   lib,
   stdenv,
   fetchFromGitLab,
-  autoreconfHook,
+  meson,
   pkg-config,
+  ipcalc,
   nettle,
   gnutls,
   libev,
@@ -14,48 +15,67 @@
   gperf,
   readline,
   lz4,
-  libgssglue,
   ronn,
   pam,
   libxcrypt,
+  oath-toolkit,
+  radcli,
+  krb5,
+  libtasn1,
+  libnl,
+  libmaxminddb,
+  systemdLibs,
+  ninja,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "ocserv";
-  version = "1.2.4";
+  version = "1.6.1";
 
   src = fetchFromGitLab {
     owner = "openconnect";
     repo = "ocserv";
-    rev = version;
-    hash = "sha256-IYiYC9oAw35YjpptUEnhuZQqoDevku25r7qi6SG8xtk=";
+    tag = finalAttrs.version;
+    hash = "sha256-OthfOWjfPs/KLh6Tn04QgGq2ijiTl3unt4sBfFdlLnw=";
   };
 
   nativeBuildInputs = [
-    autoreconfHook
+    meson
     gperf
     pkg-config
     ronn
+    ninja
+    protobufc
+    libtasn1
   ];
   buildInputs = [
+    libtasn1
+    ipcalc
     nettle
     gnutls
     libev
-    protobufc
     guile
     geoip
     libseccomp
     readline
     lz4
-    libgssglue
     pam
     libxcrypt
+    oath-toolkit
+    radcli
+    krb5
+    libnl
+    libmaxminddb
+    systemdLibs
   ];
 
-  meta = with lib; {
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  meta = {
     homepage = "https://gitlab.com/openconnect/ocserv";
-    license = licenses.gpl2Plus;
+    license = lib.licenses.gpl2Plus;
     description = "OpenConnect VPN server (ocserv), a server for the OpenConnect VPN client";
-    maintainers = with maintainers; [ neverbehave ];
+    maintainers = with lib.maintainers; [ neverbehave ];
   };
-}
+})

@@ -6,18 +6,18 @@
   wayland-scanner,
   wayland,
   libinput,
-  yaml-cpp,
+  libyaml,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "way-displays";
-  version = "1.11.0";
+  version = "2.0.1";
 
   src = fetchFromGitHub {
     owner = "alex-courtis";
     repo = "way-displays";
-    rev = version;
-    sha256 = "sha256-uJsamTsfxpFoKOSgNs6+VQpB7/ec4NoHJsjtDa5Dex8=";
+    rev = finalAttrs.version;
+    sha256 = "sha256-OHIztOHxqkGuOCaNn/1w+qHSZAw7PrVOeXKRAsqJYTk=";
   };
 
   strictDeps = true;
@@ -33,7 +33,7 @@ stdenv.mkDerivation rec {
 
   buildInputs = [
     wayland
-    yaml-cpp
+    libyaml
     libinput
   ];
 
@@ -44,12 +44,13 @@ stdenv.mkDerivation rec {
     "CXX:=$(CXX)"
   ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/alex-courtis/way-displays";
     description = "Auto Manage Your Wayland Displays";
-    license = licenses.mit;
-    maintainers = with maintainers; [ simoneruffini ];
-    platforms = platforms.linux;
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ simoneruffini ];
+    platforms = lib.platforms.linux;
     mainProgram = "way-displays";
+    broken = stdenv.hostPlatform.isAarch64;
   };
-}
+})

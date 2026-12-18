@@ -2,9 +2,11 @@
   lib,
   fetchFromGitHub,
   installShellFiles,
+  nix-update-script,
   python3Packages,
   perl,
   ffmpeg,
+  versionCheckHook,
 }:
 
 let
@@ -21,7 +23,7 @@ let
     requests-mock
     ;
 
-  version = "4.101";
+  version = "4.211";
 
 in
 
@@ -33,8 +35,8 @@ buildPythonApplication {
   src = fetchFromGitHub {
     owner = "spaam";
     repo = "svtplay-dl";
-    rev = version;
-    hash = "sha256-bHUrpkGBguI8oZB1h1ToFkFsGiMeyV7TyDtgJ8+2TzI=";
+    tag = version;
+    hash = "sha256-6doZQN4hXlK/TLSY0VekGwNrZ9WVFOrEYxjxbnariXc=";
   };
 
   build-system = [ setuptools ];
@@ -53,13 +55,18 @@ buildPythonApplication {
   ];
 
   nativeCheckInputs = [
-    pytestCheckHook
     mock
+    pytestCheckHook
     requests-mock
   ];
 
-  pytestFlagsArray = [
+  nativeInstallCheckInputs = [ versionCheckHook ];
+
+  pytestFlags = [
     "--doctest-modules"
+  ];
+
+  enabledTestPaths = [
     "lib"
   ];
 
@@ -72,9 +79,7 @@ buildPythonApplication {
     makeWrapperArgs+=(--prefix PATH : "${lib.makeBinPath [ ffmpeg ]}")
   '';
 
-  postInstallCheck = ''
-    $out/bin/svtplay-dl --help > /dev/null
-  '';
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     homepage = "https://github.com/spaam/svtplay-dl";

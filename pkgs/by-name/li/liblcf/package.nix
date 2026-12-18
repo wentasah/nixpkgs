@@ -3,23 +3,33 @@
   stdenv,
   fetchFromGitHub,
   autoreconfHook,
-  pkg-config,
   expat,
   icu,
+  inih,
+  pkg-config,
+  testers,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "liblcf";
-  version = "0.8";
+  version = "0.8.1";
+
+  # nixpkgs-update: no auto update
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "EasyRPG";
     repo = "liblcf";
-    rev = version;
-    hash = "sha256-jJGIsNw7wplTL5FBWGL8osb9255o9ZaWgl77R+RLDMM=";
+    tag = finalAttrs.version;
+    hash = "sha256-jIk55+n8wSk3Z3FPR18SE7U3OuWwmp2zJgvSZQBB2l0=";
   };
 
-  dtrictDeps = true;
+  outputs = [
+    "out"
+    "bin"
+    "dev"
+  ];
 
   nativeBuildInputs = [
     autoreconfHook
@@ -29,18 +39,26 @@ stdenv.mkDerivation rec {
   propagatedBuildInputs = [
     expat
     icu
+    inih
   ];
 
-  enableParallelBuilding = true;
-  enableParallelChecking = true;
+  postPatch = ''
+    substituteInPlace configure.ac \
+      --replace-fail "[icu-i18n]" "[icu-i18n icu-uc]"
+  '';
 
   doCheck = stdenv.buildPlatform.canExecute stdenv.hostPlatform;
+  enableParallelBuilding = true;
+  enableParallelChecking = true;
+  passthru.tests.pkg-config = testers.hasPkgConfigModules { package = finalAttrs.finalPackage; };
 
-  meta = with lib; {
+  meta = {
     description = "Library to handle RPG Maker 2000/2003 and EasyRPG projects";
     homepage = "https://github.com/EasyRPG/liblcf";
-    license = licenses.mit;
-    maintainers = [ ];
-    platforms = platforms.all;
+    changelog = "https://github.com/EasyRPG/liblcf/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ keenanweaver ];
+    platforms = lib.platforms.all;
+    pkgConfigModules = [ "liblcf" ];
   };
-}
+})

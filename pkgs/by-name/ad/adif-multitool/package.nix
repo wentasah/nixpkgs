@@ -3,24 +3,26 @@
   buildGoModule,
   fetchFromGitHub,
 }:
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "adif-multitool";
-  version = "0.1.15";
+  version = "0.1.23";
 
-  vendorHash = "sha256-oyFL021J/cU+N+mQ6kW3vju39P/uGM6U58uqE9sxIOE=";
+  vendorHash = "sha256-Fin0DUvpNPqKXpbDVekvWZYghJIpMLY9IRr2wdbZczc=";
+
+  proxyVendor = true;
 
   src = fetchFromGitHub {
     owner = "flwyd";
     repo = "adif-multitool";
-    rev = "v${version}";
-    hash = "sha256-zfJTEmjTomd2T/TkdNYZgIJBwx0PaByEkN/E2kgKHes=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-1ybbiwej3A1INtxkziaavPRXOIy/oLskU8z9XdoOZe8=";
   };
 
-  meta = with lib; {
-    description = "Command-line program for working with ham logfiles.";
+  meta = {
+    description = "Command-line program for working with ham logfiles";
     homepage = "https://github.com/flwyd/adif-multitool";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ mafo ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ mafo ];
     mainProgram = "adifmt";
   };
-}
+})

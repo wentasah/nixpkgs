@@ -3,6 +3,8 @@
   fetchFromGitHub,
   rustPlatform,
   vimUtils,
+  stdenv,
+  nix-update-script,
 }:
 let
   version = "0.3.1-unstable-2023-07-06";
@@ -24,26 +26,45 @@ let
     postPatch = ''
       ln -s ${./Cargo.lock} Cargo.lock
     '';
+
+    env.RUSTFLAGS = lib.optionalString stdenv.hostPlatform.isDarwin "-C link-arg=-undefined -C link-arg=dynamic_lookup";
   };
 in
 vimUtils.buildVimPlugin {
   inherit src version;
   pname = "moveline-nvim";
 
-  preInstall = ''
-    mkdir -p lua
-    ln -s ${moveline-lib}/lib/libmoveline.so lua/moveline.so
-  '';
+  preInstall =
+    # https://github.com/neovim/neovim/issues/21749
+    # Need to still copy generated library as `so` because neovim doesn't check for `dylib`
+    let
+      ext = stdenv.hostPlatform.extensions.sharedLibrary;
+    in
+    ''
+      mkdir -p lua
+      ln -s ${moveline-lib}/lib/libmoveline${ext} lua/moveline.so
+    '';
 
+  # Plugin generates a non lua file output that needs to be manually required
   nvimRequireCheck = "moveline";
+
+  passthru = {
+    updateScript = nix-update-script {
+      extraArgs = [
+        "--version=branch"
+        "--generate-lockfile"
+      ];
+      attrPath = "vimPlugins.moveline-nvim.moveline-lib";
+    };
+
+    # needed for the update script
+    inherit moveline-lib;
+  };
 
   meta = {
     description = "Neovim plugin for moving lines up and down";
     homepage = "https://github.com/willothy/moveline.nvim";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ redxtech ];
-    badPlatforms = [
-      lib.systems.inspect.patterns.isDarwin
-    ];
   };
 }

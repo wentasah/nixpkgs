@@ -4,15 +4,15 @@
   fetchFromGitHub,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "lzbench";
-  version = "1.8.1";
+  version = "2.4";
 
   src = fetchFromGitHub {
     owner = "inikep";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "19zlvcjb1qg4fx30rrp6m650660y35736j8szvdxmqh9ipkisyia";
+    repo = "lzbench";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-3P0HqRlBVudvzqLSJihRsSD2ngA++NpfXC2o+Qf3Yqg=";
   };
 
   enableParallelBuilding = true;
@@ -22,11 +22,15 @@ stdenv.mkDerivation rec {
     cp lzbench $out/bin
   '';
 
-  meta = with lib; {
-    inherit (src.meta) homepage;
+  meta = {
+    inherit (finalAttrs.src.meta) homepage;
     description = "In-memory benchmark of open-source LZ77/LZSS/LZMA compressors";
-    license = licenses.free;
-    platforms = platforms.all;
+    license = with lib.licenses; [
+      gpl2Only
+      gpl3Only
+    ];
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [ videl ];
     mainProgram = "lzbench";
   };
-}
+})

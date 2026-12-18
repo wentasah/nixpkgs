@@ -1,64 +1,110 @@
 {
   lib,
-  backoff,
   buildPythonPackage,
   fetchFromGitHub,
-  freezegun,
-  mock,
-  monotonic,
-  pytestCheckHook,
-  python-dateutil,
-  requests,
+
+  # build-system
   setuptools,
-  six,
+
+  # dependencies
+  backoff,
+  distro,
+  requests,
+  typing-extensions,
+
+  # tests
+  anthropic,
+  celery,
+  django,
+  djangorestframework,
+  fastapi,
+  flask,
+  freezegun,
+  google-genai,
+  griffe,
+  langchain-core,
+  mcp,
+  mock,
+  openai,
+  opentelemetry-exporter-otlp,
+  opentelemetry-instrumentation-celery,
+  opentelemetry-sdk,
+  parameterized,
+  pytest-asyncio,
+  pytest-bdd,
+  pytestCheckHook,
+  zstandard,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "posthog";
-  version = "3.7.4";
+  version = "8.4.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "PostHog";
     repo = "posthog-python";
-    tag = "v${version}";
-    hash = "sha256-43ySHV2Idssd5YonzhyIpet98vinpQ4O2AKUiAlYahY=";
+    tag = "posthog-v${finalAttrs.version}";
+    hash = "sha256-IMT/wPzjDofO6VUwnMmV6MkZu5dK0dQibpWmy1kPspM=";
   };
 
   build-system = [ setuptools ];
 
   dependencies = [
     backoff
-    monotonic
-    python-dateutil
+    distro
     requests
-    six
+    typing-extensions
   ];
 
   nativeCheckInputs = [
+    anthropic
+    celery
+    django
+    djangorestframework
+    fastapi
+    flask
     freezegun
+    google-genai
+    griffe
+    langchain-core
+    mcp
     mock
+    openai
+    opentelemetry-exporter-otlp
+    opentelemetry-instrumentation-celery
+    opentelemetry-sdk
+    parameterized
+    pytest-asyncio
+    pytest-bdd
     pytestCheckHook
+    zstandard
   ];
 
   pythonImportsCheck = [ "posthog" ];
 
   disabledTests = [
-    "test_load_feature_flags_wrong_key"
     # Tests require network access
     "test_excepthook"
     "test_request"
-    "test_trying_to_use_django_integration"
     "test_upload"
-    # AssertionError: 2 != 3
-    "test_flush_interval"
+
+    # Timing-sensitive: the worker subprocess times out under load
+    "test_capture_from_worker_thread_wakes_loop_bound_queue"
   ];
 
-  meta = with lib; {
+  disabledTestPaths = [
+    # Requires many opentelemetry-instrumentation-* packages
+    "posthog/test/test_metrics_autocapture.py"
+  ];
+
+  __darwinAllowLocalNetworking = true; # for the transport tests
+
+  meta = {
     description = "Module for interacting with PostHog";
     homepage = "https://github.com/PostHog/posthog-python";
-    changelog = "https://github.com/PostHog/posthog-python/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ happysalada ];
+    changelog = "https://github.com/PostHog/posthog-python/blob/${finalAttrs.src.tag}/posthog/CHANGELOG.md";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ happysalada ];
   };
-}
+})

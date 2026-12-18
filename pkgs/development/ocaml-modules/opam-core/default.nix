@@ -8,10 +8,13 @@
   sha,
   swhid_core,
   uutf,
+  patch,
 }:
 
 buildDunePackage {
   pname = "opam-core";
+
+  minimalOCamlVersion = "4.11";
 
   inherit (opam) src version;
 
@@ -22,6 +25,7 @@ buildDunePackage {
     re
     sha
     swhid_core
+    patch
   ];
 
   # get rid of check for curl at configure time

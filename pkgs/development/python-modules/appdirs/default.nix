@@ -2,7 +2,6 @@
   lib,
   buildPythonPackage,
   fetchPypi,
-  pythonOlder,
   setuptools,
   unittestCheckHook,
 }:
@@ -10,9 +9,7 @@
 buildPythonPackage rec {
   pname = "appdirs";
   version = "1.4.4";
-  pypoject = true;
-
-  disabled = pythonOlder "3.8";
+  pyproject = true;
 
   src = fetchPypi {
     inherit pname version;

@@ -1,34 +1,50 @@
 {
   fetchFromGitHub,
+  bubblewrap,
+  fontconfig,
   gdk-pixbuf,
+  gettext,
   gobject-introspection,
   gtk3,
-  intltool,
   isocodes,
+  libseccomp,
   meson,
   ninja,
   pkg-config,
   pulseaudio,
   python3,
   lib,
+  replaceVars,
   stdenv,
-  systemd,
+  systemdLibs,
   xkeyboard_config,
-  xorg,
+  libxrandr,
+  libxext,
+  libxkbfile,
   wrapGAppsHook3,
   glib,
+  # bubblewrap sandbox is only supported on x86_64 and aarch64
+  # https://github.com/linuxmint/cinnamon-desktop/blob/e8066dc2bfb7d115636516f3ec2ed76be4ecc088/meson.build#L53
+  enableBubblewrap ? stdenv.hostPlatform.isx86_64 || stdenv.hostPlatform.isAarch64,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cinnamon-desktop";
-  version = "6.4.1";
+  version = "6.8.3";
 
   src = fetchFromGitHub {
     owner = "linuxmint";
-    repo = pname;
-    rev = version;
-    hash = "sha256-YKGVuT28MLcLO9T8ZJqbHqMN0SAn1P1l8JTDBo4n838=";
+    repo = "cinnamon-desktop";
+    tag = finalAttrs.version;
+    hash = "sha256-KfGqB9XD5xAhuBO38rKifDkctdOKvUU5DSR0vs9Zt7Q=";
   };
+
+  patches = [
+    (replaceVars ./bubblewrap-paths.patch {
+      bubblewrap_bin = "${bubblewrap}/bin/bwrap";
+      inherit (builtins) storeDir;
+    })
+  ];
 
   outputs = [
     "out"
@@ -42,13 +58,16 @@ stdenv.mkDerivation rec {
   ];
 
   buildInputs = [
+    bubblewrap
+    fontconfig
     gdk-pixbuf
     isocodes
-    systemd
+    systemdLibs
     xkeyboard_config
-    xorg.libxkbfile
-    xorg.libXext
-    xorg.libXrandr
+    libseccomp
+    libxkbfile
+    libxext
+    libxrandr
   ];
 
   nativeBuildInputs = [
@@ -56,7 +75,7 @@ stdenv.mkDerivation rec {
     ninja
     python3
     wrapGAppsHook3
-    intltool
+    gettext
     pkg-config
     gobject-introspection
   ];
@@ -64,10 +83,14 @@ stdenv.mkDerivation rec {
   postPatch = ''
     chmod +x install-scripts/meson_install_schemas.py # patchShebangs requires executable file
     patchShebangs install-scripts/meson_install_schemas.py
-    sed "s|/usr/share|/run/current-system/sw/share|g" -i ./schemas/* # NOTE: unless this causes a circular dependency, we could link it to cinnamon-common/share/cinnamon
+    sed "s|/usr/share|/run/current-system/sw/share|g" -i ./schemas/* # NOTE: unless this causes a circular dependency, we could link it to cinnamon/share/cinnamon
   '';
 
-  meta = with lib; {
+  mesonFlags = [
+    (lib.mesonEnable "bubblewrap" enableBubblewrap)
+  ];
+
+  meta = {
     homepage = "https://github.com/linuxmint/cinnamon-desktop";
     description = "Library and data for various Cinnamon modules";
 
@@ -80,10 +103,10 @@ stdenv.mkDerivation rec {
     '';
 
     license = [
-      licenses.gpl2
-      licenses.lgpl2
+      lib.licenses.gpl2
+      lib.licenses.lgpl2
     ];
-    platforms = platforms.linux;
-    maintainers = teams.cinnamon.members;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.cinnamon ];
   };
-}
+})

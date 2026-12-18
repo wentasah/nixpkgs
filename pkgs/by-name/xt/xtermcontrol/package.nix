@@ -1,30 +1,41 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  autoreconfHook,
+  fetchFromGitHub,
 }:
 
-stdenv.mkDerivation rec {
-  version = "3.8";
+stdenv.mkDerivation (finalAttrs: {
   pname = "xtermcontrol";
+  version = "3.12";
 
-  src = fetchurl {
-    url = "https://thrysoee.dk/xtermcontrol/xtermcontrol-${version}.tar.gz";
-    sha256 = "sha256-Vh6GNiDkjNhaD9U/3fG2LpMLN39L3jRUgG/FQeG1z40=";
+  __structuredAttrs = true;
+  strictDeps = true;
+
+  src = fetchFromGitHub {
+    owner = "JessThrysoee";
+    repo = "xtermcontrol";
+    tag = finalAttrs.version;
+    hash = "sha256-+sLygwshLQKyqaZLzSPEy+VikSKFOS2E8Qah83wsTHE=";
   };
+
+  nativeBuildInputs = [ autoreconfHook ];
+
+  doCheck = true;
 
   meta = {
     description = "Enables dynamic control of xterm properties";
     longDescription = ''
-      Enables dynamic control of xterm properties.
-      It makes it easy to change colors, title, font and geometry of a running xterm, as well as to report the current settings of these properties.
-      Window manipulations de-/iconify, raise/lower, maximize/restore and reset are also supported.
-      To complete the feature set; xtermcontrol lets advanced users issue any xterm control sequence of their choosing.
+      Change colors, title, font, and geometry of a running xterm, and report
+      the current settings. Window manipulations such as iconify, raise, lower,
+      maximize, restore, and reset are supported. Advanced users can issue any
+      xterm control sequence.
     '';
-    homepage = "http://thrysoee.dk/xtermcontrol";
-    license = lib.licenses.gpl2;
-    platforms = lib.platforms.unix;
-    maintainers = [ lib.maintainers.derchris ];
+    homepage = "https://thrysoee.dk/xtermcontrol";
+    changelog = "https://github.com/JessThrysoee/xtermcontrol/blob/${finalAttrs.version}/ChangeLog";
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [ iamanaws ];
     mainProgram = "xtermcontrol";
+    platforms = lib.platforms.unix;
   };
-}
+})

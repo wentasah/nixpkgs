@@ -4,31 +4,28 @@
   fetchCrate,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "swc";
-  version = "0.91.369";
-
-  env = {
-    # swc depends on nightly features
-    RUSTC_BOOTSTRAP = 1;
-  };
+  version = "0.129.2";
 
   src = fetchCrate {
     pname = "swc_cli";
-    inherit version;
-    hash = "sha256-6n6zHMV87h1kmjzEmdE86/toHI99q2HO1EEGHUE9sg8=";
+    inherit (finalAttrs) version;
+    hash = "sha256-F//H0Vuw1NqP15NLh72f+njgi0FmBLN5ihdjN/B/enE=";
   };
 
-  cargoHash = "sha256-/Ku0W+L2mqVYDSkd2zRqM7UhHueXya4zjewp/xO/XlQ";
+  cargoHash = "sha256-BggbiGvGRjX9u4lvAq4z3ZmWk/hN0fPADAu0R2mK8XE=";
 
-  meta = with lib; {
+  # swc depends on nightly features
+  env.RUSTC_BOOTSTRAP = 1;
+
+  meta = {
     description = "Rust-based platform for the Web";
     mainProgram = "swc";
     homepage = "https://github.com/swc-project/swc";
-    license = licenses.asl20;
-    maintainers = with maintainers; [
-      dit7ya
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [
       kashw2
     ];
   };
-}
+})

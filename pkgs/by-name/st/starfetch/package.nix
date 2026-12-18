@@ -4,42 +4,33 @@
   fetchFromGitHub,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "starfetch";
-  version = "0.0.4";
+  version = "0.0.5";
 
   src = fetchFromGitHub {
     owner = "Haruno19";
     repo = "starfetch";
-    rev = version;
-    sha256 = "sha256-I2M/FlLRkGtD2+GcK1l5+vFsb5tCb4T3UJTPxRx68Ww=";
+    rev = finalAttrs.version;
+    sha256 = "sha256-Wv8rkNvBs1lkAYFI1fzP9ZEE9lkX0OCFazFNO+COMxY=";
   };
 
-  postPatch =
-    ''
-      substituteInPlace src/starfetch.cpp --replace /usr/local/ $out/
-    ''
-    + lib.optionalString stdenv.cc.isClang ''
-      substituteInPlace makefile --replace g++ clang++
-    '';
-
-  installPhase = ''
-    runHook preInstall
-
-    mkdir -p $out/bin
-    mkdir -p $out/share/starfetch
-    cp starfetch $out/bin/
-    cp -r res/* $out/share/starfetch/
-
-    runHook postInstall
+  postPatch = lib.optionalString stdenv.cc.isClang ''
+    substituteInPlace makefile --replace-warn g++ clang++
   '';
 
-  meta = with lib; {
+  makeFlags = [ "PREFIX=$(out)" ];
+
+  preFixup = ''
+    mv $out/share/starfetch/starfetch $out/bin/starfetch
+  '';
+
+  meta = {
     description = "CLI star constellations displayer";
     homepage = "https://github.com/Haruno19/starfetch";
-    license = licenses.gpl3Plus;
-    platforms = platforms.all;
-    maintainers = with maintainers; [ annaaurora ];
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [ annaaurora ];
     mainProgram = "starfetch";
   };
-}
+})

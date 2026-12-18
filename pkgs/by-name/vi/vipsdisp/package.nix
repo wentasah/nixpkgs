@@ -12,24 +12,16 @@
   python3,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "vipsdisp";
-  version = "2.6.3";
+  version = "4.2.1";
 
   src = fetchFromGitHub {
-    owner = "jcupitt";
+    owner = "libvips";
     repo = "vipsdisp";
-    rev = "v${version}";
-    hash = "sha256-a8wqDTVZnhqk0zHAuGvwjtJTM0irN2tkRIjx6sIteV0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-AYoKeRooY2UVMOO8u8kwQYESqh7qFxUKp10EdhZA4Fg=";
   };
-
-  patches = [
-    # Fixes build with clang
-    (fetchpatch2 {
-      url = "https://github.com/jcupitt/vipsdisp/commit/e95888153838d6e58d5b9fd7c08e3d03db38e8b1.patch?full_index=1";
-      hash = "sha256-MtQ9AMvl2MkHSLyOuwFVbmNiCEoPPnrK3EoUdvqEtOo=";
-    })
-  ];
 
   postPatch = ''
     chmod +x ./meson_post_install.py
@@ -52,12 +44,13 @@ stdenv.mkDerivation rec {
   # No tests implemented.
   doCheck = false;
 
-  meta = with lib; {
-    homepage = "https://github.com/jcupitt/vipsdisp";
+  meta = {
+    homepage = "https://github.com/libvips/vipsdisp";
+    changelog = "https://github.com/libvips/vipsdisp/releases/tag/${finalAttrs.src.tag}";
     description = "Tiny image viewer with libvips";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     mainProgram = "vipsdisp";
-    maintainers = with maintainers; [ foo-dogsquared ];
-    platforms = platforms.unix;
+    maintainers = [ ];
+    platforms = lib.platforms.unix;
   };
-}
+})

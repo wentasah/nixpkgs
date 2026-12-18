@@ -9,33 +9,30 @@
   dbus,
   gettext,
   cinnamon-desktop,
-  cinnamon-common,
-  intltool,
-  libxslt,
+  cinnamon,
   gtk3,
-  libgnomekbd,
-  caribou,
-  libtool,
   wrapGAppsHook3,
   gobject-introspection,
   python3,
   pam,
   cairo,
-  xapp,
   xdotool,
-  xorg,
+  libxrandr,
+  libxinerama,
+  libxext,
+  libx11,
   iso-flags-png-320x240,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cinnamon-screensaver";
-  version = "6.4.0";
+  version = "6.8.2";
 
   src = fetchFromGitHub {
     owner = "linuxmint";
-    repo = pname;
-    rev = version;
-    hash = "sha256-XlEu/aBwNeu+CC6IRnFTF6LUnb7VY2+OOGsdCvQYweA=";
+    repo = "cinnamon-screensaver";
+    tag = finalAttrs.version;
+    hash = "sha256-fVdzgEbrqkf3rCI/Ew3X3Ni2yD6tz3FRn0RtfokOnFM=";
   };
 
   patches = [
@@ -48,10 +45,7 @@ stdenv.mkDerivation rec {
     pkg-config
     wrapGAppsHook3
     gettext
-    intltool
     dbus # for meson.build
-    libxslt
-    libtool
     meson
     ninja
     gobject-introspection
@@ -62,10 +56,10 @@ stdenv.mkDerivation rec {
     gtk3
     glib
 
-    xorg.libXext
-    xorg.libXinerama
-    xorg.libX11
-    xorg.libXrandr
+    libxext
+    libxinerama
+    libx11
+    libxrandr
 
     (python3.withPackages (
       pp: with pp; [
@@ -75,14 +69,11 @@ stdenv.mkDerivation rec {
         pycairo
       ]
     ))
-    xapp
     xdotool
     pam
     cairo
     cinnamon-desktop
-    cinnamon-common
-    libgnomekbd
-    caribou
+    cinnamon
   ];
 
   postPatch = ''
@@ -93,26 +84,19 @@ stdenv.mkDerivation rec {
       {} +
   '';
 
-  preFixup = ''
-    # https://github.com/NixOS/nixpkgs/issues/101881
-    gappsWrapperArgs+=(
-      --prefix XDG_DATA_DIRS : "${caribou}/share"
-    )
-  '';
-
   postFixup = ''
     # Shared objects can't be wrapped.
     mv $out/libexec/cinnamon-screensaver/{.libcscreensaver.so-wrapped,libcscreensaver.so}
   '';
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/linuxmint/cinnamon-screensaver";
     description = "Cinnamon screen locker and screensaver program";
     license = [
-      licenses.gpl2
-      licenses.lgpl2
+      lib.licenses.gpl2
+      lib.licenses.lgpl2
     ];
-    platforms = platforms.linux;
-    maintainers = teams.cinnamon.members;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.cinnamon ];
   };
-}
+})

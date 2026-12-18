@@ -4,13 +4,14 @@
   runCommand,
   replaceVars,
   slimevr,
-  jdk17_headless,
+  jdk17,
   gradle,
   hidapi,
   makeWrapper,
 }:
 let
-  java = jdk17_headless;
+  # JDK can't be headless while SlimeVR uses JavaOSC 0.8.
+  java = jdk17;
   # Without this the hidapi bundled with `org.hid4java:hid4java` will be used.
   # The bundled version won't be able to find `libudev.so.1`.
   javaOptions =
@@ -23,10 +24,12 @@ let
       '';
     in
     "-Djna.library.path='${
-      lib.makeLibraryPath [
-        hidapi
-        libhidapi
-      ]
+      lib.makeLibraryPath (
+        [
+          hidapi
+        ]
+        ++ lib.optional stdenv.hostPlatform.isLinux libhidapi
+      )
     }'";
 in
 
@@ -64,6 +67,11 @@ stdenv.mkDerivation (finalAttrs: {
   # this is required for using mitm-cache on Darwin
   __darwinAllowLocalNetworking = true;
 
+  # Fix Gradle daemon connection inside the Darwin sandbox
+  env = lib.optionalAttrs stdenv.hostPlatform.isDarwin {
+    JAVA_TOOL_OPTIONS = "-Djava.net.preferIPv4Stack=true";
+  };
+
   gradleFlags = [ "-Dorg.gradle.java.home=${java}" ];
 
   gradleBuildTask = "shadowJar";
@@ -95,7 +103,7 @@ stdenv.mkDerivation (finalAttrs: {
     ];
     maintainers = with lib.maintainers; [
       gale-username
-      imurx
+      loucass003
     ];
     platforms = with lib.platforms; darwin ++ linux;
     mainProgram = "slimevr-server";

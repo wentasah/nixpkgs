@@ -3,24 +3,21 @@
   stdenv,
   fetchurl,
   fontforge,
-  xorg,
+  mkfontscale,
 }:
 
-let
-  version = "1.11";
-in
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "tamsyn-font";
-  inherit version;
+  version = "1.11";
 
   src = fetchurl {
-    url = "http://www.fial.com/~scott/tamsyn-font/download/tamsyn-font-${version}.tar.gz";
-    sha256 = "0kpjzdj8sv5871b8827mjgj9dswk75h94jj5iia2bds18ih1pglp";
+    url = "https://web.archive.org/web/20250824075220if_/http://www.fial.com/~scott/tamsyn-font/download/tamsyn-font-${finalAttrs.version}.tar.gz";
+    hash = "sha256-l74bYERBtyVUjEVKkmA5k+uW5JP1CIRWOKhsjWT78k4=";
   };
 
   nativeBuildInputs = [
     fontforge
-    xorg.mkfontscale
+    mkfontscale
   ];
 
   unpackPhase = ''
@@ -44,7 +41,7 @@ stdenv.mkDerivation {
     mkfontdir "$out/share/fonts/misc"
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Monospace bitmap font aimed at programmers";
     longDescription = ''
       Tamsyn is a monospace bitmap font, primarily aimed at
@@ -52,9 +49,7 @@ stdenv.mkDerivation {
       font was further inspired by Gohufont, Terminus, Dina, Proggy, Fixedsys, and
       Consolas.
     '';
-    homepage = "http://www.fial.com/~scott/tamsyn-font/";
-    downloadPage = "http://www.fial.com/~scott/tamsyn-font/download";
-    license = licenses.free;
-    maintainers = [ maintainers.rps ];
+    license = lib.licenses.free;
+    maintainers = [ ];
   };
-}
+})

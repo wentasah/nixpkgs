@@ -5,12 +5,12 @@
   unzip,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "premake";
   version = "4.3";
 
   src = fetchurl {
-    url = "mirror://sourceforge/premake/premake-${version}-src.zip";
+    url = "mirror://sourceforge/premake/premake-${finalAttrs.version}-src.zip";
     sha256 = "1017rd0wsjfyq2jvpjjhpszaa7kmig6q1nimw76qx3cjz2868lrn";
   };
 
@@ -27,12 +27,12 @@ stdenv.mkDerivation rec {
   premake_cmd = "premake4";
   setupHook = ./setup-hook.sh;
 
-  meta = with lib; {
+  meta = {
     description = "Simple build configuration and project generation tool using lua";
     homepage = "https://premake.github.io/";
     license = lib.licenses.bsd3;
-    maintainers = [ maintainers.bjornfor ];
+    maintainers = [ lib.maintainers.bjornfor ];
     mainProgram = "premake4";
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
-}
+})

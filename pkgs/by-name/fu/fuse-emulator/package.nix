@@ -2,27 +2,29 @@
   lib,
   stdenv,
   fetchurl,
-  perl,
-  pkg-config,
-  wrapGAppsHook3,
-  SDL,
-  bzip2,
+  SDL2,
   glib,
   gtk3,
-  libgcrypt,
   libpng,
   libspectrum,
   libxml2,
+  perl,
+  pkg-config,
+  versionCheckHook,
+  wrapGAppsHook3,
   zlib,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "fuse-emulator";
-  version = "1.6.0";
+  version = "1.10.2";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchurl {
-    url = "mirror://sourceforge/${pname}/fuse-${version}.tar.gz";
-    sha256 = "sha256-Oo/t8v/pR8VxVhusVaWa2tTFkzj3TkSbfnpn2coEcJY=";
+    url = "mirror://sourceforge/fuse-emulator/fuse-${finalAttrs.version}.tar.gz";
+    hash = "sha256-b0bqVK940LqvhsXCcjjYutmOW/G0um8xowcuMu+bQp8=";
   };
 
   nativeBuildInputs = [
@@ -32,11 +34,9 @@ stdenv.mkDerivation rec {
   ];
 
   buildInputs = [
-    SDL
-    bzip2
+    SDL2
     glib
     gtk3
-    libgcrypt
     libpng
     libspectrum
     libxml2
@@ -45,14 +45,19 @@ stdenv.mkDerivation rec {
 
   configureFlags = [ "--enable-desktop-integration" ];
 
+  doCheck = true;
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+
   enableParallelBuilding = true;
 
-  meta = with lib; {
-    homepage = "https://fuse-emulator.sourceforge.net/";
+  meta = {
     description = "ZX Spectrum emulator";
+    homepage = "https://fuse-emulator.sourceforge.net/";
+    changelog = "https://sourceforge.net/p/fuse-emulator/fuse/ci/fuse-${finalAttrs.version}/tree/ChangeLog";
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [ iedame ];
+    platforms = lib.platforms.linux;
     mainProgram = "fuse";
-    license = licenses.gpl2Plus;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ orivej ];
   };
-}
+})

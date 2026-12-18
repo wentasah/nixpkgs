@@ -6,24 +6,25 @@
   makeDesktopItem,
   copyDesktopItems,
   desktopToDarwinBundle,
+  nix-update-script,
 }:
 
-with python3.pkgs;
-
-buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "thonny";
-  version = "4.1.7";
+  version = "5.0.1";
+  pyproject = true;
 
   src = fetchFromGitHub {
-    owner = pname;
-    repo = pname;
-    tag = "v${version}";
-    hash = "sha256-RnjnXB5jU13uwRpL/Pn14QY7fRbRkq09Vopc3fv+z+Y=";
+    owner = "thonny";
+    repo = "thonny";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-idj/07oAY54bpuQWDTslJ/crE0yw6Th1pZeHq4fFzBU=";
   };
 
   nativeBuildInputs = [
     copyDesktopItems
-  ] ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
+  ]
+  ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
 
   desktopItems = [
     (makeDesktopItem {
@@ -39,6 +40,8 @@ buildPythonApplication rec {
     })
   ];
 
+  build-system = with python3.pkgs; [ uv-build ];
+
   dependencies =
     with python3.pkgs;
     (
@@ -52,11 +55,17 @@ buildPythonApplication rec {
         pyperclip
         asttokens
         send2trash
+        setuptools
       ]
       ++ lib.optionals stdenv.hostPlatform.isLinux [
         dbus-next
       ]
     );
+
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail '>=0.11.6,<0.12.0' '>=0.13'
+  '';
 
   preFixup = ''
     wrapProgram "$out/bin/thonny" \
@@ -70,6 +79,10 @@ buildPythonApplication rec {
   # Tests need a DISPLAY
   doCheck = false;
 
+  pythonImportsCheck = [ "thonny" ];
+
+  passthru.updateScript = nix-update-script { };
+
   meta = {
     description = "Python IDE for beginners";
     longDescription = ''
@@ -80,8 +93,8 @@ buildPythonApplication rec {
     '';
     homepage = "https://www.thonny.org/";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ leenaars ];
+    maintainers = with lib.maintainers; [ Holiu618 ];
     platforms = lib.platforms.unix;
     mainProgram = "thonny";
   };
-}
+})

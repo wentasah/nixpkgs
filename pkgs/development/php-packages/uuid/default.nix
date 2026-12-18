@@ -5,18 +5,15 @@
   fetchFromGitHub,
 }:
 
-let
-  version = "v1.2.1";
-in
-buildPecl {
-  inherit version;
+buildPecl (finalAttrs: {
   pname = "uuid";
+  version = "1.3.0";
 
   src = fetchFromGitHub {
     owner = "php";
     repo = "pecl-networking-uuid";
-    tag = version;
-    hash = "sha256-C4SoSKkCTQOLKM1h47vbBgiHTG+ChocDB9tzhWfKUsw=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-00zJ//O1xqKTedRYThzeXOuL25wKLMZXjJWm/eXLkC4=";
   };
 
   buildInputs = [ libuuid ];
@@ -26,11 +23,11 @@ buildPecl {
   env.PHP_UUID_DIR = libuuid;
 
   meta = {
-    changelog = "https://github.com/php/pecl-networking-uuid/releases/tag/${version}";
-    description = "A wrapper around Universally Unique IDentifier library (libuuid).";
-    license = lib.licenses.php301;
+    changelog = "https://github.com/php/pecl-networking-uuid/releases/tag/v${finalAttrs.version}";
+    description = "Wrapper around Universally Unique IDentifier library (libuuid)";
+    license = lib.licenses.lgpl21Plus;
     homepage = "https://github.com/php/pecl-networking-uuid";
-    maintainers = lib.teams.php.members;
+    teams = [ lib.teams.php ];
     platforms = lib.platforms.linux;
   };
-}
+})

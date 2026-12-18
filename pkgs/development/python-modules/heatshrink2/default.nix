@@ -2,30 +2,27 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
 }:
 
 buildPythonPackage rec {
   pname = "heatshrink2";
-  version = "0.13.0";
+  version = "0.15.0";
   format = "setuptools";
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "eerimoq";
     repo = "pyheatshrink";
     tag = version;
     fetchSubmodules = true;
-    hash = "sha256-gspMd3Fyxe2/GhZYdKjVcZXRlslay3jO4jZuVG79G44=";
+    hash = "sha256-gP2DqFzGdlhQeG4QYHR+2ofVKlYISjLS9dnzg+u77tc=";
   };
 
   pythonImportsCheck = [ "heatshrink2" ];
 
-  meta = with lib; {
+  meta = {
     description = "Compression using the Heatshrink algorithm";
     homepage = "https://github.com/eerimoq/pyheatshrink";
-    license = licenses.isc;
-    maintainers = with maintainers; [ prusnak ];
+    license = lib.licenses.isc;
+    maintainers = with lib.maintainers; [ prusnak ];
   };
 }

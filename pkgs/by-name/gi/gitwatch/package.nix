@@ -4,23 +4,27 @@
   makeWrapper,
   fetchFromGitHub,
 
+  coreutils,
   git,
+  gnugrep,
+  gnused,
   openssh,
   inotify-tools,
 }:
 runCommand "gitwatch"
   rec {
-    version = "0.2";
+    pname = "gitwatch";
+    version = "0.7";
     src = fetchFromGitHub {
       owner = "gitwatch";
       repo = "gitwatch";
       rev = "v${version}";
-      hash = "sha256-KuWD2FAMi2vZ/7e4fIg97DGuAPEV9b9iOuF8NIGFVpE=";
+      hash = "sha256-Cx4kbXaRMMnYQHbto6o3UqMI6p+CIuix9eiD47N+/R0=";
     };
     nativeBuildInputs = [ makeWrapper ];
 
     meta = {
-      description = "Watch a filesystem and automatically stage changes to a git.";
+      description = "Watch a filesystem and automatically stage changes to a git";
       mainProgram = "gitwatch";
       longDescription = ''
         A bash script to watch a file or folder and commit changes to a git repo.
@@ -41,7 +45,10 @@ runCommand "gitwatch"
     wrapProgram $dest \
       --prefix PATH ';' ${
         lib.makeBinPath [
+          coreutils
           git
+          gnugrep
+          gnused
           inotify-tools
           openssh
         ]

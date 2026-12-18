@@ -4,27 +4,27 @@
   buildHomeAssistantComponent,
 }:
 
-buildHomeAssistantComponent rec {
+buildHomeAssistantComponent (finalAttrs: {
   owner = "nielsfaber";
   domain = "alarmo";
-  version = "1.10.7";
+  version = "1.10.20";
 
   src = fetchFromGitHub {
     owner = "nielsfaber";
     repo = "alarmo";
-    tag = "v${version}";
-    hash = "sha256-EFR8GveMNpwhrIA0nP+Ny3YUTHAOFw+IF72hH1+wMSM=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-zThfCT+ydelJCfsJOQQ07nhg/VUm7zSSHRUDh6N43xM=";
   };
 
   postPatch = ''
     find ./custom_components/alarmo/frontend -mindepth 1 -maxdepth 1 ! -name "dist" -exec rm -rf {} \;
   '';
 
-  meta = with lib; {
-    changelog = "https://github.com/nielsfaber/alarmo/releases/tag/v${version}";
+  meta = {
+    changelog = "https://github.com/nielsfaber/alarmo/releases/tag/${finalAttrs.src.tag}";
     description = "Alarm System for Home Assistant";
     homepage = "https://github.com/nielsfaber/alarmo";
-    maintainers = with maintainers; [ mindstorms6 ];
-    license = licenses.unfree;
+    maintainers = with lib.maintainers; [ mindstorms6 ];
+    license = lib.licenses.asl20;
   };
-}
+})

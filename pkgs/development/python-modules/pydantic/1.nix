@@ -1,41 +1,49 @@
 {
   lib,
   buildPythonPackage,
-  cython_0,
-  email-validator,
   fetchFromGitHub,
-  pytest-mock,
-  pytest7CheckHook,
-  python-dotenv,
   pythonAtLeast,
-  pythonOlder,
+
+  # build-system
+  cython,
   setuptools,
+
+  # dependencies
   typing-extensions,
-  libxcrypt,
+
+  # optional-dependencies
+  python-dotenv,
+  email-validator,
+
+  # tests
+  distutils,
+  pytest-mock,
+  pytest-timeout,
+  pytest7CheckHook,
+  writableTmpDirAsHomeHook,
 }:
 
 buildPythonPackage rec {
   pname = "pydantic";
-  version = "1.10.16";
+  version = "1.10.27";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
+  # https://github.com/pydantic/pydantic/pull/12263
+  disabled = pythonAtLeast "3.14";
 
   src = fetchFromGitHub {
     owner = "pydantic";
     repo = "pydantic";
-    rev = "refs/tags/v${version}";
-    hash = "sha256-dn/ZsxbkyK2sJxpo6IsoMBRjq1STdu+xuqHXoNG+Kzk=";
+    tag = "v${version}";
+    hash = "sha256-lfPOTJc6IrpC3UuMvxvnxNh/XdMH9VvKlwVGmlwzFMA=";
   };
 
-  nativeBuildInputs = [
+  build-system = [
+    cython
     setuptools
-    cython_0
   ];
 
-  buildInputs = lib.optionals (pythonOlder "3.9") [ libxcrypt ];
-
-  propagatedBuildInputs = [ typing-extensions ];
+  dependencies = [ typing-extensions ];
 
   optional-dependencies = {
     dotenv = [ python-dotenv ];
@@ -43,38 +51,28 @@ buildPythonPackage rec {
   };
 
   nativeCheckInputs = [
+    distutils
     pytest-mock
+    pytest-timeout
     pytest7CheckHook
-  ] ++ lib.flatten (lib.attrValues optional-dependencies);
-
-  pytestFlagsArray = [
-    # https://github.com/pydantic/pydantic/issues/4817
-    "-W"
-    "ignore::pytest.PytestReturnNotNoneWarning"
-  ];
-
-  preCheck = ''
-    export HOME=$(mktemp -d)
-  '';
-
-  disabledTests = lib.optionals (pythonAtLeast "3.12") [
-    # depends on distuils
-    "test_cython_function_untouched"
-    # AssertionError on exact types and wording
-    "test_model_subclassing_abstract_base_classes_without_implementation_raises_exception"
-    "test_partial_specification_name"
-    "test_secretfield"
-  ];
+    writableTmpDirAsHomeHook
+  ]
+  ++ lib.concatAttrValues optional-dependencies;
 
   enableParallelBuilding = true;
 
   pythonImportsCheck = [ "pydantic" ];
 
-  meta = with lib; {
+  passthru = {
+    # bulk updater uses wrong tag
+    skipBulkUpdate = true;
+  };
+
+  meta = {
     description = "Data validation and settings management using Python type hinting";
     homepage = "https://github.com/pydantic/pydantic";
     changelog = "https://github.com/pydantic/pydantic/blob/v${version}/HISTORY.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [ wd15 ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ wd15 ];
   };
 }

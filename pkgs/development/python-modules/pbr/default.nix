@@ -3,27 +3,29 @@
   buildPythonPackage,
   callPackage,
   distutils,
-  fetchPypi,
+  fetchFromGitHub,
   setuptools,
-  six,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pbr";
-  version = "6.1.0";
+  version = "7.1.3";
   pyproject = true;
 
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-eIGD44Lj0ddwfbCJeCOZZei55OXtQmab9HWBhnNNXyQ=";
+  src = fetchFromGitHub {
+    owner = "openstack";
+    repo = "pbr";
+    tag = finalAttrs.version;
+    hash = "sha256-6u6xxeWFo19lXxO9L1OeBNIR+2qi3OR8+jwluf9pt5Q=";
   };
+
+  env.PBR_VERSION = finalAttrs.version;
 
   build-system = [ setuptools ];
 
   dependencies = [
     distutils # for distutils.command in pbr/packaging.py
-    setuptools # for pkg_resources
-    six
+    setuptools
   ];
 
   # check in passthru.tests.pytest to escape infinite recursion with fixtures
@@ -35,11 +37,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pbr" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python Build Reasonableness";
     mainProgram = "pbr";
     homepage = "https://github.com/openstack/pbr";
-    license = licenses.asl20;
-    maintainers = teams.openstack.members;
+    license = lib.licenses.asl20;
+    teams = [ lib.teams.openstack ];
   };
-}
+})

@@ -2,22 +2,39 @@
   lib,
   stdenv,
   fetchgit,
+  fetchpatch,
   cmake,
   ninja,
   perl,
-  buildGoModule,
+  gitUpdater,
+
+  withShared ? !stdenv.hostPlatform.isStatic,
 }:
 
-# reference: https://boringssl.googlesource.com/boringssl/+/2661/BUILDING.md
-buildGoModule {
+# reference: https://boringssl.googlesource.com/boringssl/+/refs/tags/0.20250818.0/BUILDING.md
+stdenv.mkDerivation (finalAttrs: {
   pname = "boringssl";
-  version = "unstable-2024-09-20";
+  version = "0.20261105.0";
 
   src = fetchgit {
     url = "https://boringssl.googlesource.com/boringssl";
-    rev = "718900aeb84c601523e71abbd18fd70c9e2ad884";
-    hash = "sha256-TdSObRECiGRQcgz6N2LhKvSi9yRYOZYJdK6MyfJX2Bo=";
+    tag = finalAttrs.version;
+    hash = "sha256-/0V/4R4opWgHOA75IIEAXRFgzHu8QzmmuVrCj/WdJ/w=";
   };
+
+  patches = [
+    # Revert https://boringssl-review.googlesource.com/c/boringssl/+/104808 to restore
+    # compatibility with the Rust boring-sys crate (as used by dependant packages in nixpkgs).
+    # The change moved the SHA wrapper functions to `inline static` header functions for better
+    # MSVC compatibility, which in turn breaks Rust FFI.
+    (fetchpatch {
+      name = "boringssl-revert-inline-sha-functions.patch";
+      url = "https://boringssl.googlesource.com/boringssl/+/77cb16a15b27beefab1e1284064a4d99895ef230^!?format=TEXT";
+      decode = "base64 -d";
+      revert = true;
+      hash = "sha256-UMVOxHtif9xlGs/6xLwmbohkkqnc5OPjkYktYlE+TEg=";
+    })
+  ];
 
   nativeBuildInputs = [
     cmake
@@ -25,46 +42,20 @@ buildGoModule {
     perl
   ];
 
-  vendorHash = "sha256-GlhLsPD+yp2LdqsIsfXNEaNKKlc76p0kBCyu4rlEmMg=";
-  proxyVendor = true;
-
-  # hack to get both go and cmake configure phase
-  # (if we use postConfigure then cmake will loop runHook postConfigure)
-  preBuild =
-    ''
-      cmakeConfigurePhase
-    ''
-    + lib.optionalString (stdenv.buildPlatform != stdenv.hostPlatform) ''
-      export GOARCH=$(go env GOHOSTARCH)
-    '';
+  cmakeFlags = [
+    (lib.cmakeBool "BUILD_SHARED_LIBS" withShared)
+  ];
 
   env.NIX_CFLAGS_COMPILE = toString (
     lib.optionals stdenv.cc.isGNU [
       # Needed with GCC 12 but breaks on darwin (with clang)
       "-Wno-error=stringop-overflow"
+      "-Wno-error=array-bounds"
+    ]
+    ++ lib.optionals stdenv.cc.isClang [
+      "-Wno-error=character-conversion"
     ]
   );
-
-  buildPhase = ''
-    ninjaBuildPhase
-  '';
-
-  # CMAKE_OSX_ARCHITECTURES is set to x86_64 by Nix, but it confuses boringssl on aarch64-linux.
-  cmakeFlags = [
-    "-GNinja"
-  ] ++ lib.optionals (stdenv.hostPlatform.isLinux) [ "-DCMAKE_OSX_ARCHITECTURES=" ];
-
-  installPhase = ''
-    mkdir -p $bin/bin $dev $out/lib
-
-    mv tool/bssl $bin/bin
-
-    mv ssl/libssl.a           $out/lib
-    mv crypto/libcrypto.a     $out/lib
-    mv decrepit/libdecrepit.a $out/lib
-
-    mv ../include $dev
-  '';
 
   outputs = [
     "out"
@@ -72,16 +63,24 @@ buildGoModule {
     "dev"
   ];
 
-  meta = with lib; {
+  passthru = {
+    updateScript = gitUpdater { };
+    isShared = withShared;
+  };
+
+  meta = {
     description = "Free TLS/SSL implementation";
     mainProgram = "bssl";
     homepage = "https://boringssl.googlesource.com";
-    maintainers = [ maintainers.thoughtpolice ];
-    license = with licenses; [
-      openssl
+    maintainers = with lib.maintainers; [
+      niklaskorz
+    ];
+    license = with lib.licenses; [
+      asl20
       isc
       mit
       bsd3
     ];
+    platforms = lib.platforms.all;
   };
-}
+})

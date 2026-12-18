@@ -5,14 +5,15 @@
   setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "types-pytz";
-  version = "2024.2.0.20241003";
+  version = "2026.6.0.20261206";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-V13DjzhakiohK6wAp9bS4W4UETKjyVUHj0pP0T7Wy0Q=";
+    pname = "types_pytz";
+    inherit (finalAttrs) version;
+    hash = "sha256-D0MVAchL/dg4FCRuDkmcYlRbIDK5Xlj9vGDCXI4G61k=";
   };
 
   build-system = [ setuptools ];
@@ -22,10 +23,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pytz-stubs" ];
 
-  meta = with lib; {
+  meta = {
     description = "Typing stubs for pytz";
     homepage = "https://github.com/python/typeshed";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

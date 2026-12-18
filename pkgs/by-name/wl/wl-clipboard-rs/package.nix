@@ -6,45 +6,42 @@
   pkg-config,
   wayland,
   withNativeLibs ? false,
+  nix-update-script,
 }:
-
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "wl-clipboard-rs";
-  version = "0.9.1";
+  version = "0.9.5";
 
   src = fetchFromGitHub {
     owner = "YaLTeR";
     repo = "wl-clipboard-rs";
-    rev = "v${version}";
-    hash = "sha256-jGTWcVR6atkEeEUunystJ4B6I3GzYiCOMs0MC6pvPfI=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-JfY/3hG5DduWGYePYh7IuA7FJ0pU1Ia1Bua9q91hOlI=";
   };
 
-  cargoHash = "sha256-P0WLYHNLN8ZqoDRszsgfQTiWeVpfBpFHiEWpQMBjNJM=";
+  cargoHash = "sha256-b7EeY4og/K2fxRQ+Iuvk52Fx0ZNAL8NlZKo0o4cIDOg=";
 
-  cargoBuildFlags =
-    [
-      "--package=wl-clipboard-rs"
-      "--package=wl-clipboard-rs-tools"
-    ]
-    ++ lib.optionals withNativeLibs [
-      "--features=native_lib"
-    ];
+  cargoBuildFlags = [
+    "--package=wl-clipboard-rs"
+    "--package=wl-clipboard-rs-tools"
+  ]
+  ++ lib.optionals withNativeLibs [
+    "--features=native_lib"
+  ];
 
-  nativeBuildInputs =
-    [
-      installShellFiles
-    ]
-    ++ lib.optionals withNativeLibs [
-      pkg-config
-    ];
+  nativeBuildInputs = [
+    installShellFiles
+  ]
+  ++ lib.optionals withNativeLibs [
+    pkg-config
+  ];
 
-  buildInputs =
-    [
-      installShellFiles
-    ]
-    ++ lib.optionals withNativeLibs [
-      wayland
-    ];
+  buildInputs = [
+    installShellFiles
+  ]
+  ++ lib.optionals withNativeLibs [
+    wayland
+  ];
 
   preCheck = ''
     export XDG_RUNTIME_DIR=$(mktemp -d)
@@ -74,19 +71,22 @@ rustPlatform.buildRustPackage rec {
       --zsh target/completions/_wl-paste
   '';
 
-  meta = with lib; {
+  passthru = {
+    updateScript = nix-update-script { };
+  };
+
+  meta = {
     description = "Command-line copy/paste utilities for Wayland, written in Rust";
     homepage = "https://github.com/YaLTeR/wl-clipboard-rs";
-    changelog = "https://github.com/YaLTeR/wl-clipboard-rs/blob/v${version}/CHANGELOG.md";
-    platforms = platforms.linux;
-    license = with licenses; [
+    changelog = "https://github.com/YaLTeR/wl-clipboard-rs/blob/v${finalAttrs.version}/CHANGELOG.md";
+    platforms = lib.platforms.linux;
+    license = with lib.licenses; [
       asl20
       mit
     ];
     mainProgram = "wl-clip";
-    maintainers = with maintainers; [
-      thiagokokada
+    maintainers = with lib.maintainers; [
       donovanglover
     ];
   };
-}
+})

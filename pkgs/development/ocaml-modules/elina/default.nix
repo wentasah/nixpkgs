@@ -16,8 +16,8 @@ stdenv.mkDerivation rec {
   version = "1.1";
   pname = "ocaml${ocaml.version}-elina";
   src = fetchurl {
-    url = "http://files.sri.inf.ethz.ch/elina-${version}.tar.gz";
-    sha256 = "1nymykskq1yx87y4xl6hl9i4q6kv0qaq25rniqgl1bfn883p1ysc";
+    url = "https://files.sri.inf.ethz.ch/elina-${version}.tar.gz";
+    hash = "sha256-TPtwB0LWrUAfjjYXgRUGexpMYqLQ0E78Qd0HPPX01ds=";
   };
 
   # fails with make 4.4
@@ -43,13 +43,16 @@ stdenv.mkDerivation rec {
     "--use-opam"
     "--apron-prefix"
     apron
-  ] ++ lib.optional stdenv.hostPlatform.isDarwin "--absolute-dylibs";
+  ]
+  ++ lib.optional stdenv.hostPlatform.isDarwin "--absolute-dylibs";
 
   createFindlibDestdir = true;
 
+  env.CFLAGS = "-Wno-error=incompatible-pointer-types";
+
   meta = {
     description = "ETH LIbrary for Numerical Analysis";
-    homepage = "http://elina.ethz.ch/";
+    homepage = "https://elina.ethz.ch/";
     license = lib.licenses.lgpl3;
     maintainers = [ lib.maintainers.vbgl ];
     platforms = lib.intersectLists ocaml.meta.platforms lib.platforms.x86;

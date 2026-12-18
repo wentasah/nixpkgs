@@ -1,30 +1,32 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
 
   # build-system
   hatch-nodejs-version,
   hatchling,
 
   # dependencies
+  anyio,
   pycrdt,
-  pytestCheckHook,
 
   # tests
+  pycrdt-websocket,
+  pytestCheckHook,
   websockets,
-  ypy-websocket,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "jupyter-ydoc";
-  version = "3.0.2";
+  version = "4.2.1";
   pyproject = true;
 
-  src = fetchPypi {
-    pname = "jupyter_ydoc";
-    inherit version;
-    hash = "sha256-1fHVvD7JV55YdGlJbNM9bypp4Y50Mp4TDCMUELocMdA=";
+  src = fetchFromGitHub {
+    owner = "jupyter-server";
+    repo = "jupyter_ydoc";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-u7v+3TMRw1RiDSYBa16fNvrfa5FAU0LMQqsSL24PZRM=";
   };
 
   build-system = [
@@ -32,24 +34,30 @@ buildPythonPackage rec {
     hatchling
   ];
 
-  dependencies = [ pycrdt ];
+  pythonRelaxDeps = [
+    "pycrdt"
+  ];
+  dependencies = [
+    anyio
+    pycrdt
+  ];
 
   pythonImportsCheck = [ "jupyter_ydoc" ];
 
   nativeCheckInputs = [
     pytestCheckHook
+    pycrdt-websocket
     websockets
-    ypy-websocket
   ];
 
   # requires a Node.js environment
   doCheck = false;
 
   meta = {
-    changelog = "https://github.com/jupyter-server/jupyter_ydoc/blob/v${version}/CHANGELOG.md";
-    description = "Document structures for collaborative editing using Ypy";
+    changelog = "https://github.com/jupyter-server/jupyter_ydoc/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    description = "Document structures for collaborative editing using Yjs/pycrdt";
     homepage = "https://github.com/jupyter-server/jupyter_ydoc";
     license = lib.licenses.bsd3;
-    maintainers = lib.teams.jupyter.members;
+    teams = [ lib.teams.jupyter ];
   };
-}
+})

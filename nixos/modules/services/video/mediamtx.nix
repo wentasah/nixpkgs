@@ -7,7 +7,7 @@
 
 let
   cfg = config.services.mediamtx;
-  format = pkgs.formats.yaml { };
+  format = pkgs.formats.yaml_1_2 { };
 in
 {
   meta.maintainers = with lib.maintainers; [ fpletz ];
@@ -66,6 +66,7 @@ in
         Group = "mediamtx";
         SupplementaryGroups = lib.mkIf cfg.allowVideoAccess "video";
         ExecStart = "${cfg.package}/bin/mediamtx /etc/mediamtx.yaml";
+        Restart = "on-failure";
       };
     };
   };

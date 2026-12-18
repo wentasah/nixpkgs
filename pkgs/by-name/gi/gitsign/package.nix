@@ -8,17 +8,17 @@
   gitsign,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "gitsign";
-  version = "0.12.0";
+  version = "0.18.0";
 
   src = fetchFromGitHub {
     owner = "sigstore";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-MOj3bpVgeZlsvJqPD5mAud7jSHsRPCKvYAe2aQ4rWcw=";
+    repo = "gitsign";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-CglJBB8YaeWtqCmKPTHg4YozJJGiff3LpsE+6ua+5vU=";
   };
-  vendorHash = "sha256-POB8mSGyW45RSbNq9Vp/LW3jEtnHi7zufihXFTnWEfw=";
+  vendorHash = "sha256-PImOVmwPDSkAtJYus5i1lXsP+wt1TLDmSSgCm9M7/ks=";
 
   subPackages = [
     "."
@@ -31,8 +31,10 @@ buildGoModule rec {
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/sigstore/gitsign/pkg/version.gitVersion=${version}"
+    "-X github.com/sigstore/gitsign/pkg/version.gitVersion=${finalAttrs.version}"
   ];
+
+  __darwinAllowLocalNetworking = true;
 
   preCheck = ''
     # test all paths
@@ -49,7 +51,7 @@ buildGoModule rec {
 
   meta = {
     homepage = "https://github.com/sigstore/gitsign";
-    changelog = "https://github.com/sigstore/gitsign/releases/tag/v${version}";
+    changelog = "https://github.com/sigstore/gitsign/releases/tag/v${finalAttrs.version}";
     description = "Keyless Git signing using Sigstore";
     license = lib.licenses.asl20;
     maintainers = with lib.maintainers; [
@@ -58,4 +60,4 @@ buildGoModule rec {
     ];
     mainProgram = "gitsign";
   };
-}
+})

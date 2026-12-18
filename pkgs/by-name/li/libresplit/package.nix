@@ -2,48 +2,59 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  gtk3,
+  glib-networking,
+  gtk4,
+  gvfs,
   jansson,
-  luajit,
+  lua5_4,
+  meson,
+  ninja,
+  openssl,
   pkg-config,
-  unstableGitUpdater,
-  wrapGAppsHook3,
-  xxd,
+  wrapGAppsHook4,
 }:
 
-stdenv.mkDerivation {
+stdenv.mkDerivation (finalAttrs: {
   pname = "libresplit";
-  version = "0-unstable-2024-09-24";
+  version = "0.3.2";
 
   src = fetchFromGitHub {
-    owner = "wins1ey";
+    owner = "LibreSplit";
     repo = "LibreSplit";
-    rev = "b56ce6743378fc09c9ab621713423754eac945a1";
-    hash = "sha256-mhX5xyBmElPV6NUQRTz8KKL+H1on3WJ4DYatv89MRPo=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-JQrfeojxlcJ2AiWRX/xuXPDpRUGAA/j1Xb5nRFscmkg=";
   };
 
   nativeBuildInputs = [
+    meson
+    ninja
     pkg-config
-    wrapGAppsHook3
-    xxd
+    wrapGAppsHook4
   ];
 
   buildInputs = [
-    gtk3
+    gtk4
     jansson
-    luajit
+    lua5_4
+    openssl
+    # Optional deps for web split icons
+    glib-networking
+    gvfs
   ];
 
-  makeFlags = [ "PREFIX=$(out)" ];
-
-  passthru.updateScript = unstableGitUpdater { };
+  # False positive:
+  #     char dot_subsecs[8];
+  #     sprintf(dot_subsecs, ".%06lld", time % 1000000LL);
+  # GCC thinks it might be 9 bytes because it doesn't detect
+  # the negative time check just above.
+  hardeningDisable = [ "strictoverflow" ];
 
   meta = {
-    homepage = "https://github.com/wins1ey/LibreSplit";
+    homepage = "https://libresplit.org";
     description = "Speedrun timer with auto splitting and load removal for Linux";
     license = lib.licenses.gpl3Plus;
     maintainers = with lib.maintainers; [ fgaz ];
     mainProgram = "libresplit";
     platforms = lib.platforms.linux;
   };
-}
+})

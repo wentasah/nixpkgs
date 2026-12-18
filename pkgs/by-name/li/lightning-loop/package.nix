@@ -1,39 +1,48 @@
 {
-  buildGoModule,
+  buildGo127Module,
   fetchFromGitHub,
+  installShellFiles,
   lib,
 }:
 
-buildGoModule rec {
+buildGo127Module (finalAttrs: {
   pname = "lightning-loop";
-  version = "0.28.8-beta";
+  version = "0.36.1-beta";
 
   src = fetchFromGitHub {
     owner = "lightninglabs";
     repo = "loop";
-    rev = "v${version}";
-    hash = "sha256-zgKKYHDRYXPslPHay/V2DAL1jQfeX5qPWUQQtuvp1M0=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-3IuwgpHgq9uHca+/Zc97tELMKoBNGqxHXPAhqSdy+5k=";
   };
 
-  vendorHash = "sha256-v7zSvCp63z+xZIuXbqHueamEBN/jZBr2Kysvq03e8L0=";
+  vendorHash = "sha256-sS2DbSIRytwfJG8jfmYsWiySSPdlbUSkKT3AOdOVYp4=";
 
   subPackages = [
     "cmd/loop"
     "cmd/loopd"
   ];
 
+  env.CGO_ENABLED = 0;
+
+  nativeBuildInputs = [ installShellFiles ];
+
   ldflags = [
     "-s"
     "-w"
   ];
 
-  meta = with lib; {
+  postInstall = ''
+    installManPage docs/loop.1
+  '';
+
+  meta = {
     description = "Lightning Loop Client";
     homepage = "https://github.com/lightninglabs/loop";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       proofofkeags
-      prusnak
+      starius
     ];
   };
-}
+})

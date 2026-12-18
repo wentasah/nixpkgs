@@ -1,45 +1,46 @@
 {
   lib,
   fetchFromGitHub,
-  python3,
+  fetchurl,
+  python3Packages,
+  writableTmpDirAsHomeHook,
+  cdxgen,
+  jq,
+  runCommand,
+  versionCheckHook,
 }:
 
-let
-  appthreat-vulnerability-db = (
-    python3.pkgs.appthreat-vulnerability-db.overrideAttrs (oldAttrs: rec {
-      version = "5.7.8";
-      src = oldAttrs.src.override {
-        rev = "refs/tags/v${version}";
-        hash = "sha256-R00/a9+1NctVPi+EL7K65w/e88c9oSW5xXGgno+MCXo=";
-      };
-    })
-  );
-
-in
-python3.pkgs.buildPythonApplication rec {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "dep-scan";
-  version = "5.4.8";
+  version = "6.3.2";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "owasp-dep-scan";
     repo = "dep-scan";
-    rev = "refs/tags/v${version}";
-    hash = "sha256-QTvxKoqBxTb/xFaIHsYe3N+7ABJ6sDd2vVcjkMbm3xI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-sStziMmhZz5yytaU5rUDTcdQCEsXL19FI/gpSIVxI0o=";
   };
 
-  pythonRelaxDeps = [ "oras" ];
+  build-system = with python3Packages; [ setuptools ];
 
-  build-system = with python3.pkgs; [ setuptools ];
+  pythonRelaxDeps = [
+    "defusedxml"
+  ];
 
-  dependencies = with python3.pkgs; [
+  dependencies = with python3Packages; [
     appthreat-vulnerability-db
+    custom-json-diff
     cvss
     defusedxml
+    ds-analysis-lib
+    ds-reporting-lib
+    ds-server-lib
+    ds-xbom-lib
+    httpx
     jinja2
     oras
     packageurl-python
-    pdfkit
     pygithub
     pyyaml
     quart
@@ -47,29 +48,98 @@ python3.pkgs.buildPythonApplication rec {
     toml
   ];
 
-  nativeCheckInputs = with python3.pkgs; [
+  nativeCheckInputs = with python3Packages; [
     httpretty
+    pytest-asyncio
     pytest-cov-stub
     pytestCheckHook
+    writableTmpDirAsHomeHook
   ];
 
-  pythonImportsCheck = [ "depscan" ];
+  nativeInstallCheckInputs = [
+    versionCheckHook
+    writableTmpDirAsHomeHook
+  ];
+  versionCheckProgramArg = "--version";
+  versionCheckKeepEnvironment = [ "HOME" ];
+  doInstallCheck = true;
 
-  preCheck = ''
-    export HOME=$(mktemp -d)
-  '';
+  pythonImportsCheck = [ "depscan" ];
 
   disabledTests = [
     # Test is not present
     "test_query_metadata2"
+    # AssertionError
+    "test_validate_remote_url_accepts_plain_public_url"
   ];
 
-  meta = with lib; {
+  # depscan --src shiftleft/scan-slim -o containertests -t docker
+  #
+  # WARNING [2025-07-28 20:17:35,654] cdxgen command not found. Please install using npm install @cyclonedx/cdxgen or set PATH variable
+  # WARNING [2025-07-28 20:17:35,654] /nix/store/56bxjw4rgdqa82f61w70z92qq6b14ass-dep-scan-5.5.0/lib/python3.13/site-packages/depscan/lib/local_bin/cdxgen command not found. Please install using npm install @cyclonedx/cdxgen or set PATH variable
+  # INFO [2025-07-28 20:17:35,654] Generating Software Bill-of-Materials for container image shiftleft/scan-slim. This might take a few mins ...
+  # WARNING [2025-07-28 20:17:35,654] Unable to locate cdxgen command.
+  makeWrapperArgs = [
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [
+      cdxgen
+    ])
+  ];
+
+  passthru = {
+    # Huggingface has a habit of removing their pinned commit dataset urls
+    # so an update script exists to keep these models up to date
+    updateScript = ./update.sh;
+    vdb = {
+      index = fetchurl {
+        url = "https://huggingface.co/datasets/AppThreat/vdb/resolve/207ab805b2656679bb649b2ff6aef4fa875fade5/app-2y/data.index.vdb6";
+        hash = "sha256-PVWyNVV+vHWELLA0QxI47fhCbrlvXJXM2llL14vMtg4=";
+      };
+      data = fetchurl {
+        url = "https://huggingface.co/datasets/AppThreat/vdb/resolve/207ab805b2656679bb649b2ff6aef4fa875fade5/app-2y/data.vdb6";
+        hash = "sha256-Q/+xYfq5BtSH+c0RMwUDBu10kcmjnDeKD3kH5oVUxzM=";
+      };
+      meta = fetchurl {
+        url = "https://huggingface.co/datasets/AppThreat/vdb/resolve/207ab805b2656679bb649b2ff6aef4fa875fade5/app-2y/vdb.meta";
+        hash = "sha256-l8BJHoetvxV2YJQLPo9n/3AB01XvSKgj5HbQc2hSqxY=";
+      };
+    };
+
+    tests.scan =
+      runCommand "dep-scan-test"
+        {
+          nativeBuildInputs = [
+            finalAttrs.finalPackage
+            jq
+          ];
+        }
+        ''
+          mkdir -p vdb
+          cp ${finalAttrs.passthru.vdb.index} vdb/data.index.vdb6
+          cp ${finalAttrs.passthru.vdb.data} vdb/data.vdb6
+          cp ${finalAttrs.passthru.vdb.meta} vdb/vdb.meta
+
+          export VDB_HOME=$(pwd)/vdb
+          export VDB_AGE_HOURS=999999
+          export HOME=$(pwd)/home
+          mkdir -p "$HOME" reports
+
+          depscan --src ${finalAttrs.src} --reports-dir reports
+          jq . reports/*.json
+
+          touch $out
+        '';
+  };
+
+  meta = {
     description = "Security and risk audit tool based on known vulnerabilities, advisories, and license limitations for project dependencies";
     homepage = "https://github.com/owasp-dep-scan/dep-scan";
-    changelog = "https://github.com/owasp-dep-scan/dep-scan/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
-    mainProgram = "dep-scan";
+    changelog = "https://github.com/owasp-dep-scan/dep-scan/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
+    teams = [ lib.teams.ngi ];
+    mainProgram = "depscan";
   };
-}
+})

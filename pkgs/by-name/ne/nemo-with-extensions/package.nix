@@ -5,9 +5,10 @@
   folder-color-switcher,
   nemo,
   nemo-emblems,
-  nemo-fileroller,
   nemo-python,
   python3,
+  # Not to be confused with Nemo actions.
+  # External Nemo actions should be added to environment.systemPackages.
   extensions ? [ ],
   useDefaultExtensions ? true,
 }:
@@ -20,7 +21,6 @@ let
       # Right now (only) nemo-share is missing
       folder-color-switcher
       nemo-emblems
-      nemo-fileroller
       nemo-python
     ];
   nemoPythonExtensionsDeps = lib.concatMap (x: x.nemoPythonExtensionDeps or [ ]) selectedExtensions;
@@ -46,7 +46,8 @@ symlinkJoin {
 
     # Point to wrapped binary in all service files
     for file in "share/dbus-1/services/nemo.FileManager1.service" \
-      "share/dbus-1/services/nemo.service"
+      "share/dbus-1/services/nemo.service" \
+      "share/polkit-1/actions/org.nemo.root.policy"
     do
       rm "$out/$file"
       substitute "${nemo}/$file" "$out/$file" \
@@ -54,7 +55,7 @@ symlinkJoin {
     done
   '';
 
-  meta = builtins.removeAttrs nemo.meta [
+  meta = removeAttrs nemo.meta [
     "name"
     "outputsToInstall"
     "position"

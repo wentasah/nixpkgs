@@ -5,16 +5,17 @@
   fetchFromGitHub,
   hatchling,
   aiohttp,
+  bcrypt,
   mashumaro,
-  aioresponses,
-  pytest-aio,
+  aiointercept,
+  pytest-asyncio,
   pytestCheckHook,
   syrupy,
 }:
 
 buildPythonPackage rec {
   pname = "solarlog-cli";
-  version = "0.4.0";
+  version = "0.7.4";
   pyproject = true;
 
   disabled = pythonOlder "3.12";
@@ -23,21 +24,22 @@ buildPythonPackage rec {
     owner = "dontinelli";
     repo = "solarlog_cli";
     tag = "v${version}";
-    hash = "sha256-G7DZHFg0NH3rY/tbWpXDchYHkrvG8dUvINNxBIUKnzk=";
+    hash = "sha256-VOniS/1bWqhyzSZA2sE/UTFlnKpMzhHgf69dTwofy9g=";
   };
 
   build-system = [ hatchling ];
 
   dependencies = [
     aiohttp
+    bcrypt
     mashumaro
   ];
 
   pythonImportsCheck = [ "solarlog_cli" ];
 
   nativeCheckInputs = [
-    aioresponses
-    pytest-aio
+    aiointercept
+    pytest-asyncio
     pytestCheckHook
     syrupy
   ];

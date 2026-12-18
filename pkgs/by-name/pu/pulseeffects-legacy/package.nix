@@ -14,7 +14,7 @@
   pulseaudio,
   gtk3,
   glib,
-  glibmm,
+  glibmm_2_4,
   gtkmm3,
   lilv,
   lv2,
@@ -26,7 +26,7 @@
   libsndfile,
   libebur128,
   rnnoise,
-  boost,
+  boost187,
   dbus,
   fftwFloat,
   calf,
@@ -46,15 +46,15 @@ let
     zam-plugins # maximizer
   ];
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "pulseeffects";
-  version = "4.8.7";
+  version = "4.8.7-unstable-2024-09-17";
 
   src = fetchFromGitHub {
     owner = "wwmm";
-    repo = "pulseeffects";
-    rev = "v${version}";
-    sha256 = "sha256-ldvcA8aTHOgaascH6MF4CzmJ8I2rYOiR0eAkCZzvK/M=";
+    repo = "easyeffects";
+    rev = "fbe0a724c1405cee624802f381476cf003dfcfa";
+    hash = "sha256-tyVUWc8w08WUnJRTjJVTIiG/YBWTETNYG+4amwEYezY=";
   };
 
   nativeBuildInputs = [
@@ -71,7 +71,7 @@ stdenv.mkDerivation rec {
   buildInputs = [
     pulseaudio
     glib
-    glibmm
+    glibmm_2_4
     gtk3
     gtkmm3
     gst_all_1.gstreamer
@@ -88,7 +88,7 @@ stdenv.mkDerivation rec {
     libsamplerate
     libsndfile
     rnnoise
-    boost
+    boost187
     dbus
     fftwFloat
     zita-convolver
@@ -106,12 +106,12 @@ stdenv.mkDerivation rec {
     )
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Limiter, compressor, reverberation, equalizer and auto volume effects for Pulseaudio applications";
     mainProgram = "pulseeffects";
-    homepage = "https://github.com/wwmm/pulseeffects";
-    license = licenses.gpl3Plus;
+    homepage = "https://github.com/wwmm/easyeffects";
+    license = lib.licenses.gpl3Plus;
     maintainers = [ ];
-    platforms = platforms.linux;
+    platforms = lib.platforms.linux;
   };
 }

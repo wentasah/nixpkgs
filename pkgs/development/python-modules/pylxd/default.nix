@@ -4,66 +4,54 @@
   cryptography,
   ddt,
   fetchFromGitHub,
-  mock-services,
   pytestCheckHook,
   python-dateutil,
-  pythonOlder,
   requests,
   urllib3,
+  requests-mock,
   requests-toolbelt,
-  requests-unixsocket,
   setuptools,
   ws4py,
 }:
 
 buildPythonPackage rec {
   pname = "pylxd";
-  version = "2.3.2";
+  version = "2.4.3";
   pyproject = true;
 
-  disabled = pythonOlder "3.8";
-
   src = fetchFromGitHub {
-    owner = "canonica";
+    owner = "canonical";
     repo = "pylxd";
     tag = version;
-    hash = "sha256-Q4GMz7HFpJNPYlYgLhE0a7mVCwNpdbw4XVcUGQ2gUJ0=";
+    hash = "sha256-q5/hYmfmXTWDNMIHF26ri/qtzMC0xRIz3CoHfGqQVXc=";
   };
 
-  pythonRelaxDeps = [ "urllib3" ];
+  build-system = [ setuptools ];
 
-  nativeBuildInputs = [
-    setuptools
-  ];
-
-  propagatedBuildInputs = [
+  dependencies = [
     cryptography
     python-dateutil
     requests
     requests-toolbelt
-    requests-unixsocket
     urllib3
     ws4py
   ];
 
   nativeCheckInputs = [
     ddt
-    mock-services
     pytestCheckHook
+    requests-mock
   ];
 
-  disabledTestPaths = [
-    "integration"
-    "migration"
-  ];
+  disabledTestPaths = [ "integration" ];
 
   pythonImportsCheck = [ "pylxd" ];
 
-  meta = with lib; {
+  meta = {
     description = "Library for interacting with the LXD REST API";
     homepage = "https://pylxd.readthedocs.io/";
-    changelog = "https://github.com/canonical/pylxd/releases/tag/${version}";
-    license = licenses.asl20;
+    changelog = "https://github.com/canonical/pylxd/releases/tag/${src.tag}";
+    license = lib.licenses.asl20;
     maintainers = [ ];
   };
 }

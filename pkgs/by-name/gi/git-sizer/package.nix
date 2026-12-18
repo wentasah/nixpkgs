@@ -6,23 +6,23 @@
   git-sizer,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "git-sizer";
-  version = "1.5.0";
+  version = "1.6.0";
 
   src = fetchFromGitHub {
     owner = "github";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-On7QBTzKfnuuzwMQ8m1odxGqfIKL+EDg5V05Kxuhmqw=";
+    repo = "git-sizer";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-bY7Es7aE/UsiTrZkR6+gCuTukMaLML5l6k8DWWUnlCc=";
   };
 
-  vendorHash = "sha256-oRlsD99XiI/0ZWibjyRcycmGab+vMbXrV5hIdIyUDYg=";
+  vendorHash = "sha256-Lt1BFnZaN3sffYzyXL6bRIVp3hoQlQoNxZS9tOXLTus=";
 
   ldflags = [
     "-s"
     "-w"
-    "-X main.BuildVersion=${version}"
+    "-X main.BuildVersion=${finalAttrs.version}"
   ];
 
   doCheck = false;
@@ -31,11 +31,11 @@ buildGoModule rec {
     package = git-sizer;
   };
 
-  meta = with lib; {
+  meta = {
     description = "Compute various size metrics for a Git repository";
     homepage = "https://github.com/github/git-sizer";
-    license = licenses.mit;
-    maintainers = with maintainers; [ matthewbauer ];
+    license = lib.licenses.mit;
+    maintainers = [ ];
     mainProgram = "git-sizer";
   };
-}
+})

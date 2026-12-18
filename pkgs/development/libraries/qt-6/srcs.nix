@@ -4,315 +4,331 @@
 
 {
   qt3d = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qt3d-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0dj2gh6lrcy096g0f9cyawg16c7n46lqqn3bgicr5bbv3f3hdc08";
-      name = "qt3d-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qt3d-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-5fBi08nKSS4eLhcve/DjW+UpgFsSlNC3NNdyItqtSEk=";
+      name = "qt3d-everywhere-src-6.12.1.tar.xz";
     };
   };
   qt5compat = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qt5compat-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1z34289x0j40f3jylwz62aqqq21aqkvpz2wwibx330ydnj4c1j05";
-      name = "qt5compat-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qt5compat-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-MvR/aN4SmdSPrwKFi+Zv1wjuEnOxV55PrUdOfnKDGLU=";
+      name = "qt5compat-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtactiveqt = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtactiveqt-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1mwc5incb7hy33d0jskxl3yliw6jvgky8qxq9cgmplx5p7m48scj";
-      name = "qtactiveqt-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtactiveqt-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-H1wLhokAH6mdZchkdzU7TQA70CtkNDfAwPJMgzAj11Y=";
+      name = "qtactiveqt-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtbase = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtbase-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1bywb2nxdqdwnc68qvpaz0sq58lgw0mfl6041sy7kmrvxxi4bca0";
-      name = "qtbase-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtbase-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-zYN7uf1jHiBDmgTqoMLyUvGa2S/fWt8QIp0PvC+rLVM=";
+      name = "qtbase-everywhere-src-6.12.1.tar.xz";
+    };
+  };
+  qtcanvaspainter = {
+    version = "6.12.1";
+    src = fetchurl {
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtcanvaspainter-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-YWid8on67vSoMvTtbuiy5AjwpXcQHmEHDapCxUwizj0=";
+      name = "qtcanvaspainter-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtcharts = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtcharts-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0abxy1b42rzvg1yksbmzvdpapxdp8n37jclkv44gb3i4dvqs7pif";
-      name = "qtcharts-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtcharts-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-un7x7I/NG3DQoNOdMZJACbFG68ONuStlejk4fjPCzQc=";
+      name = "qtcharts-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtconnectivity = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtconnectivity-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0724lq45jjw223n681rnrsjxh97jn5gi8ki7i03p3412mpkldzfc";
-      name = "qtconnectivity-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtconnectivity-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-4DGdLzZbwSi0WwUayd5UJAJ50mGIJWu5seidOpnzvmI=";
+      name = "qtconnectivity-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtdatavis3d = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtdatavis3d-everywhere-src-6.8.1.tar.xz";
-      sha256 = "03jba3d5arysrw1drz4a5kj2kjrb6lrwfrrhvgg3mamqdph8zrns";
-      name = "qtdatavis3d-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtdatavis3d-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-3dscmnUsGO9NI5NwdsAyLom/7diptskAgcC5+11Y+6k=";
+      name = "qtdatavis3d-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtdeclarative = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtdeclarative-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1z1rq2j4cwhz5wgibdb8a6xw339vs6d231b4vyqyvp3a3df5vlcm";
-      name = "qtdeclarative-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtdeclarative-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-kYU+Ute6lYv9hepGte/PSjsosC57zQ58l6e3l+1tHsw=";
+      name = "qtdeclarative-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtdoc = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtdoc-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1ckvrpn32v20vd0m06s46vxcrhn8plq738bzahz9329rvdild9vh";
-      name = "qtdoc-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtdoc-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-kSRicIDGlvfEgamEHIxij8s9n1dNasRLKD/D1JIkYmw=";
+      name = "qtdoc-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtgraphs = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtgraphs-everywhere-src-6.8.1.tar.xz";
-      sha256 = "102asm1c2pmn3xb784l74qgafkl2yp5gh3ml59jkas4kd7gf6ihy";
-      name = "qtgraphs-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtgraphs-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-Qb9SwTq2TmkDdgQYe6jSBGO50dspLY4q2J4b4EoUKY0=";
+      name = "qtgraphs-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtgrpc = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtgrpc-everywhere-src-6.8.1.tar.xz";
-      sha256 = "102y1gs7r9097cvym8zds03cj8ffs8hc8mza5bsfa4mhjrq5qqdi";
-      name = "qtgrpc-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtgrpc-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-toBosLYJJN3mGZlQ/w+BP+uT999iofLIVOY9u2tQn2c=";
+      name = "qtgrpc-everywhere-src-6.12.1.tar.xz";
     };
   };
   qthttpserver = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qthttpserver-everywhere-src-6.8.1.tar.xz";
-      sha256 = "09qbkg1lx0rdq6bjvlw5n61q8hawg1b4cd0y9p3v2nf3vl7vk32x";
-      name = "qthttpserver-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qthttpserver-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-6yAEvIqXA/GVMLwvleG1q3u91xns6LiwKKfzBNYjwCs=";
+      name = "qthttpserver-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtimageformats = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtimageformats-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0dyj7n8dh8fawaxgxd537ifn4ppb6qwyndiy53vmz3x9ka8c530k";
-      name = "qtimageformats-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtimageformats-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-IKQHMiKM8HNMWyM11KgWwcq5fc3MbRMHPAsQZeHGxgg=";
+      name = "qtimageformats-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtlanguageserver = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtlanguageserver-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0zkdiqy26fji2mqh827m7xap5gv0xrn5nqihibim6aj3q4v98pl6";
-      name = "qtlanguageserver-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtlanguageserver-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-TpMVoF+573yOM9EHexHqQKNklHqKd3aLtNq1ihiep+c=";
+      name = "qtlanguageserver-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtlocation = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtlocation-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1vsr9fpdsslz78fh6vb3qrqjgqip5s9amls99qfkm1xvp1gdnw4h";
-      name = "qtlocation-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtlocation-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-K/nJ9IVQQSstTRjz+nus2a+aI2qIoTdtxXQb4vb563s=";
+      name = "qtlocation-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtlottie = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtlottie-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0jhpf3hmhzr0ns4qd0zsdblxadmparmcj6n24js95pxzzk2l8hw2";
-      name = "qtlottie-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtlottie-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-kOY7hdhTvnpGwFzUa+9u0h5FKqDed/UJ/jcssWWhbTQ=";
+      name = "qtlottie-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtmultimedia = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtmultimedia-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0lzrfg8vscjc3n79rlb0jm8pkb4r8xsa8m9clvqbgyls9w9qgykm";
-      name = "qtmultimedia-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtmultimedia-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-WhJbwr7ejGUSKW4PMgSpkidB/RRPyufUpms8AHuxJeM=";
+      name = "qtmultimedia-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtnetworkauth = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtnetworkauth-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0920qx3zw0567la4wl1fx3z4qrs3pmlvsf14hbgvnpwwjax691hi";
-      name = "qtnetworkauth-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtnetworkauth-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-eW/OBa/iWnEA50GSVn+QrAj2d6Aqvtv9Q2tS79rtdIc=";
+      name = "qtnetworkauth-everywhere-src-6.12.1.tar.xz";
+    };
+  };
+  qtopenapi = {
+    version = "6.12.1";
+    src = fetchurl {
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtopenapi-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-zH6X/IdOmp/HcVzVSdCE91I7S0Z+tA/LeEWU1KTYMSU=";
+      name = "qtopenapi-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtpositioning = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtpositioning-everywhere-src-6.8.1.tar.xz";
-      sha256 = "13gpglkgacmpjikga5wsbvghnhvp7vzzizsvg2qvxm4i4liyf473";
-      name = "qtpositioning-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtpositioning-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-jYonZgxSxFrXGrVSlowbBzkSzQmk64ZO9nt9YTPnT+8=";
+      name = "qtpositioning-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtquick3d = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtquick3d-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1rqcy8ds8kidccp193paklims7l1676kfskync5d9z4mdig38g9z";
-      name = "qtquick3d-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtquick3d-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-Mrp6Y38Fri4ZiyFagUo5Rba53dO1+v/yQGQ2mUzMCEM=";
+      name = "qtquick3d-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtquick3dphysics = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtquick3dphysics-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0vhabyblidy7wf80jl27bq25rpq5f9pys8dj9bxj40rgazdqwbk5";
-      name = "qtquick3dphysics-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtquick3dphysics-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-Su/TSzcOrGzRIhJL8ukM0Kn+izKb98FOLI6gE7vTVI4=";
+      name = "qtquick3dphysics-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtquickeffectmaker = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtquickeffectmaker-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1xjizd15q2pgvaikw5vjkf2chvkdrfy3c66cfar91gba6l9xykrd";
-      name = "qtquickeffectmaker-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtquickeffectmaker-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-na2Clbe90b2wKi0l9sna+y1Lzfy/TeePwIefCfGTPLE=";
+      name = "qtquickeffectmaker-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtquicktimeline = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtquicktimeline-everywhere-src-6.8.1.tar.xz";
-      sha256 = "18qjzvnhx24lhfp9fv53wq3jd4w1dqrzlg7v044cwyzx4y71kg7x";
-      name = "qtquicktimeline-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtquicktimeline-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-LeqHL6Ag9/CxKjQBJ8iBCM/wBDnlT2v+YYU1B+jwFhc=";
+      name = "qtquicktimeline-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtremoteobjects = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtremoteobjects-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1y2riwh227s1krp4l96s8fy4lagmrqmc2ynxrz8p2jv10l7qgwky";
-      name = "qtremoteobjects-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtremoteobjects-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-vhPsHeG5NioREpE4cfOQq7C8haYf8jnuo5KSZKzhCtg=";
+      name = "qtremoteobjects-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtscxml = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtscxml-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1mjgc49gr7fsgqm1m8h5xij7m7frs6ji5026j3dyvmmcrx26yh1g";
-      name = "qtscxml-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtscxml-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-2GwAmQGSBzLn5Xmyv1Dm1rnptkxvcLdeSU62i5j9ldU=";
+      name = "qtscxml-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtsensors = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtsensors-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0l4p3lh5g8w2dymy7k661b4qz7kmpvv0xrw0gdj0rm2h91hrpx21";
-      name = "qtsensors-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtsensors-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-aJZbmtBzxPU1y2AohY8CF8yjIKf8oIcAXYXXdQyq9/s=";
+      name = "qtsensors-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtserialbus = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtserialbus-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1nhmxm44achdagfqvzd39yjriqr1kpm9x7wfh6by4fjwxj98sy20";
-      name = "qtserialbus-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtserialbus-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-qJMv6Slx5tuNRpQGe0hdWfUHVU9WRo1OAAuihbSw0BA=";
+      name = "qtserialbus-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtserialport = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtserialport-everywhere-src-6.8.1.tar.xz";
-      sha256 = "15c3jdncjvc172sqk7nbm4z8wc6pfbnv18gfwc1v0zbdq2jp53h9";
-      name = "qtserialport-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtserialport-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-7gVRHUmTQ4trK6vY34+ProxeeqtWMJDdgfHwvpu7M3Q=";
+      name = "qtserialport-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtshadertools = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtshadertools-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0ij8khb8k9qzmvkn1g2ks90m175syw897a2bqx1q0fj76bb0rdsm";
-      name = "qtshadertools-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtshadertools-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-+MW5yR7KCScZiRjFN9G01RX5bcmjsXioih/x0vhceHc=";
+      name = "qtshadertools-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtspeech = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtspeech-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1pxcw468f003qx645xv377rm55jkbqrddl49xg6b1c2pq4vgxidh";
-      name = "qtspeech-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtspeech-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-nfe6tmRZer8J1fOgEqSHVFEl4qL4tYVoHM/RhNnqzb0=";
+      name = "qtspeech-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtsvg = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtsvg-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1l0darn7apr142kzn4k9hm91f2dv4r27rms8gjm2ssz3jqsyf39x";
-      name = "qtsvg-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtsvg-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-anFXqaBVahKa5lgsf75XoNbAuDCDz8vTjV1Kk7MMRuE=";
+      name = "qtsvg-everywhere-src-6.12.1.tar.xz";
+    };
+  };
+  qttasktree = {
+    version = "6.12.1";
+    src = fetchurl {
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qttasktree-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-RE3YYPg9o/rcaf19VSMH7ob5Bq2kaDjFt1OAaXhOfu8=";
+      name = "qttasktree-everywhere-src-6.12.1.tar.xz";
     };
   };
   qttools = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qttools-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0ba37hl5pp3zpf3n9vqsq4zrm75n2i8wdaam04d6if08pq4x8hwx";
-      name = "qttools-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qttools-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-DT0afroy0Ud/NiEftSfCx19gyxDz3cQf24BP2UFHtkA=";
+      name = "qttools-everywhere-src-6.12.1.tar.xz";
     };
   };
   qttranslations = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qttranslations-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0jjs0c1j62rlp4sv3b6lhr3xvsjw91vi1rbxh0xj8llix69n0nk3";
-      name = "qttranslations-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qttranslations-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-XVN6C4Sd+aBYb7IENc4jK8PiHpUCUTT26o9cwZYiFYo=";
+      name = "qttranslations-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtvirtualkeyboard = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtvirtualkeyboard-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0r52i57lfzy6yvjg9zhdppn1x8vhia61andnhlp77v4k82ya68hh";
-      name = "qtvirtualkeyboard-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtvirtualkeyboard-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-yvswzza8Z8SGkR2gXwTdyPLillVAmZB4rv9+2AnRgDw=";
+      name = "qtvirtualkeyboard-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtwayland = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtwayland-everywhere-src-6.8.1.tar.xz";
-      sha256 = "00x2xhlp3iyxvxkk9rl9wxa6lw7x727rq8sbpzw15p9d9vggn9i2";
-      name = "qtwayland-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtwayland-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-Imyvz9O4wAnxeNFX0HcvkC9u5pPuOdIZq6UO7wRzwUM=";
+      name = "qtwayland-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtwebchannel = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtwebchannel-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0fknlmlaajrf7cmkk4wnswmr51zam0zh4id19n99wc18j5zry4vb";
-      name = "qtwebchannel-everywhere-src-6.8.1.tar.xz";
-    };
-  };
-  qtwebengine = {
-    version = "6.8.1";
-    src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtwebengine-everywhere-src-6.8.1.tar.xz";
-      sha256 = "1g4imqhd3rnkq5sjjiapczlj5pl3p4yvcj8fhg751kzdr0xf1a0v";
-      name = "qtwebengine-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtwebchannel-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-G7r5oj+Afz0d10m4W9nBRejunKk2HgCyMhiXkEIJ0J4=";
+      name = "qtwebchannel-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtwebsockets = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtwebsockets-everywhere-src-6.8.1.tar.xz";
-      sha256 = "0gqy6kgixyvpwayldjwd072i3k48pz4sca84n31d3v8bfvldmkz4";
-      name = "qtwebsockets-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtwebsockets-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-qNkeRkmyLp9gbrHzY6EPd6yC0cIpRdX/PIio90EKDY4=";
+      name = "qtwebsockets-everywhere-src-6.12.1.tar.xz";
     };
   };
   qtwebview = {
-    version = "6.8.1";
+    version = "6.12.1";
     src = fetchurl {
-      url = "${mirror}/official_releases/qt/6.8/6.8.1/submodules/qtwebview-everywhere-src-6.8.1.tar.xz";
-      sha256 = "08lyas1zvc2yj8h7d75yf9n6jmjm0qvvlwaqjprhdyl4kjgc0szm";
-      name = "qtwebview-everywhere-src-6.8.1.tar.xz";
+      url = "${mirror}/official_releases/qt/6.12/6.12.1/submodules/qtwebview-everywhere-src-6.12.1.tar.xz";
+      hash = "sha256-S0KiYSR7DGGIIW0CZ1TCx3n2IqHlzKW4YzOeNsEzJ5g=";
+      name = "qtwebview-everywhere-src-6.12.1.tar.xz";
     };
   };
 }

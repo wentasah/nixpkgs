@@ -1,16 +1,17 @@
 {
   lib,
   stdenv,
-  fetchgit,
+  fetchFromCodeberg,
 }:
 
-stdenv.mkDerivation rec {
-  name = "ramfetch";
+stdenv.mkDerivation (finalAttrs: {
+  pname = "ramfetch";
   version = "1.1.0a";
 
-  src = fetchgit {
-    url = "https://codeberg.org/jahway603/ramfetch.git";
-    rev = version;
+  src = fetchFromCodeberg {
+    owner = "jahway603";
+    repo = "ramfetch";
+    rev = finalAttrs.version;
     hash = "sha256-sUreZ6zm+a1N77OZszjnpS4mmo5wL1dhNGVldJCGoag=";
   };
 
@@ -32,4 +33,4 @@ stdenv.mkDerivation rec {
     maintainers = [ lib.maintainers.markbeep ];
     mainProgram = "ramfetch";
   };
-}
+})

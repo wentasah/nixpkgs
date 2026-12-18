@@ -6,31 +6,29 @@
   php,
   fetchFromGitHub,
   pcre2,
-  darwin,
 }:
 
-buildPecl rec {
+buildPecl (finalAttrs: {
   pname = "snuffleupagus";
-  version = "0.11.0";
+  version = "0.15.0";
 
   src = fetchFromGitHub {
     owner = "jvoisin";
     repo = "snuffleupagus";
-    rev = "v${version}";
-    hash = "sha256-W+EQXjvmDHih5YW/SjRcEdUELePUPKrNWB8vW9dLK/g=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-zliGhlbqIUBMf/ZDzDciXybOQdLC7a3e2ZzGsShYtO4=";
   };
 
-  buildInputs =
-    [ pcre2 ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk_11_0.frameworks.CoreFoundation
-      darwin.apple_sdk_11_0.Libsystem
-      libiconv
-    ];
+  buildInputs = [
+    pcre2
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    libiconv
+  ];
 
   internalDeps = with php.extensions; [ session ];
 
-  sourceRoot = "${src.name}/src";
+  sourceRoot = "${finalAttrs.src.name}/src";
 
   configureFlags = [ "--enable-snuffleupagus" ];
 
@@ -39,9 +37,10 @@ buildPecl rec {
   '';
 
   meta = {
-    description = "Security module for php7 and php8 - Killing bugclasses and virtual-patching the rest!";
+    description = "Security module for php7 and php8 - Killing bugclasses and virtual-patching the rest";
     homepage = "https://github.com/jvoisin/snuffleupagus";
     license = lib.licenses.lgpl3Only;
-    maintainers = lib.teams.php.members ++ [ lib.maintainers.zupo ];
+    maintainers = [ lib.maintainers.zupo ];
+    teams = [ lib.teams.php ];
   };
-}
+})

@@ -1,21 +1,24 @@
 {
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
   setuptools,
   numpy,
   scikit-image,
   lib,
   opencv-python,
+  standard-pkg-resources,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttr: {
   pname = "imagecorruptions";
   version = "1.1.2";
   pyproject = true;
 
-  src = fetchPypi {
-    inherit pname version;
-    sha256 = "044e173f24d5934899bdbf3596bfbec917e8083e507eed583ab217abebbe084d";
+  src = fetchFromGitHub {
+    owner = "bethgelab";
+    repo = "imagecorruptions";
+    tag = "v${finalAttr.version}";
+    hash = "sha256-xAFBFe6D0lspenDwa7Sly+/QWBQiAfuNUf3ZuaYqD54=";
   };
 
   build-system = [ setuptools ];
@@ -24,15 +27,15 @@ buildPythonPackage rec {
     numpy
     scikit-image
     opencv-python
+    standard-pkg-resources
   ];
 
-  doCheck = false;
   pythonImportsCheck = [ "imagecorruptions" ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/bethgelab/imagecorruptions";
     description = "This package provides a set of image corruptions";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ rakesh4g ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ rakesh4g ];
   };
-}
+})

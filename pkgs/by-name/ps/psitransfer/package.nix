@@ -6,20 +6,24 @@
   vips,
 }:
 
-let
+buildNpmPackage (finalAttrs: {
   pname = "psitransfer";
-  version = "2.2.0";
+  version = "2.4.6";
+
   src = fetchFromGitHub {
     owner = "psi-4ward";
     repo = "psitransfer";
-    rev = "v${version}";
-    hash = "sha256-5o4QliAXgSZekIy0CNWfEuOxNl0uetL8C8RKUJ8HsNA=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-ezrDzMWKIP7SXHgSifwtGNjvaHAX6Yfk95vYjleT8+w=";
   };
-  app = buildNpmPackage {
-    pname = "${pname}-app";
-    inherit version src;
 
-    npmDepsHash = "sha256-q7E+osWIf6VZ3JvxCXoZYeF28aMgmKP6EzQkksUUjeY=";
+  npmDepsHash = "sha256-kxco70h2Gy3ldjUY93d6i7XpmJXulgjfmbt2lYhmvSo=";
+
+  app = buildNpmPackage {
+    pname = "psitransfer-app";
+    inherit (finalAttrs) version src;
+
+    npmDepsHash = "sha256-vbb7GGWiYt5ZqqFuEpJTO55oNJ+G5Lu0mXJQM1l7c/E=";
 
     postPatch = ''
       # https://github.com/psi-4ward/psitransfer/pull/284
@@ -31,11 +35,6 @@ let
       cp -r ../public/app $out
     '';
   };
-in
-buildNpmPackage {
-  inherit pname version src;
-
-  npmDepsHash = "sha256-EW/Fej58LE/nbJomPtWvEjDveAUdo0jIWwC+ziN0gy0=";
 
   nativeBuildInputs = [ pkg-config ];
   buildInputs = [
@@ -44,16 +43,19 @@ buildNpmPackage {
 
   postPatch = ''
     rm -r public/app
-    cp -r ${app} public/app
+    cp -r ${finalAttrs.app} public/app
   '';
 
   dontBuild = true;
 
+  passthru.updateScript = ./update.sh;
+
   meta = {
-    homepage = "https://github.com/psi-4ward/psitransfer";
     description = "Simple open source self-hosted file sharing solution";
+    homepage = "https://github.com/psi-4ward/psitransfer";
+    changelog = "https://github.com/psi-4ward/psitransfer/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.bsd2;
-    maintainers = with lib.maintainers; [ hyshka ];
+    maintainers = [ ];
     mainProgram = "psitransfer";
   };
-}
+})

@@ -2,25 +2,39 @@
   lib,
   rustPlatform,
   fetchFromGitHub,
+  pkg-config,
+  oniguruma,
 }:
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tenere";
-  version = "0.11.2-unstable-2024-12-05";
+  version = "0.11.3";
   src = fetchFromGitHub {
     owner = "pythops";
     repo = "tenere";
-    rev = "0f3181ab23066aa69aa4fec387a7e16578078179";
-    hash = "sha256-HKPCX0bmXkB3LwvgE1li3dlWTgpW5CXuWZNq3mFY6FY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-iuGsDSdlNL3xc9qtMOdte1mzjmWZHieKGLHDi3XLg2g=";
   };
-  cargoHash = "sha256-u6QCs3RaLeRoVfhRzUG7wwx7kd0O3KyiC5vhZ3mE7UM=";
+
+  cargoHash = "sha256-okIn32IA6ZizfS2XjHxq8cPRIZzvZ4kIz1NI0X72Tfs=";
 
   requiredSystemFeatures = [ "big-parallel" ]; # for fat LTO from upstream
+
+  nativeBuildInputs = [ pkg-config ];
+  buildInputs = [
+    oniguruma
+  ];
+
+  # Let libgit2-sys use its bundled libgit2 because nixpkgs' libgit2 is newer
+  # than the version this package supports. Revisit after updating the package.
+  preBuild = ''
+    unset LIBGIT2_NO_VENDOR
+  '';
 
   meta = {
     description = "Terminal interface for large language models (LLMs)";
     homepage = "https://github.com/pythops/tenere";
-    license = lib.licenses.gpl3Only;
+    license = lib.licenses.gpl3Plus;
     maintainers = with lib.maintainers; [ ob7 ];
     mainProgram = "tenere";
   };
-}
+})

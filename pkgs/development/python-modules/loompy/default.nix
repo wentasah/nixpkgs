@@ -14,12 +14,12 @@
 let
   finalAttrs = {
     pname = "loompy";
-    version = "3.0.7";
+    version = "3.0.8";
     pyproject = true;
 
     src = fetchPypi {
       inherit (finalAttrs) pname version;
-      hash = "sha256-tc33tUc0xr7ToYHRGUevcK8sbg3K3AL9Docd8jL6qPQ=";
+      hash = "sha256-wfSNC/Iaorve7iGgV3VTy6lgnZQ118MraHaGu7WGnKc=";
     };
 
     build-system = [ setuptools ];
@@ -35,6 +35,11 @@ let
 
     nativeCheckInputs = [ pytestCheckHook ];
 
+    # Needed for Numba disk-based cache
+    preBuild = ''
+      export HOME="$(mktemp -d)"
+    '';
+
     # Deprecated numpy attributes access
     disabledTests = [
       "test_scan_with_default_ordering"
@@ -44,7 +49,7 @@ let
     pythonImportsCheck = [ "loompy" ];
 
     meta = {
-      changelog = "https://github.com/linnarsson-lab/loompy/releases";
+      changelog = "https://github.com/linnarsson-lab/loompy/releases/tag/${finalAttrs.version}";
       description = "Python implementation of the Loom file format";
       homepage = "https://github.com/linnarsson-lab/loompy";
       license = lib.licenses.bsd2;

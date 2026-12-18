@@ -1,21 +1,20 @@
 {
   lib,
-  buildGo122Module,
+  buildGo127Module,
   fetchFromGitHub,
+  nix-update-script,
 }:
 
-# Does not build with Go 1.23
-# FIXME: check again for next release
-buildGo122Module rec {
+buildGo127Module (finalAttrs: {
   pname = "tempo";
-  version = "2.6.0";
+  version = "3.1.1";
 
   src = fetchFromGitHub {
     owner = "grafana";
     repo = "tempo";
-    rev = "v${version}";
+    tag = "v${finalAttrs.version}";
     fetchSubmodules = true;
-    hash = "sha256-jWoGKY+kC9VAK7jPFaGMJQkC/JeAiUjzqKhE2XjuJio=";
+    hash = "sha256-p6EtNjQHM0U+fkyIL4OC5ZYrn5Md9SvQV9gPQWq4+ik=";
   };
 
   vendorHash = null;
@@ -23,7 +22,6 @@ buildGo122Module rec {
   subPackages = [
     "cmd/tempo-cli"
     "cmd/tempo-query"
-    "cmd/tempo-serverless"
     "cmd/tempo-vulture"
     "cmd/tempo"
   ];
@@ -31,18 +29,26 @@ buildGo122Module rec {
   ldflags = [
     "-s"
     "-w"
-    "-X=main.Version=${version}"
+    "-X=main.Version=${finalAttrs.version}"
     "-X=main.Branch=<release>"
-    "-X=main.Revision=${version}"
+    "-X=main.Revision=${finalAttrs.version}"
   ];
 
   # tests use docker
   doCheck = false;
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "High volume, minimal dependency trace storage";
-    license = licenses.asl20;
+    changelog = "https://github.com/grafana/tempo/releases/tag/v${finalAttrs.version}";
+    license =
+      with lib.licenses;
+      AND [
+        agpl3Only
+        asl20
+      ];
     homepage = "https://grafana.com/oss/tempo/";
-    maintainers = with maintainers; [ willibutz ];
+    maintainers = [ lib.maintainers.kashw2 ];
   };
-}
+})

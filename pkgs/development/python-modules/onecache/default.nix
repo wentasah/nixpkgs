@@ -1,30 +1,37 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
+  cython,
   fetchFromGitHub,
-  poetry-core,
   pytestCheckHook,
   pytest-cov-stub,
   pytest-asyncio,
+  setuptools,
   stdenv,
 }:
 
 buildPythonPackage rec {
   pname = "onecache";
-  version = "0.7.0";
+  version = "0.10.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "sonic182";
     repo = "onecache";
     tag = version;
-    hash = "sha256-go/3HntSLzzTmHS9CxGPHT6mwXl+6LuWFmkGygGIjqU=";
+    hash = "sha256-1Evrz74vvVXFAE5mmOnVE6RWgH81ocfeAQ7ZTsmTSfg=";
   };
 
-  build-system = [ poetry-core ];
+  build-system = [
+    cython
+    setuptools
+  ];
+
+  env.ONECACHE_REQUIRE_EXTENSIONS = "1";
+
+  preCheck = ''
+    rm -r onecache
+  '';
 
   nativeCheckInputs = [
     pytestCheckHook
@@ -44,6 +51,9 @@ buildPythonPackage rec {
     description = "Python LRU and TTL cache for sync and async code";
     license = lib.licenses.mit;
     homepage = "https://github.com/sonic182/onecache";
-    maintainers = with lib.maintainers; [ geraldog ];
+    maintainers = with lib.maintainers; [
+      geraldog
+      sonic182
+    ];
   };
 }

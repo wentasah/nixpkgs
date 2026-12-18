@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  coreutils,
   cups,
   cups-filters,
   ghostscript,
@@ -14,18 +15,22 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "foomatic-db";
-  version = "0-unstable-2024-12-05";
+  version = "0-unstable-2026-12-08";
 
   src = fetchFromGitHub {
     # there is also a daily snapshot at the `downloadPage`,
     # but it gets deleted quickly and would provoke 404 errors
     owner = "OpenPrinting";
     repo = "foomatic-db";
-    rev = "9a7a08318598fea569cf073489709899c9af6143";
-    hash = "sha256-7vvJPhUa4oDe101Iv897LoChNIcdTa4LviLUndHxWtw=";
+    rev = "3029033f170819f788e06c4eb063fa67930f776b";
+    hash = "sha256-BFz6PPafa6Ot6A8xr36NG4qCmrZ0WjbJCxHQVAsuqEA=";
   };
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   buildInputs = [
+    coreutils
     cups
     cups-filters
     ghostscript
@@ -55,7 +60,7 @@ stdenv.mkDerivation (finalAttrs: {
     ./make_configure
   '';
 
-  # don't let the intaller gzip ppd files as we would
+  # don't let the installer gzip ppd files as we would
   # have to unzip them later in order to patch them
   configureFlags = [ "--disable-gzip-ppds" ];
 
@@ -74,8 +79,8 @@ stdenv.mkDerivation (finalAttrs: {
 
   # Comments indicate the respective
   # package the command is contained in.
-  ppdFileCommands = [
-    "cat"
+  env.ppdFileCommands = lib.join " " [
+    "cat" # coreutils
     "date"
     "printf" # coreutils
     "rastertohp" # cups

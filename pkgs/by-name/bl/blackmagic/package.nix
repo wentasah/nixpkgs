@@ -1,65 +1,124 @@
 {
   stdenv,
   lib,
+  fetchFromCodeberg,
   fetchFromGitHub,
   gcc-arm-embedded,
   pkg-config,
-  python3,
+  meson,
+  ninja,
   hidapi,
   libftdi1,
   libusb1,
+  libgpiod_1,
+  versionCheckHook,
+  udevCheckHook,
 }:
+let
+  libopencm3Src = fetchFromCodeberg {
+    owner = "blackmagic-debug";
+    repo = "libopencm3";
+    rev = "ca9de1f3e13976f94e7fa7fb69cf31d6d73b0589";
+    hash = "sha256-36LOecpBNWBJmBFvCE7yDzrFNFinYBCynK6fN+GOHjY=";
+  };
 
+  ctxlinkWinc1500Src = fetchFromGitHub {
+    owner = "sidprice";
+    repo = "ctxlink_winc1500";
+    rev = "debeab9516e33622439f727a68bddabcdf52c528";
+    hash = "sha256-IWLIJu2XuwsnP8/2C9uj09EBU2VtwTke3XXbc3NyZt4=";
+  };
+in
 stdenv.mkDerivation rec {
   pname = "blackmagic";
-  version = "1.8.2";
+  version = "2.1.0";
   # `git describe --always`
   firmwareVersion = "v${version}";
 
-  src = fetchFromGitHub {
-    owner = "blacksphere";
+  src = fetchFromCodeberg {
+    owner = "blackmagic-debug";
     repo = "blackmagic";
     rev = firmwareVersion;
-    hash = "sha256-NGzoohmpVwGOncr9AvHYANMf/oEskjmTXYj/Kdx2RwM=";
-    fetchSubmodules = true;
+    hash = "sha256-8wzwQma4A86AMHfrY+gOpN1itiwgvfpLaDYc3hY203s=";
   };
 
   nativeBuildInputs = [
     gcc-arm-embedded
     pkg-config
-    python3
+    meson
+    ninja
+    udevCheckHook
   ];
 
   buildInputs = [
     hidapi
     libftdi1
     libusb1
-  ];
+  ]
+  ++ lib.optional stdenv.hostPlatform.isLinux libgpiod_1;
 
   strictDeps = true;
 
-  postPatch = ''
-    # Prevent calling out to `git' to generate a version number:
-    substituteInPlace src/Makefile \
-      --replace '$(shell git describe --always --dirty)' '${firmwareVersion}'
+  postUnpack = ''
+    mkdir -p $sourceRoot/deps/libopencm3
+    cp -r ${libopencm3Src}/* $sourceRoot/deps/libopencm3/
 
-    # Fix scripts that generate headers:
-    for f in $(find scripts libopencm3/scripts -type f); do
-      patchShebangs "$f"
-    done
+    mkdir -p $sourceRoot/deps/winc1500
+    cp -r ${ctxlinkWinc1500Src}/* $sourceRoot/deps/winc1500/
   '';
 
   buildPhase = ''
     runHook preBuild
-    ${stdenv.shell} ${./helper.sh}
+
+    echo "Building host cli"
+    meson compile -C .
+
+    echo "Building probe firmware"
+    pushd ..
+    for cf in cross-file/*.ini; do
+      target=$(basename "''${cf%.ini}")
+
+      if [ "$target" = "arm-none-eabi" ]; then
+        echo "Skipping arm-none-eabi target"
+        continue
+      fi
+
+      echo "Building target: $target"
+      mkdir -p "build/firmware/$target"
+      meson setup "build/firmware/$target" --cross-file "$cf"
+      meson compile -C "build/firmware/$target"
+    done
+    popd
+
     runHook postBuild
   '';
 
-  dontInstall = true;
+  installPhase = ''
+    runHook preInstall
 
-  enableParallelBuilding = true;
+    echo "Installing host cli"
+    install -Dm555 blackmagic $out/bin/blackmagic
 
-  meta = with lib; {
+    echo "Installing probe firmware"
+    for targetDir in firmware/*; do
+      target=$(basename "$targetDir")
+      echo "Installing firmware for target: $target"
+      for f in $targetDir/*.{bin,elf}; do
+        install -Dm444 $f $out/firmware/$target/$(basename "$f")
+      done
+    done
+
+    echo "Installing udev rules"
+    install -Dm444 ../driver/99-blackmagic-plugdev.rules $out/lib/udev/rules.d/99-blackmagic-plugdev.rules
+
+    runHook postInstall
+  '';
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgramArg = "--help";
+  doInstallCheck = true;
+
+  meta = {
     description = "In-application debugger for ARM Cortex microcontrollers";
     mainProgram = "blackmagic";
     longDescription = ''
@@ -73,12 +132,13 @@ stdenv.mkDerivation rec {
       directory.  It also places the FTDI version of the blackmagic
       executable in the bin directory.
     '';
-    homepage = "https://github.com/blacksphere/blackmagic";
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [
+    homepage = "https://codeberg.org/blackmagic-debug/blackmagic";
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [
       pjones
       sorki
+      karstx
     ];
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
 }

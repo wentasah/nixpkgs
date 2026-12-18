@@ -4,62 +4,65 @@
   fetchFromGitLab,
   SDL2,
   SDL2_image,
-  pkg-config,
-  libvorbis,
-  libGL,
-  boost,
-  cmake,
-  zlib,
-  curl,
   SDL2_mixer,
   SDL2_ttf,
-  python3,
+  boost,
+  cmake,
+  curl,
+  libx11,
+  nix-update-script,
+  pkg-config,
+  zlib,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "commandergenius";
-  version = "3.5.1";
+  version = "3.6.4";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitLab {
     owner = "Dringgstein";
     repo = "Commander-Genius";
-    rev = "v${version}";
-    hash = "sha256-sWnx2UdnuuLcTxhuXhfG2ssnFvuGi9kOBrpc4jiKgTs=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-pjSWAr3qYLWEwwu/ocXbB1smfPsJ7NAtbForPHenN9Q=";
   };
 
-  buildInputs = [
-    SDL2
-    SDL2_image
-    SDL2_mixer
-    SDL2_ttf
-    libGL
-    boost
-    libvorbis
-    zlib
-    curl
-    python3
-  ];
-
-  cmakeFlags = [
-    "-DCMAKE_INSTALL_PREFIX=${placeholder "out"}"
-    "-DSHAREDIR=${placeholder "out"}/share"
-  ];
-
-  makeFlags = [
-    "DESTDIR=${placeholder "out"}"
-  ];
+  postPatch = ''
+    export NIX_CFLAGS_COMPILE+=" $(${lib.getDev SDL2}/bin/sdl2-config --cflags)"
+  '';
 
   nativeBuildInputs = [
     cmake
     pkg-config
   ];
 
-  postPatch = ''
-    NIX_CFLAGS_COMPILE="$NIX_CFLAGS_COMPILE $(sdl2-config --cflags)"
-    sed -i 's,APPDIR games,APPDIR bin,' src/install.cmake
+  buildInputs = [
+    SDL2
+    SDL2_image
+    SDL2_mixer
+    SDL2_ttf
+    boost
+    curl
+    libx11
+    zlib
+  ];
+
+  cmakeFlags = [
+    (lib.cmakeFeature "APPDIR" "bin")
+    (lib.cmakeFeature "SHAREDIR" "${placeholder "out"}/share")
+  ];
+
+  postInstall = ''
+    for icon in $out/share/icons/hicolor/*/apps/cg.*.png; do
+      mv "$icon" "$(dirname "$icon")/cg.png"
+    done
   '';
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Modern Interpreter for the Commander Keen Games";
     longDescription = ''
       Commander Genius is an open-source clone of
@@ -68,9 +71,11 @@ stdenv.mkDerivation rec {
       made for it. All of the original data files
       are required to do so
     '';
-    homepage = "https://github.com/gerstrong/Commander-Genius";
-    maintainers = with maintainers; [ hce ];
-    license = licenses.gpl2Plus;
-    platforms = platforms.linux;
+    homepage = "https://clonekeenplus.sourceforge.io/";
+    changelog = "https://gitlab.com/Dringgstein/Commander-Genius/-/releases/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [ hce ];
+    platforms = lib.platforms.linux;
+    mainProgram = "CGeniusExe";
   };
-}
+})

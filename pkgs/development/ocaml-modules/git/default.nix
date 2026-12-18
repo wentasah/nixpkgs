@@ -8,7 +8,6 @@
   git-binary,
   angstrom,
   astring,
-  cstruct,
   decompress,
   digestif,
   encore,
@@ -38,15 +37,13 @@
   cmdliner,
 }:
 
-buildDunePackage rec {
+buildDunePackage (finalAttrs: {
   pname = "git";
-  version = "3.17.0";
-
-  minimalOCamlVersion = "4.08";
+  version = "3.19.0";
 
   src = fetchurl {
-    url = "https://github.com/mirage/ocaml-git/releases/download/${version}/git-${version}.tbz";
-    hash = "sha256-7yANBBLtGlOFJdBQEpiJDguJPgIFKAlNajrhI1n9AmU=";
+    url = "https://github.com/mirage/ocaml-git/releases/download/${finalAttrs.version}/git-${finalAttrs.version}.tbz";
+    hash = "sha256-InOF9DGjnNoiCUYVrkydg0vJHVHMLYLhc52zB/mYfG0=";
   };
 
   buildInputs = [
@@ -56,7 +53,6 @@ buildDunePackage rec {
     angstrom
     astring
     checkseum
-    cstruct
     decompress
     digestif
     encore
@@ -101,4 +97,4 @@ buildDunePackage rec {
     ];
     homepage = "https://github.com/mirage/ocaml-git";
   };
-}
+})

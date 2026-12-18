@@ -8,20 +8,20 @@
   rapidjson,
   libjack2,
   lv2,
-  libX11,
+  libx11,
   cairo,
   openssl,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "geonkick";
-  version = "3.5.0";
+  version = "3.9.1";
 
   src = fetchFromGitLab {
     owner = "Geonkick-Synthesizer";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-bqdqAr4NX5WZ6zp0Kq7GFHiy/JkBvDvzuZz7jxtru0Q=";
+    repo = "geonkick";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-hvkj2fUNqn2ZR0rt19pvd5H/HHh+9ZNfvbhjxGR1WNM=";
   };
 
   nativeBuildInputs = [
@@ -34,7 +34,7 @@ stdenv.mkDerivation rec {
     rapidjson
     libjack2
     lv2
-    libX11
+    libx11
     cairo
     openssl
   ];
@@ -45,12 +45,12 @@ stdenv.mkDerivation rec {
     "-DCMAKE_INSTALL_LIBDIR=lib"
   ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://gitlab.com/iurie-sw/geonkick";
     description = "Free software percussion synthesizer";
-    license = licenses.gpl3Plus;
-    platforms = platforms.linux;
-    maintainers = [ maintainers.magnetophon ];
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.linux;
+    maintainers = [ lib.maintainers.magnetophon ];
     mainProgram = "geonkick";
   };
-}
+})

@@ -3,7 +3,6 @@
   buildPythonPackage,
   fetchFromGitHub,
   python,
-  pythonOlder,
   setuptools,
   setuptools-scm,
 }:
@@ -13,11 +12,9 @@ buildPythonPackage rec {
   version = "1.3.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.7";
-
   src = fetchFromGitHub {
     owner = "plinss";
-    repo = "uri_template";
+    repo = "uri-template";
     tag = "v${version}";
     hash = "sha256-38HFFqM6yfpsPrhIpE639ePy/NbLqKw7gbnE3y8sL3w=";
   };
@@ -33,10 +30,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "uri_template" ];
 
-  meta = with lib; {
+  meta = {
     description = "Implementation of RFC 6570 URI Templates";
-    homepage = "https://github.com/plinss/uri_template/";
-    license = licenses.mit;
+    homepage = "https://github.com/plinss/uri-template/";
+    license = lib.licenses.mit;
     maintainers = [ ];
   };
 }

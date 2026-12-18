@@ -1,55 +1,46 @@
 {
   lib,
-  stdenv,
-  python3,
+  buildGoModule,
   fetchFromGitHub,
-  makeWrapper,
+  makeBinaryWrapper,
   medusa,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+buildGoModule (finalAttrs: {
   pname = "brutespray";
-  version = "1.8.1";
+  version = "2.7.10";
 
   src = fetchFromGitHub {
     owner = "x90skysn3k";
-    repo = pname;
-    rev = "${pname}-${version}";
-    sha256 = "sha256-O9HOsj0R6oHI7jjG4FBqbrSAQSVomgeD7tyPDNCNmIo=";
+    repo = "brutespray";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-IDaXddoepPbSxDT7JeoJed+4oIJQXfW9QTYJXEXr2ek=";
   };
 
-  postPatch = ''
-    substituteInPlace brutespray.py \
-      --replace "/usr/share/brutespray" "$out/share/brutespray"
-  '';
+  vendorHash = "sha256-KLeACZAHf/jyEXDg2jJtQuIG8J3o5PC0bQjuITY9n6c=";
 
-  dontBuild = true;
-  nativeBuildInputs = [
-    python3.pkgs.wrapPython
-    makeWrapper
-  ];
-  buildInputs = [ python3 ];
+  nativeBuildInputs = [ makeBinaryWrapper ];
 
-  installPhase = ''
-    install -Dm0755 brutespray.py $out/bin/brutespray
-    patchShebangs $out/bin
-    patchPythonScript $out/bin/brutespray
+  postInstall = ''
     wrapProgram $out/bin/brutespray \
       --prefix PATH : ${lib.makeBinPath [ medusa ]}
-
     mkdir -p $out/share/brutespray
-    cp -r wordlist/ $out/share/brutespray/wordlist
+    cp -r wordlist $out/share/brutespray/wordlist
   '';
 
-  meta = with lib; {
-    homepage = "https://github.com/x90skysn3k/brutespray";
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Tool to do brute-forcing from Nmap output";
-    mainProgram = "brutespray";
+    homepage = "https://github.com/x90skysn3k/brutespray";
     longDescription = ''
       This tool automatically attempts default credentials on found services
       directly from Nmap output.
     '';
-    license = licenses.mit;
-    maintainers = [ ];
+    changelog = "https://github.com/x90skysn3k/brutespray/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ kamadorueda ];
+    mainProgram = "brutespray";
   };
-}
+})

@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  fetchFromGitHub,
   nixosTests,
 
   # updater
@@ -13,19 +13,23 @@
   nix-update,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "mailcap";
   version = "2.1.54";
 
-  src = fetchurl {
-    url = "https://releases.pagure.org/mailcap/mailcap-${version}.tar.xz";
-    hash = "sha256-mkAyIC/A0rCFj0GxZzianP5SrCTsKC5kebkHZTGd4RM=";
+  src = fetchFromGitHub {
+    owner = "InfrastructureServices";
+    repo = "mailcap";
+    tag = "r${lib.replaceString "." "-" finalAttrs.version}";
+    hash = "sha256-tiyYiYKSB4UJRh+OZOvBDSF/VDyIIFA95H63qxFyc5g=";
   };
+
+  strictDeps = true;
 
   installPhase = ''
     runHook preInstall
 
-    substituteInPlace mailcap --replace "/usr/bin/" ""
+    substituteInPlace mailcap --replace-fail "/usr/bin/" ""
     sh generate-nginx-mimetypes.sh < mime.types > nginx-mime.types
 
     install -D -m0644 nginx-mime.types $out/etc/nginx/mime.types
@@ -45,7 +49,7 @@ stdenv.mkDerivation rec {
         nix-update
       ]
     }:$PATH
-    VERSION="$(git ls-remote --tags --sort="v:refname" https://pagure.io/mailcap.git | \
+    VERSION="$(git ls-remote --tags --sort="v:refname" https://github.com/InfrastructureServices/mailcap | \
       awk '{ print $2 }' | \
       grep "refs/tags/r" | \
       sed -E -e "s,refs/tags/r(.*)$,\1," -e "s/-/./g" | \
@@ -54,13 +58,15 @@ stdenv.mkDerivation rec {
     exec nix-update --version "$VERSION" "$@"
   '';
 
-  passthru.tests.nginx-mime = nixosTests.nginx-mime;
+  passthru.tests.nginx-mime = nixosTests.nginx.mainline.mime;
 
-  meta = with lib; {
+  __structuredAttrs = true;
+
+  meta = {
     description = "Helper application and MIME type associations for file types";
-    homepage = "https://pagure.io/mailcap";
-    license = licenses.mit;
-    maintainers = with maintainers; [ c0bw3b ];
-    platforms = platforms.all;
+    homepage = "https://github.com/InfrastructureServices/mailcap";
+    license = lib.licenses.mit;
+    maintainers = [ ];
+    platforms = lib.platforms.all;
   };
-}
+})

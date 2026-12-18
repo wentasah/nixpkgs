@@ -19,7 +19,7 @@ let
 
   rnnoise-nu = stdenv.mkDerivation {
     pname = "rnnoise-nu";
-    version = "unstable-07-10-2019";
+    version = "0-unstable-2018-10-08";
     src = speech-denoiser-src;
     sourceRoot = "${speech-denoiser-src.name}/rnnoise";
     nativeBuildInputs = [ autoreconfHook ];
@@ -34,7 +34,7 @@ let
 in
 stdenv.mkDerivation {
   pname = "speech-denoiser";
-  version = "unstable-07-10-2019";
+  version = "0-unstable-2018-10-08";
 
   src = speech-denoiser-src;
 
@@ -50,17 +50,21 @@ stdenv.mkDerivation {
 
   mesonFlags = [ "--prefix=${placeholder "out"}/lib/lv2" ];
 
+  # Install the generated manifest.ttl by reference; Meson >= 1.12 resolves the
+  # hardcoded 'build/manifest.ttl' string inside the build dir and fails.
   postPatch = ''
     substituteInPlace meson.build \
-      --replace "cc.find_library('rnnoise-nu',dirs: meson.current_source_dir() + '/rnnoise/.libs/',required : true)" "cc.find_library('rnnoise-nu', required : true)"
+      --replace-fail "cc.find_library('rnnoise-nu',dirs: meson.current_source_dir() + '/rnnoise/.libs/',required : true)" "cc.find_library('rnnoise-nu', required : true)" \
+      --replace-fail "configure_file(input" "manifest_ttl = configure_file(input" \
+      --replace-fail "'build/manifest.ttl'" "manifest_ttl"
   '';
 
-  meta = with lib; {
+  meta = {
     broken = (stdenv.hostPlatform.isLinux && stdenv.hostPlatform.isAarch64);
     description = "Speech denoise lv2 plugin based on RNNoise library";
     homepage = "https://github.com/lucianodato/speech-denoiser";
-    license = licenses.lgpl3;
-    maintainers = [ maintainers.magnetophon ];
-    platforms = platforms.linux;
+    license = lib.licenses.lgpl3;
+    maintainers = [ lib.maintainers.magnetophon ];
+    platforms = lib.platforms.linux;
   };
 }

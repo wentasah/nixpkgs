@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchurl,
+  pkg-config,
   lvm2,
   libuuid,
   gettext,
@@ -12,16 +13,17 @@
   python3,
   util-linux,
   check,
+  testers,
   enableStatic ? stdenv.hostPlatform.isStatic,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "parted";
-  version = "3.6";
+  version = "3.8";
 
   src = fetchurl {
-    url = "mirror://gnu/parted/parted-${version}.tar.xz";
-    sha256 = "sha256-O0Pb4zzKD5oYYB66tWt4UrEo7Bo986mzDM3l5zNZ5hI=";
+    url = "mirror://gnu/parted/parted-${finalAttrs.version}.tar.xz";
+    hash = "sha256-oreBH0ew3bH3sdCqRW98EnDacHCM4jHC/gVMcZnq+mM=";
   };
 
   outputs = [
@@ -35,28 +37,36 @@ stdenv.mkDerivation rec {
     patchShebangs tests
   '';
 
-  buildInputs =
-    [ libuuid ]
-    ++ lib.optional (readline != null) readline
-    ++ lib.optional (gettext != null) gettext
-    ++ lib.optional (lvm2 != null) lvm2;
+  buildInputs = [
+    libuuid
+    readline
+    gettext
+    lvm2
+  ];
 
-  configureFlags =
-    (if (readline != null) then [ "--with-readline" ] else [ "--without-readline" ])
-    ++ lib.optional (lvm2 == null) "--disable-device-mapper"
-    ++ lib.optional enableStatic "--enable-static";
+  strictDeps = true;
+  __structuredAttrs = true;
 
-  # Tests were previously failing due to Hydra running builds as uid 0.
-  # That should hopefully be fixed now.
+  nativeBuildInputs = [
+    pkg-config
+  ];
+  configureFlags = lib.optional enableStatic "--enable-static";
+
+  enableParallelBuilding = true;
+
   doCheck = !stdenv.hostPlatform.isMusl; # translation test
-  nativeCheckInputs = [
+  checkInputs = [
     check
+  ];
+  nativeCheckInputs = [
     dosfstools
     e2fsprogs
     perl
     python3
     util-linux
   ];
+
+  passthru.tests.pkg-config = testers.testMetaPkgConfig finalAttrs.finalPackage;
 
   meta = {
     description = "Create, destroy, resize, check, and copy partitions";
@@ -74,11 +84,15 @@ stdenv.mkDerivation rec {
     homepage = "https://www.gnu.org/software/parted/";
     license = lib.licenses.gpl3Plus;
 
-    maintainers = [
-      # Add your name here!
+    maintainers = with lib.maintainers; [
+      kybe236
+    ];
+    pkgConfigModules = [
+      "libparted"
+      "libparted-fs-resize"
     ];
 
     # GNU Parted requires libuuid, which is part of util-linux-ng.
     platforms = lib.platforms.linux;
   };
-}
+})

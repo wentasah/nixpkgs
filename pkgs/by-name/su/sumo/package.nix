@@ -1,88 +1,106 @@
 {
   lib,
-  bzip2,
-  cmake,
-  eigen,
+  stdenv,
   fetchFromGitHub,
+  cmake,
+  gettext,
+  git,
+  swig,
+
+  # build dependencies
+  arrow-cpp,
+  bzip2,
+  curl,
+  eigen,
   ffmpeg,
   fox_1_6,
   gdal,
-  git,
+  geos,
   gl2ps,
   gpp,
   gtest,
   jdk,
   libGL,
   libGLU,
-  libX11,
   libjpeg,
   libpng,
   libtiff,
+  libx11,
   libxcrypt,
+  libxcursor,
+  libxext,
+  libxft,
+  libxfixes,
+  libxrandr,
+  libxrender,
   openscenegraph,
   proj,
+  protobuf,
   python3,
   python3Packages,
-  stdenv,
-  swig,
   xercesc,
-  xorg,
   zlib,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "sumo";
-  version = "1.21.0";
+  version = "1.29.0";
 
   src = fetchFromGitHub {
-    owner = "eclipse";
+    owner = "eclipse-sumo";
     repo = "sumo";
-    rev = "v${lib.replaceStrings [ "." ] [ "_" ] version}";
-    hash = "sha256-VST3ZJuDQBWf+YoN0kPyLrlXWmJABubUFDsKEMxfxHY=";
+    tag = "v${lib.replaceStrings [ "." ] [ "_" ] finalAttrs.version}";
+    hash = "sha256-+6jC9DtumjNpjGdauR4CVVKD4SdcAaI3Nc3sNXB5oAM=";
     fetchSubmodules = true;
   };
 
+  strictDeps = true;
+
   nativeBuildInputs = [
     cmake
+    fox_1_6 # for fox-config
+    gettext
     git
+    python3
     swig
   ];
 
-  buildInputs =
-    [
-      bzip2
-      eigen
-      ffmpeg
-      fox_1_6
-      gdal
-      gl2ps
-      gpp
-      gtest
-      jdk
-      libGL
-      libGLU
-      libjpeg
-      libpng
-      libtiff
-      libxcrypt
-      openscenegraph
-      proj
-      python3Packages.setuptools
-      xercesc
-      zlib
-      python3
-    ]
-    ++ (with xorg; [
-      libX11
-      libXcursor
-      libXext
-      libXfixes
-      libXft
-      libXrandr
-      libXrender
-    ]);
+  buildInputs = [
+    arrow-cpp
+    bzip2
+    curl
+    eigen
+    ffmpeg
+    fox_1_6
+    gdal
+    geos
+    gl2ps
+    gpp
+    gtest
+    jdk
+    libGL
+    libGLU
+    libjpeg
+    libpng
+    libtiff
+    libx11
+    libxcrypt
+    libxcursor
+    libxext
+    libxfixes
+    libxft
+    libxrandr
+    libxrender
+    openscenegraph
+    proj
+    protobuf
+    python3
+    python3Packages.setuptools
+    xercesc
+    zlib
+  ];
 
-  meta = with lib; {
+  meta = {
     description = "SUMO traffic simulator";
     longDescription = ''
       Eclipse SUMO is an open source, highly
@@ -92,7 +110,7 @@ stdenv.mkDerivation rec {
       tools for scenario creation.
     '';
     homepage = "https://github.com/eclipse/sumo";
-    license = licenses.epl20;
-    maintainers = with maintainers; [ mtreca ];
+    license = lib.licenses.epl20;
+    teams = [ lib.teams.geospatial ];
   };
-}
+})

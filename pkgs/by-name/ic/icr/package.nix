@@ -1,7 +1,7 @@
 {
   lib,
   fetchFromGitHub,
-  crystal,
+  crystal_1_20,
   shards,
   makeWrapper,
   pkg-config,
@@ -12,7 +12,7 @@
   zlib,
 }:
 
-crystal.buildCrystalPackage rec {
+crystal_1_20.buildCrystalPackage rec {
   pname = "icr";
   version = "0.9.0";
 
@@ -45,18 +45,18 @@ crystal.buildCrystalPackage rec {
     wrapProgram $out/bin/icr \
       --prefix PATH : ${
         lib.makeBinPath [
-          crystal
+          crystal_1_20
           shards
           which
         ]
       }
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Interactive console for the Crystal programming language";
     mainProgram = "icr";
     homepage = "https://github.com/crystal-community/icr";
-    license = licenses.mit;
-    maintainers = with maintainers; [ peterhoeg ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ peterhoeg ];
   };
 }

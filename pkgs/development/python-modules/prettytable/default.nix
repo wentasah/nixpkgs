@@ -11,22 +11,20 @@
   wcwidth,
 
   # tests
-  coverage,
-  pytest-cov-stub,
   pytest-lazy-fixtures,
   pytestCheckHook,
 }:
 
 buildPythonPackage rec {
   pname = "prettytable";
-  version = "3.12.0";
+  version = "3.18.0";
   pyproject = true;
 
   src = fetchFromGitHub {
-    owner = "jazzband";
+    owner = "prettytable";
     repo = "prettytable";
     tag = version;
-    hash = "sha256-RoBPmnuAOtTET898Gdm1zzPIst26GdCY5nU1PyJ+Nro=";
+    hash = "sha256-Wx3mt6b+tg3yz0f6r9NVFduLKWr8GBXXJI99RBc1VO4=";
   };
 
   build-system = [
@@ -37,8 +35,6 @@ buildPythonPackage rec {
   dependencies = [ wcwidth ];
 
   nativeCheckInputs = [
-    coverage
-    pytest-cov-stub
     pytest-lazy-fixtures
     pytestCheckHook
   ];
@@ -47,8 +43,8 @@ buildPythonPackage rec {
 
   meta = {
     description = "Display tabular data in a visually appealing ASCII table format";
-    homepage = "https://github.com/jazzband/prettytable";
-    changelog = "https://github.com/jazzband/prettytable/releases/tag/${version}";
+    homepage = "https://github.com/prettytable/prettytable";
+    changelog = "https://github.com/prettytable/prettytable/releases/tag/${version}";
     license = lib.licenses.bsd3;
     maintainers = with lib.maintainers; [ GaetanLepage ];
   };

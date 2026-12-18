@@ -7,45 +7,44 @@
   crossplane-cli,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "crossplane-cli";
-  version = "1.18.2";
+  version = "2.5.1";
 
   src = fetchFromGitHub {
     owner = "crossplane";
-    repo = "crossplane";
-    rev = "v${version}";
-    hash = "sha256-G4Kve77BoQ/RphvggLHIVV+hhkjmTS3q1nQWnDhAjHA=";
+    repo = "cli";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-kdgFWGBiknkeMVyBdJyiGbgHN5YYe8hYM6C3HQTOOtc=";
   };
 
-  vendorHash = "sha256-yUaCmiY+qPUfUi2/+c9deSa2atPRWtZ03jHHQ2HmjTM=";
+  vendorHash = "sha256-gtTfHKB5I457Szm6IdF+8PT6v89GPjpKEkUQbCDtiyM=";
 
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/crossplane/crossplane/internal/version.version=v${version}"
+    "-X github.com/crossplane/crossplane-runtime/v2/pkg/version.version=v${finalAttrs.version}"
   ];
 
-  subPackages = [ "cmd/crank" ];
-
-  postInstall = ''
-    mv $out/bin/crank $out/bin/crossplane
-  '';
+  subPackages = [ "cmd/crossplane" ];
 
   passthru.tests.version = testers.testVersion {
     package = crossplane-cli;
-    command = "crossplane version || true";
-    version = "v${version}";
+    command = "crossplane version --client";
+    version = "v${finalAttrs.version}";
   };
 
   passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     homepage = "https://www.crossplane.io/";
-    changelog = "https://github.com/crossplane/crossplane/releases/tag/v${version}";
+    changelog = "https://github.com/crossplane/cli/releases/tag/v${finalAttrs.version}";
     description = "Utility to make using Crossplane easier";
     mainProgram = "crossplane";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ selfuryon ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [
+      selfuryon
+      LorenzBischof
+    ];
   };
-}
+})

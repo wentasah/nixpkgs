@@ -3,33 +3,34 @@
   buildPythonPackage,
   cherrypy,
   fetchFromGitHub,
-  flit-core,
   filelock,
-  mock,
   msgpack,
   pytestCheckHook,
-  pythonOlder,
   redis,
   requests,
+  uv-build,
 }:
 
 buildPythonPackage rec {
   pname = "cachecontrol";
-  version = "0.14.1";
+  version = "0.15.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   __darwinAllowLocalNetworking = true;
 
   src = fetchFromGitHub {
-    owner = "ionrock";
+    owner = "psf";
     repo = "cachecontrol";
     tag = "v${version}";
-    hash = "sha256-qeTq2NfMOmNtjBItLmjxlaxqqy/Uvb6JfBpCBRvRLh4=";
+    hash = "sha256-NT+XHQmRC0uDrwi3ia1SumcHjcLqxOvtvZOCnUjf1Tw=";
   };
 
-  build-system = [ flit-core ];
+  postPatch = ''
+    substituteInPlace pyproject.toml \
+      --replace-fail "uv_build>=0.9.6,<0.14.0" uv_build
+  '';
+
+  build-system = [ uv-build ];
 
   dependencies = [
     msgpack
@@ -43,19 +44,18 @@ buildPythonPackage rec {
 
   nativeCheckInputs = [
     cherrypy
-    mock
     pytestCheckHook
-    requests
-  ] ++ lib.flatten (builtins.attrValues optional-dependencies);
+  ]
+  ++ lib.concatAttrValues optional-dependencies;
 
   pythonImportsCheck = [ "cachecontrol" ];
 
-  meta = with lib; {
+  meta = {
     description = "Httplib2 caching for requests";
     mainProgram = "doesitcache";
-    homepage = "https://github.com/ionrock/cachecontrol";
-    changelog = "https://github.com/psf/cachecontrol/releases/tag/v${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ dotlambda ];
+    homepage = "https://github.com/psf/cachecontrol";
+    changelog = "https://github.com/psf/cachecontrol/releases/tag/${src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ dotlambda ];
   };
 }

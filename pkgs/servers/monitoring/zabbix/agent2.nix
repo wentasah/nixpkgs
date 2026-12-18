@@ -6,7 +6,7 @@
   pkg-config,
   libiconv,
   openssl,
-  pcre,
+  pcre2,
   zlib,
 }:
 
@@ -14,12 +14,13 @@ import ./versions.nix (
   {
     version,
     hash,
-    vendorHash ? throw "unsupported version ${version} for zabbix-agent2",
     ...
   }:
   buildGoModule {
     pname = "zabbix-agent2";
     inherit version;
+
+    __structuredAttrs = true;
 
     src = fetchurl {
       url = "https://cdn.zabbix.com/zabbix/sources/stable/${lib.versions.majorMinor version}/zabbix-${version}.tar.gz";
@@ -28,7 +29,7 @@ import ./versions.nix (
 
     modRoot = "src/go";
 
-    inherit vendorHash;
+    vendorHash = null;
 
     nativeBuildInputs = [
       autoreconfHook
@@ -37,7 +38,7 @@ import ./versions.nix (
     buildInputs = [
       libiconv
       openssl
-      pcre
+      pcre2
       zlib
     ];
 
@@ -57,7 +58,7 @@ import ./versions.nix (
         --enable-agent2 \
         --enable-ipv6 \
         --with-iconv \
-        --with-libpcre \
+        --with-libpcre2 \
         --with-openssl=${openssl.dev}
     '';
 
@@ -83,7 +84,10 @@ import ./versions.nix (
       homepage = "https://www.zabbix.com/";
       license =
         if (lib.versions.major version >= "7") then lib.licenses.agpl3Only else lib.licenses.gpl2Plus;
-      maintainers = with lib.maintainers; [ aanderse ];
+      maintainers = with lib.maintainers; [
+        aanderse
+        bstanderline
+      ];
       platforms = lib.platforms.unix;
     };
   }

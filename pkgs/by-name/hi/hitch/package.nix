@@ -8,13 +8,13 @@
   pkg-config,
   nixosTests,
 }:
-stdenv.mkDerivation rec {
-  version = "1.8.0";
+stdenv.mkDerivation (finalAttrs: {
+  version = "1.8.1";
   pname = "hitch";
 
   src = fetchurl {
-    url = "https://hitch-tls.org/source/${pname}-${version}.tar.gz";
-    sha256 = "sha256-38mUhLx//qJ6MWnoTWwheYjtpHsgirLlUk3Cpd0Vj04=";
+    url = "https://hitch-tls.org/source/hitch-${finalAttrs.version}.tar.gz";
+    sha256 = "sha256-1kMhL9cI2uI5EInlrSdBXrE03li17plnNIB44+ywEZY=";
   };
 
   nativeBuildInputs = [ pkg-config ];
@@ -32,12 +32,12 @@ stdenv.mkDerivation rec {
 
   passthru.tests.hitch = nixosTests.hitch;
 
-  meta = with lib; {
+  meta = {
     description = "Libev-based high performance SSL/TLS proxy by Varnish Software";
     homepage = "https://hitch-tls.org/";
-    license = licenses.bsd2;
-    maintainers = [ maintainers.jflanglois ];
-    platforms = platforms.linux;
+    license = lib.licenses.bsd2;
+    maintainers = [ lib.maintainers.jflanglois ];
+    platforms = lib.platforms.linux;
     mainProgram = "hitch";
   };
-}
+})

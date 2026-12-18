@@ -6,9 +6,9 @@
   cyclonedds,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cyclonedds-cxx";
-  version = "0.10.5";
+  version = "11.1.0";
 
   outputs = [
     "out"
@@ -18,21 +18,21 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "eclipse-cyclonedds";
     repo = "cyclonedds-cxx";
-    rev = version;
-    hash = "sha256-whFVEQec/Ca+dr6R7z9mMrNg315z3oIWchVT+vQ36So=";
+    tag = finalAttrs.version;
+    hash = "sha256-sTplnqRxVvui2YHcTMRjsbvKUxlPezyddS6AQWRbQi0=";
   };
 
   nativeBuildInputs = [ cmake ];
 
   buildInputs = [ cyclonedds ];
 
-  meta = with lib; {
+  meta = {
     description = "C++ binding for Eclipse Cyclone DDS";
     homepage = "https://cyclonedds.io/";
-    license = with licenses; [
+    license = with lib.licenses; [
       epl20
       asl20
     ];
-    maintainers = with maintainers; [ linbreux ];
+    maintainers = with lib.maintainers; [ linbreux ];
   };
-}
+})

@@ -1,13 +1,18 @@
 {
-  substituteAll,
+  lib,
+  replaceVarsWith,
   runtimeShell,
   installShellFiles,
 }:
-substituteAll {
+replaceVarsWith {
   name = "nixos-build-vms";
+
   src = ./nixos-build-vms.sh;
-  inherit runtimeShell;
-  buildVms = ./build-vms.nix;
+
+  replacements = {
+    inherit runtimeShell;
+    buildVms = "${./build-vms.nix}";
+  };
 
   dir = "bin";
   isExecutable = true;
@@ -18,5 +23,8 @@ substituteAll {
     installManPage ${./nixos-build-vms.8}
   '';
 
-  meta.mainProgram = "nixos-build-vms";
+  meta = {
+    mainProgram = "nixos-build-vms";
+    license = lib.licenses.mit;
+  };
 }

@@ -1,63 +1,69 @@
 {
   lib,
   stdenv,
-  fetchurl,
-  fetchpatch,
-  cmake,
-  makeWrapper,
+  fetchFromGitHub,
   boost,
+  cmake,
+  nix-update-script,
+  unar,
+  versionCheckHook,
   xz,
-  libiconv,
-  withGog ? false,
-  unar ? null,
+  withGog ? !stdenv.hostPlatform.isStatic,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "innoextract";
-  version = "1.9";
+  version = "1.13.0";
 
-  src = fetchurl {
-    url = "https://constexpr.org/innoextract/files/innoextract-${version}.tar.gz";
-    sha256 = "09l1z1nbl6ijqqwszdwch9mqr54qb7df0wp2sd77v17dq6gsci33";
-  };
-
-  patches = [
-    # Fix boost-1.86 build:
-    #   https://github.com/dscharrer/innoextract/pull/169
-    (fetchpatch {
-      name = "boost-1.86.patch";
-      url = "https://github.com/dscharrer/innoextract/commit/264c2fe6b84f90f6290c670e5f676660ec7b2387.patch";
-      hash = "sha256-QYwrqLXC7FE4oYi6G1erpX/RUUtS5zNBv7/fO7AdZQg=";
-    })
-  ];
-
-  buildInputs = [
-    xz
-    boost
-  ] ++ lib.optionals stdenv.hostPlatform.isDarwin [ libiconv ];
-
-  # Python is reported as missing during the build, however
-  # including Python does not change the output.
-
-  nativeBuildInputs = [
-    cmake
-    makeWrapper
-  ];
-
+  __structuredAttrs = true;
   strictDeps = true;
 
-  # we need unar to for multi-archive extraction
-  postFixup = lib.optionalString withGog ''
-    wrapProgram $out/bin/innoextract \
-      --prefix PATH : ${lib.makeBinPath [ unar ]}
+  src = fetchFromGitHub {
+    owner = "crazy-max";
+    repo = "innoextract";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-5o+91k4ltjN7aFhdn/JL/bwEg20PZZsgTJqqRK91oWE=";
+  };
+
+  postPatch = ''
+    substituteInPlace VERSION \
+      --replace-fail "innoextract dev" "innoextract ${finalAttrs.version}"
+  ''
+  + lib.optionalString withGog ''
+    substituteInPlace src/cli/gog.cpp \
+      --replace-fail 'args.push_back("unar");' 'args.push_back("${lib.getExe' unar "unar"}");' \
+      --replace-fail 'args.push_back("lsar");' 'args.push_back("${lib.getExe' unar "lsar"}");'
   '';
 
-  meta = with lib; {
+  nativeBuildInputs = [ cmake ];
+
+  buildInputs = [
+    boost
+    xz
+  ];
+
+  cmakeFlags = [
+    (lib.cmakeBool "BUILD_DECRYPTION" true)
+    (lib.cmakeBool "BUILD_TESTS" finalAttrs.finalPackage.doCheck)
+    (lib.cmakeBool "USE_LZMA" true)
+    (lib.cmakeBool "STRICT_USE" true)
+    (lib.cmakeFeature "USE_LD" "default")
+    (lib.cmakeFeature "WITH_CONV" "iconv")
+  ];
+
+  doCheck = true;
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Tool to unpack installers created by Inno Setup";
-    homepage = "https://constexpr.org/innoextract/";
-    license = licenses.zlib;
-    maintainers = with maintainers; [ abbradar ];
-    platforms = platforms.unix;
+    homepage = "https://github.com/crazy-max/innoextract";
+    changelog = "https://github.com/crazy-max/innoextract/blob/${finalAttrs.src.tag}/CHANGELOG";
+    license = lib.licenses.zlib;
+    maintainers = with lib.maintainers; [ keenanweaver ];
+    platforms = lib.platforms.unix;
     mainProgram = "innoextract";
   };
-}
+})

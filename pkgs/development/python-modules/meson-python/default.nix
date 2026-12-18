@@ -1,46 +1,73 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
+
+  # build-system, dependencies
   meson,
   ninja,
   pyproject-metadata,
-  tomli,
-  typing-extensions,
-  pythonOlder,
+
+  # tests
+  cmake,
+  cython,
+  gitMinimal,
+  pytestCheckHook,
+  pytest-mock,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "meson-python";
-  version = "0.16.0";
-  format = "pyproject";
+  version = "0.22.1";
+  pyproject = true;
 
-  src = fetchPypi {
-    inherit version;
-    pname = "meson_python";
-    hash = "sha256-kGjBfjbInWx/9wn/+yqKmSXozQsCYpco5c6vLsUFy18=";
+  src = fetchFromGitHub {
+    owner = "mesonbuild";
+    repo = "meson-python";
+    tag = finalAttrs.version;
+    hash = "sha256-m3CRK1CGuH62/jRCXqUEHSTs1RuogXWnWjutjmz5uF8=";
   };
 
-  nativeBuildInputs = [
+  build-system = [
     meson
     ninja
     pyproject-metadata
-    tomli
-  ] ++ lib.optionals (pythonOlder "3.10") [ typing-extensions ];
+  ];
 
-  propagatedBuildInputs = [
+  dependencies = [
     meson
     ninja
     pyproject-metadata
-    tomli
-  ] ++ lib.optionals (pythonOlder "3.10") [ typing-extensions ];
+  ];
+
+  nativeCheckInputs = [
+    cmake
+    cython
+    gitMinimal
+    pytestCheckHook
+    pytest-mock
+  ];
+
+  dontUseCmakeConfigure = true;
+
+  # For the ld-wrapper to work, we need to use pure rpaths.
+  # Ones under $out will do (even though there's no native library in it)
+  preCheck = ''
+    substituteInPlace tests/test_wheel.py \
+      --replace-fail /usr/lib/test-ldflags "$out/lib/test-ldflags" \
+      --replace-fail /usr/local/lib "$out/lib"
+    substituteInPlace tests/packages/purelib-and-platlib/meson.build \
+      --replace-fail /usr/local/lib "$out/lib"
+  '';
+
   setupHooks = [ ./add-build-flags.sh ];
 
   meta = {
-    changelog = "https://github.com/mesonbuild/meson-python/blob/${version}/CHANGELOG.rst";
+    changelog = "https://github.com/mesonbuild/meson-python/blob/${finalAttrs.version}/CHANGELOG.rst";
     description = "Meson Python build backend (PEP 517)";
     homepage = "https://github.com/mesonbuild/meson-python";
-    license = [ lib.licenses.mit ];
+    license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ doronbehar ];
+    teams = [ lib.teams.python ];
   };
-}
+})

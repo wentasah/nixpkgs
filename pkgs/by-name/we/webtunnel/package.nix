@@ -3,26 +3,28 @@
   buildGoModule,
   fetchFromGitLab,
 }:
-buildGoModule {
+
+buildGoModule (finalAttrs: {
   pname = "webtunnel";
-  version = "0-unstable-2024-07-06"; # package is not versioned upstream
+  version = "0.0.7";
+
+  __structuredAttrs = true;
+
   src = fetchFromGitLab {
     domain = "gitlab.torproject.org";
     group = "tpo";
     owner = "anti-censorship/pluggable-transports";
     repo = "webtunnel";
-    rev = "e64b1b3562f3ab50d06141ecd513a21ec74fe8c6";
-    hash = "sha256-25ZtoCe1bcN6VrSzMfwzT8xSO3xw2qzE4Me3Gi4GbVs=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-m++vVtUGwkprCMwEeRgHSww4rXGfozv62x9uZQ9pDWo=";
   };
 
-  vendorHash = "sha256-3AAPySLAoMimXUOiy8Ctl+ghG5q+3dWRNGXHpl9nfG0=";
+  vendorHash = "sha256-mVvs1p63tQG7+s/5Hg4tcpCmNo/B8U5ArKqeuec5Mc4=";
 
   meta = {
     description = "Pluggable Transport based on HTTP Upgrade(HTTPT)";
     homepage = "https://community.torproject.org/relay/setup/webtunnel/";
     maintainers = [ lib.maintainers.gbtb ];
     license = lib.licenses.mit;
-    platforms = lib.platforms.linux;
   };
-
-}
+})

@@ -4,24 +4,26 @@
   fetchFromGitHub,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "thokr";
-  version = "0.4.1";
+  version = "0.7.0";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
-    owner = "thatvegandev";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "0aryfx9qlnjdq3iq2d823c82fhkafvibmbz58g48b8ah5x5fv3ir";
+    owner = "jrnxf";
+    repo = "thokr";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-ouirz8ogB15iDY3O1KpRo8HA1p/OQsT9UvZjfq2Soc0=";
   };
 
-  cargoHash = "sha256-gEpmXyLmw6bX3enA3gNVtXNMlkQl6J/8AwJQSY0RtFw=";
+  cargoHash = "sha256-23e/YGz/If3zWnp925Ys3dnGYHJBQfdWKTbzCjVJa4E=";
 
-  meta = with lib; {
+  meta = {
     description = "Typing tui with visualized results and historical logging";
-    homepage = "https://github.com/thatvegandev/thokr";
-    license = licenses.mit;
-    maintainers = with maintainers; [ figsoda ];
+    homepage = "https://github.com/jrnxf/thokr";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ aiyion ];
     mainProgram = "thokr";
   };
-}
+})

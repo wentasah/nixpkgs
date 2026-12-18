@@ -9,22 +9,20 @@
 let
   format = "wheel";
   pyShortVersion = "cp" + builtins.replaceStrings [ "." ] [ "" ] python.pythonVersion;
-  platforms = rec {
-    aarch64-darwin = "macosx_10_9_universal2";
-    aarch64-linux = "manylinux2014_aarch64.manylinux_2_17_aarch64";
-    x86_64-darwin = aarch64-darwin;
+  platforms = {
+    aarch64-darwin =
+      if pyShortVersion == "cp314" then "macosx_10_15_universal2" else "macosx_10_13_universal2";
+    aarch64-linux = "manylinux_2_26_aarch64";
     x86_64-linux = "manylinux2014_x86_64.manylinux_2_17_x86_64";
   };
   platform = platforms.${stdenv.system} or (throw "Unsupported system: ${stdenv.system}");
-  hashes = rec {
-    cp311-aarch64-darwin = "sha256-KRC3fY7KUVCfI4u+TQQjgqLLIEunkzgIZxiuTol2/50=";
-    cp311-aarch64-linux = "sha256-/DiS49iND4oB2nXxL3QCPTmO9Zmp4a3WbtdjE3M+MPs=";
-    cp311-x86_64-darwin = cp311-aarch64-darwin;
-    cp311-x86_64-linux = "sha256-oI+0Kl58sCzbmTwTgci4xaO67tyt1W5yiNhFile4FEI=";
-    cp312-aarch64-darwin = "sha256-tcNcuYGmFScBaFUyTgVMrkc0lnhdtX8Ggr1W1YSpbu4=";
-    cp312-aarch64-linux = "sha256-+Ch951NcO5yX9KqHFpadcDAqlyvQnp07b71yZsoOq3I=";
-    cp312-x86_64-darwin = cp312-aarch64-darwin;
-    cp312-x86_64-linux = "sha256-kLukle+yXP9aOCYViv974pY30ugKzMOompjLhjCFYQY=";
+  hashes = {
+    cp313-aarch64-darwin = "sha256-whVkGjTXzm6X9ubXGM6LueOO7KtY69nNDht49YlaqKE=";
+    cp313-aarch64-linux = "sha256-rLg1wHTrpH85ouDfs6APrpQhp0/OPTvuR30cq5MrjA0=";
+    cp313-x86_64-linux = "sha256-Yv8FPesZUU5SFl8nAkG7OiLK6/3OczxfjUUwbUE0RJc=";
+    cp314-aarch64-darwin = "sha256-cpsqiNmb09LftXkjaNFte8C9BDupI/jroZtGafJa8jU=";
+    cp314-aarch64-linux = "sha256-C5WVZbD0lLmyyzuAhYEKWI4u7aZnqtlkdqWCmhGrMgI=";
+    cp314-x86_64-linux = "sha256-pFRA5L+5Rhxg0vDWI0d+TxjQOrdG/ie0dvmjdAMVIgw=";
   };
   hash =
     hashes."${pyShortVersion}-${stdenv.system}"
@@ -32,7 +30,7 @@ let
 in
 buildPythonPackage rec {
   pname = "gurobipy";
-  version = "12.0.0";
+  version = "14.0.0";
   inherit format;
 
   src = fetchPypi {

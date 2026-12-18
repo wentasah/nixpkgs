@@ -1,7 +1,7 @@
 {
-  "branch": "v0.46.2-b",
-  "commit_hash": "0bd541f2fd902dbfa04c3ea2ccf679395e316887",
-  "commit_message": "version: bump to 0.46.2",
-  "date": "2024-12-19",
-  "tag": "v0.46.2"
+  "branch": "v0.57.2-b",
+  "commit_hash": "11cbc6c577b84ffb1edf4df3fc5b6128c3ae6947",
+  "commit_message": "VERSION: bump to 0.57.2",
+  "date": "2026-11-09",
+  "tag": "v0.57.2"
 }

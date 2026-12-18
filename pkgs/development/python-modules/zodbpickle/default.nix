@@ -1,34 +1,31 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchPypi,
   setuptools,
   pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "zodbpickle";
-  version = "4.1.1";
+  version = "4.6";
   pyproject = true;
 
-  disabled = pythonOlder "3.8";
-
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-38DJFe8Umd0GA5cPXBECxr1+t7asRkNLKabYQL8Cckg=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-9mt+3Ck8P3He3Z+RgclszstYNWD1Ey3g+/0HJ7n26qE=";
   };
-
-  postPatch = ''
-    substituteInPlace pyproject.toml \
-      --replace "setuptools<74" "setuptools"
-  '';
 
   build-system = [ setuptools ];
 
   pythonImportsCheck = [ "zodbpickle" ];
 
   nativeCheckInputs = [ pytestCheckHook ];
+
+  preCheck = ''
+    mv src/zodbpickle/tests ./.
+    rm -rf src
+  '';
 
   # fails..
   disabledTests = [
@@ -38,11 +35,14 @@ buildPythonPackage rec {
     "test_loads"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Fork of Python's pickle module to work with ZODB";
     homepage = "https://github.com/zopefoundation/zodbpickle";
-    changelog = "https://github.com/zopefoundation/zodbpickle/blob/${version}/CHANGES.rst";
-    license = licenses.asl20;
+    changelog = "https://github.com/zopefoundation/zodbpickle/blob/${finalAttrs.version}/CHANGES.rst";
+    license = with lib.licenses; [
+      psfl
+      zpl21
+    ];
     maintainers = [ ];
   };
-}
+})

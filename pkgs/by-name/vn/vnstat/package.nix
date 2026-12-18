@@ -7,35 +7,49 @@
   ncurses,
   sqlite,
   check,
+  nixosTests,
+
+  withImageOutput ? true,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "vnstat";
-  version = "2.12";
+  version = "2.14";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitHub {
     owner = "vergoh";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-JwVYhmCscEdbwNGa+aKdOt8cIclpvjl4tmWFU3zhcwc=";
+    repo = "vnstat";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-HHu3s+dfNpdMgJpX2afTSfamNVNOyL+jJgdLXkfC5cQ=";
   };
 
+  strictDeps = true;
+
   postPatch = ''
-    substituteInPlace src/cfg.c --replace /usr/local $out
+    substituteInPlace src/cfg.c --replace-fail /usr/local $out
   '';
 
   nativeBuildInputs = [ pkg-config ];
-  buildInputs = [
-    gd
-    ncurses
-    sqlite
+
+  configureFlags = [
+    (lib.enableFeature withImageOutput "image-output")
   ];
 
-  nativeCheckInputs = [ check ];
+  buildInputs = [
+    ncurses
+    sqlite
+  ]
+  ++ lib.optional withImageOutput gd;
+
+  checkInputs = [ check ];
 
   doCheck = true;
 
-  meta = with lib; {
+  passthru.tests = { inherit (nixosTests) vnstat; };
+
+  meta = {
     description = "Console-based network statistics utility for Linux";
     longDescription = ''
       vnStat is a console-based network traffic monitor for Linux and BSD that
@@ -44,9 +58,11 @@ stdenv.mkDerivation rec {
       This means that vnStat won't actually be sniffing any traffic and also
       ensures light use of system resources.
     '';
+    mainProgram = "vnstat";
     homepage = "https://humdi.net/vnstat/";
-    license = licenses.gpl2Plus;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ evils ];
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [ choco98 ];
+    platforms = lib.platforms.linux;
+    sourceProvenance = with lib.sourceTypes; [ fromSource ];
   };
-}
+})

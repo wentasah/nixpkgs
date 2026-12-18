@@ -27,10 +27,33 @@ lib.makeOverridable (
         stdenvLibcMinimal
       else
         stdenv;
+
+    machineMap = {
+      aarch64 = "arm64";
+      armv7l = "armv7";
+      i486 = "i386";
+      i586 = "i386";
+      i686 = "i386";
+      x86_64 = "amd64";
+      riscv64 = "riscv64";
+    };
+
+    archMap = {
+      aarch64 = "aarch64";
+      armv7l = "arm";
+      i486 = "i386";
+      i586 = "i386";
+      i686 = "i386";
+      x86_64 = "amd64";
+      riscv64 = "riscv64";
+    };
+
   in
   stdenv'.mkDerivation (
     rec {
       pname = "${attrs.pname or (baseNameOf attrs.path)}-openbsd";
+      # Updated with OpenBSD
+      # nixpkgs-update: no auto update
       version = "0";
       src = runCommand "${pname}-filtered-src" { nativeBuildInputs = [ rsync ]; } ''
         for p in ${lib.concatStringsSep " " ([ attrs.path ] ++ attrs.extraPaths or [ ])}; do
@@ -53,46 +76,49 @@ lib.makeOverridable (
         install
         tsort
         lorder
-      ] ++ (attrs.extraNativeBuildInputs or [ ]);
+      ]
+      ++ (attrs.extraNativeBuildInputs or [ ]);
 
-      HOST_SH = stdenv'.shell;
+      env = rec {
+        HOST_SH = stdenv'.shell;
 
-      MACHINE_ARCH =
-        {
-          # amd64 not x86_64 for this on unlike NetBSD
-          x86_64 = "amd64";
-          aarch64 = "arm64";
-          i486 = "i386";
-          i586 = "i386";
-          i686 = "i386";
-        }
-        .${stdenv'.hostPlatform.parsed.cpu.name} or stdenv'.hostPlatform.parsed.cpu.name;
+        MACHINE = machineMap.${stdenv'.hostPlatform.parsed.cpu.name};
+        MACHINE_ARCH = archMap.${stdenv'.hostPlatform.parsed.cpu.name};
+        MACHINE_CPU = MACHINE_ARCH;
 
-      MACHINE = MACHINE_ARCH;
-
-      MACHINE_CPU = MACHINE_ARCH;
-
-      MACHINE_CPUARCH = MACHINE_ARCH;
+        TARGET_MACHINE_ARCH = archMap.${stdenv'.targetPlatform.parsed.cpu.name};
+        TARGET_MACHINE_CPU = TARGET_MACHINE_ARCH;
+      }
+      // lib.optionalAttrs stdenv'.hasCC {
+        # TODO should CC wrapper set this?
+        CPP = "${stdenv'.cc.targetPrefix}cpp";
+      }
+      // lib.optionalAttrs stdenv'.hostPlatform.isStatic { NOLIBSHARED = true; }
+      // (attrs.env or { });
 
       COMPONENT_PATH = attrs.path or null;
 
+      __structuredAttrs = true;
       strictDeps = true;
 
-      meta = with lib; {
-        maintainers = with maintainers; [ ericson2314 ];
-        platforms = platforms.openbsd;
-        license = licenses.bsd2;
-      };
-    }
-    // lib.optionalAttrs stdenv'.hasCC {
-      # TODO should CC wrapper set this?
-      CPP = "${stdenv'.cc.targetPrefix}cpp";
+      meta = {
+        maintainers = with lib.maintainers; [
+          ericson2314
+          iamanaws
+        ];
+        platforms = lib.platforms.openbsd;
+        license = lib.licenses.bsd2;
+      }
+      // attrs.meta or { };
     }
     // lib.optionalAttrs (attrs.headersOnly or false) {
       installPhase = "includesPhase";
       dontBuild = true;
     }
-    // lib.optionalAttrs stdenv'.hostPlatform.isStatic { NOLIBSHARED = true; }
-    // (builtins.removeAttrs attrs [ "extraNativeBuildInputs" ])
+    // (removeAttrs attrs [
+      "env"
+      "extraNativeBuildInputs"
+      "meta"
+    ])
   )
 )

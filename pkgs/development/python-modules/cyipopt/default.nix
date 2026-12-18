@@ -7,19 +7,20 @@
   numpy,
   pkg-config,
   pytestCheckHook,
+  python,
   setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "cyipopt";
-  version = "1.5.0";
+  version = "1.8.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "mechmotum";
     repo = "cyipopt";
-    tag = "v${version}";
-    hash = "sha256-ddiSCVzywlCeeVbRJg2wxKIlAVlZw9Js95IbEDqhh5Q=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-gxkOD9uKC4I+qrTxULxD/kBe8NXtIBn/OW3VQM7DKYU=";
   };
 
   nativeBuildInputs = [ pkg-config ];
@@ -38,11 +39,16 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "cyipopt" ];
 
+  # fix ModuleNotFoundError: No module named 'cyipopt.ipopt_wrapper'
+  preInstallCheck = ''
+    cp $out/${python.sitePackages}/cyipopt/ipopt_wrapper* cyipopt/
+  '';
+
   meta = {
-    description = "Cython interface for the interior point optimzer IPOPT";
+    description = "Cython interface for the interior point optimizer IPOPT";
     homepage = "https://github.com/mechmotum/cyipopt";
-    changelog = "https://github.com/mechmotum/cyipopt/blob/${src.rev}/CHANGELOG.rst";
+    changelog = "https://github.com/mechmotum/cyipopt/blob/${finalAttrs.src.tag}/CHANGELOG.rst";
     license = lib.licenses.epl20;
     maintainers = with lib.maintainers; [ nim65s ];
   };
-}
+})

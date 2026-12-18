@@ -1,751 +1,763 @@
-{ pkgs
-, linuxKernel
-, config
-, buildPackages
-, callPackage
-, makeOverridable
-, recurseIntoAttrs
-, dontRecurseIntoAttrs
-, stdenv
-, stdenvNoCC
-, newScope
-, lib
-, fetchurl
-, gcc10Stdenv
+{
+  pkgs,
+  linuxKernel,
+  kernelPackagesExtensions,
+  config,
+  buildPackages,
+  callPackage,
+  stdenv,
+  stdenvNoCC,
+  newScope,
+  lib,
+  fetchurl,
 }:
 
 # When adding a kernel:
-  # - Update packageAliases.linux_latest to the latest version
-  # - Update the rev in ../os-specific/linux/kernel/linux-libre.nix to the latest one.
-  # - Update linux_latest_hardened when the patches become available
-
-with linuxKernel;
+# - Update packageAliases.linux_latest to the latest version
 
 let
-  deblobKernel = kernel: callPackage ../os-specific/linux/kernel/linux-libre.nix {
-    linux = kernel;
-  };
-
-  markBroken = drv: drv.overrideAttrs ({ meta ? {}, ... }: {
-    meta = meta // { broken = true; };
-  });
-
-  # Hardened Linux
-  hardenedKernelFor = kernel': overrides:
-    let
-      kernel = kernel'.override overrides;
-      version = kernelPatches.hardened.${kernel.meta.branch}.version;
-      major = lib.versions.major version;
-      sha256 = kernelPatches.hardened.${kernel.meta.branch}.sha256;
-      modDirVersion' = builtins.replaceStrings [ kernel.version ] [ version ] kernel.modDirVersion;
-    in kernel.override {
-      structuredExtraConfig = import ../os-specific/linux/kernel/hardened/config.nix {
-        inherit stdenv lib version;
-      };
-      argsOverride = {
-        inherit version;
-        pname = "linux-hardened";
-        modDirVersion = modDirVersion' + kernelPatches.hardened.${kernel.meta.branch}.extra;
-        src = fetchurl {
-          url = "mirror://kernel/linux/kernel/v${major}.x/linux-${version}.tar.xz";
-          inherit sha256;
-        };
-        extraMeta = {
-          broken = kernel.meta.broken;
-        };
-      };
-      kernelPatches = kernel.kernelPatches ++ [
-        kernelPatches.hardened.${kernel.meta.branch}
-      ];
-      isHardened = true;
-  };
-in {
+  inherit (lib) recurseIntoAttrs dontRecurseIntoAttrs;
+  inherit (linuxKernel)
+    kernels
+    kernelPatches
+    manualConfig
+    packages
+    packagesFor
+    packageAliases
+    vanillaPackages
+    ;
+in
+{
   kernelPatches = callPackage ../os-specific/linux/kernel/patches.nix { };
 
-  kernels = recurseIntoAttrs (lib.makeExtensible (self: with self;
-    let callPackage = newScope self; in {
+  kernels = recurseIntoAttrs (
+    lib.makeExtensible (
+      self:
+      with self;
+      let
+        callPackage = newScope self;
+      in
+      {
 
-    # NOTE: PLEASE DO NOT ADD NEW DOWNSTREAM KERNELS TO NIXPKGS.
-    # New vendor kernels should go to nixos-hardware instead.
-    # e.g. https://github.com/NixOS/nixos-hardware/tree/master/microsoft/surface/kernel
+        # NOTE: PLEASE DO NOT ADD NEW DOWNSTREAM KERNELS TO NIXPKGS.
+        # New vendor kernels should go to nixos-hardware instead.
+        # e.g. https://github.com/NixOS/nixos-hardware/tree/master/microsoft/surface/kernel
 
-    linux_rpi1 = callPackage ../os-specific/linux/kernel/linux-rpi.nix {
-      kernelPatches = with kernelPatches; [
-        bridge_stp_helper
-        request_key_helper
-      ];
-      rpiVersion = 1;
-    };
+        linux_6_1 = callPackage ../os-specific/linux/kernel/mainline.nix {
+          branch = "6.1";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+            kernelPatches.libbpf_C23_compat
+          ];
+        };
 
-    linux_rpi2 = callPackage ../os-specific/linux/kernel/linux-rpi.nix {
-      kernelPatches = with kernelPatches; [
-        bridge_stp_helper
-        request_key_helper
-      ];
-      rpiVersion = 2;
-    };
+        linux_6_6 = callPackage ../os-specific/linux/kernel/mainline.nix {
+          branch = "6.6";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
 
-    linux_rpi3 = callPackage ../os-specific/linux/kernel/linux-rpi.nix {
-      kernelPatches = with kernelPatches; [
-        bridge_stp_helper
-        request_key_helper
-      ];
-      rpiVersion = 3;
-    };
+        linux_6_12 = callPackage ../os-specific/linux/kernel/mainline.nix {
+          branch = "6.12";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
 
-    linux_rpi4 = callPackage ../os-specific/linux/kernel/linux-rpi.nix {
-      kernelPatches = with kernelPatches; [
-        bridge_stp_helper
-        request_key_helper
-      ];
-      rpiVersion = 4;
-    };
+        linux_6_18 = callPackage ../os-specific/linux/kernel/mainline.nix {
+          branch = "6.18";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
 
-    linux_5_4 = callPackage ../os-specific/linux/kernel/mainline.nix {
-      branch = "5.4";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-        kernelPatches.rtl8761b_support
-      ];
-    };
+        linux_7_3 = callPackage ../os-specific/linux/kernel/mainline.nix {
+          branch = "7.3";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
 
-    linux_rt_5_4 = callPackage ../os-specific/linux/kernel/linux-rt-5.4.nix {
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
+        linux_testing =
+          let
+            testing = callPackage ../os-specific/linux/kernel/mainline.nix {
+              # A special branch that tracks the kernel under the release process
+              # i.e. which has at least a public rc1 and is not released yet.
+              branch = "testing";
+              kernelPatches = [
+                kernelPatches.bridge_stp_helper
+                kernelPatches.request_key_helper
+              ];
+            };
+            latest = packageAliases.linux_latest.kernel;
+          in
+          if latest.kernelAtLeast testing.baseVersion then latest else testing;
 
-    linux_5_10 = callPackage ../os-specific/linux/kernel/mainline.nix {
-      branch = "5.10";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
+        linux_default = packageAliases.linux_default.kernel;
 
-    linux_rt_5_10 = callPackage ../os-specific/linux/kernel/linux-rt-5.10.nix {
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-        kernelPatches.export-rt-sched-migrate
-      ];
-    };
+        linux_latest = packageAliases.linux_latest.kernel;
 
-    linux_5_15 = callPackage ../os-specific/linux/kernel/mainline.nix {
-      branch = "5.15";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
+        linux_zen = callPackage ../os-specific/linux/kernel/zen-kernels.nix {
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
 
-    linux_rt_5_15 = callPackage ../os-specific/linux/kernel/linux-rt-5.15.nix {
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-        kernelPatches.export-rt-sched-migrate
-      ];
-    };
+        # This contains the variants of the XanMod kernel
+        xanmodKernels = callPackage ../os-specific/linux/kernel/xanmod-kernels.nix;
 
-    linux_6_1 = callPackage ../os-specific/linux/kernel/mainline.nix {
-      branch = "6.1";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
+        linux_xanmod = xanmodKernels {
+          variant = "lts";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
+        linux_xanmod_stable = xanmodKernels {
+          variant = "main";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
+        linux_xanmod_latest = xanmodKernels {
+          variant = "main";
+          kernelPatches = [
+            kernelPatches.bridge_stp_helper
+            kernelPatches.request_key_helper
+          ];
+        };
+      }
+      // lib.optionalAttrs config.allowAliases {
+        linux_lqx = throw "linux_lqx has been removed due to lack of maintenance";
+        linux_libre = throw "linux_libre has been removed due to lack of maintenance";
+        linux_latest_libre = throw "linux_latest_libre has been removed due to lack of maintenance";
 
-    linux_rt_6_1 = callPackage ../os-specific/linux/kernel/linux-rt-6.1.nix {
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-        kernelPatches.export-rt-sched-migrate
-      ];
-    };
+        linux_4_19 = throw "linux 4.19 was removed because it will reach its end of life within 24.11";
+        linux_5_4 = throw "linux 5.4 was removed because it will reach its end of life within 25.11";
+        linux_5_10 = throw "linux 5.10 was removed because it will reach its end of life within 26.11";
+        linux_5_15 = throw "linux 5.15 was removed because it will reach its end of life within 26.11";
+        linux_6_9 = throw "linux 6.9 was removed because it has reached its end of life upstream";
+        linux_6_10 = throw "linux 6.10 was removed because it has reached its end of life upstream";
+        linux_6_11 = throw "linux 6.11 was removed because it has reached its end of life upstream";
+        linux_6_13 = throw "linux 6.13 was removed because it has reached its end of life upstream";
+        linux_6_14 = throw "linux 6.14 was removed because it has reached its end of life upstream";
+        linux_6_15 = throw "linux 6.15 was removed because it has reached its end of life upstream";
+        linux_6_16 = throw "linux 6.16 was removed because it has reached its end of life upstream";
+        linux_6_17 = throw "linux 6.17 was removed because it has reached its end of life upstream";
+        linux_6_19 = throw "linux 6.19 was removed because it has reached its end of life upstream";
+        linux_7_0 = throw "linux 7.0 was removed because it has reached its end of life upstream";
+        linux_7_1 = throw "linux 7.1 was removed because it has reached its end of life upstream";
+        linux_7_2 = throw "linux 7.2 was removed because it has reached its end of life upstream";
 
-    linux_6_6 = callPackage ../os-specific/linux/kernel/mainline.nix {
-      branch = "6.6";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
+        linux_5_10_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
+        linux_5_15_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
+        linux_6_1_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
+        linux_6_6_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
 
-    linux_rt_6_6 = callPackage ../os-specific/linux/kernel/linux-rt-6.6.nix {
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-        kernelPatches.export-rt-sched-migrate
-      ];
-    };
+        linux_4_19_hardened = throw "linux 4.19 was removed because it will reach its end of life within 24.11";
+        linux_5_4_hardened = throw "linux_5_4_hardened was removed because it was broken";
+        linux_6_9_hardened = throw "linux 6.9 was removed because it has reached its end of life upstream";
+        linux_6_10_hardened = throw "linux 6.10 was removed because it has reached its end of life upstream";
+        linux_6_11_hardened = throw "linux 6.11 was removed because it has reached its end of life upstream";
+        linux_6_12_hardened = throw "linux_6_12_hardened has been removed due to lack of maintenance";
+        linux_6_13_hardened = throw "linux 6.13 was removed because it has reached its end of life upstream";
+        linux_6_14_hardened = throw "linux 6.14 was removed because it has reached its end of life upstream";
+        linux_6_15_hardened = throw "linux 6.15 was removed because it has reached its end of life upstream";
+        linux_hardened = throw "linux_hardened has been removed due to lack of maintenance";
 
-    linux_6_11 = callPackage ../os-specific/linux/kernel/mainline.nix {
-      branch = "6.11";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
+        linux_rt_5_4 = throw "linux_rt 5.4 has been removed because it will reach its end of life within 25.11";
+        linux_rt_5_10 = throw "linux_rt_5_10 has been removed due to lack of maintenance";
+        linux_rt_5_15 = throw "linux_rt_5_15 has been removed due to lack of maintenance";
+        linux_rt_6_1 = throw "linux_rt_6_1 has been removed due to lack of maintenance";
+        linux_rt_6_6 = throw "linux_rt_6_6 has been removed due to lack of maintenance";
 
-    linux_6_12 = callPackage ../os-specific/linux/kernel/mainline.nix {
-      branch = "6.12";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
+        linux_ham = throw "linux_ham has been removed in favour of the standard kernel packages";
 
-    linux_testing = let
-      testing = callPackage ../os-specific/linux/kernel/mainline.nix {
-        # A special branch that tracks the kernel under the release process
-        # i.e. which has at least a public rc1 and is not released yet.
-        branch = "testing";
-        kernelPatches = [
-          kernelPatches.bridge_stp_helper
-          kernelPatches.request_key_helper
-        ];
-      };
-      latest = packageAliases.linux_latest.kernel;
-    in if latest.kernelAtLeast testing.baseVersion
-       then latest
-       else testing;
-
-    linux_default = packageAliases.linux_default.kernel;
-
-    linux_latest = packageAliases.linux_latest.kernel;
-
-    # Using zenKernels like this due lqx&zen came from one source, but may have different base kernel version
-    # https://github.com/NixOS/nixpkgs/pull/161773#discussion_r820134708
-    zenKernels = callPackage ../os-specific/linux/kernel/zen-kernels.nix;
-
-    linux_zen = zenKernels {
-      variant = "zen";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
-
-    linux_lqx = zenKernels {
-      variant = "lqx";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
-
-    # This contains the variants of the XanMod kernel
-    xanmodKernels = callPackage ../os-specific/linux/kernel/xanmod-kernels.nix;
-
-    linux_xanmod = xanmodKernels {
-      variant = "lts";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
-    linux_xanmod_stable = xanmodKernels {
-      variant = "main";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
-    linux_xanmod_latest = xanmodKernels {
-      variant = "main";
-      kernelPatches = [
-        kernelPatches.bridge_stp_helper
-        kernelPatches.request_key_helper
-      ];
-    };
-
-    linux_libre = deblobKernel packageAliases.linux_default.kernel;
-
-    linux_latest_libre = deblobKernel packageAliases.linux_latest.kernel;
-
-    linux_hardened = hardenedKernelFor packageAliases.linux_default.kernel { };
-
-    linux_5_4_hardened = markBroken (hardenedKernelFor kernels.linux_5_4 {
-      stdenv = gcc10Stdenv;
-      buildPackages = buildPackages // { stdenv = buildPackages.gcc10Stdenv; };
-    });
-    linux_5_10_hardened = hardenedKernelFor kernels.linux_5_10 { };
-    linux_5_15_hardened = hardenedKernelFor kernels.linux_5_15 { };
-    linux_6_1_hardened = hardenedKernelFor kernels.linux_6_1 { };
-    linux_6_6_hardened = hardenedKernelFor kernels.linux_6_6 { };
-    linux_6_11_hardened = hardenedKernelFor kernels.linux_6_11 { };
-    linux_6_12_hardened = hardenedKernelFor kernels.linux_6_12 { };
-
-  } // lib.optionalAttrs config.allowAliases {
-    linux_4_14 = throw "linux 4.14 was removed because it will reach its end of life within 23.11";
-    linux_4_19 = throw "linux 4.19 was removed because it will reach its end of life within 24.11";
-    linux_6_4 = throw "linux 6.4 was removed because it has reached its end of life upstream";
-    linux_6_5 = throw "linux 6.5 was removed because it has reached its end of life upstream";
-    linux_6_7 = throw "linux 6.7 was removed because it has reached its end of life upstream";
-    linux_6_8 = throw "linux 6.8 was removed because it has reached its end of life upstream";
-    linux_6_9 = throw "linux 6.9 was removed because it has reached its end of life upstream";
-    linux_6_10 = throw "linux 6.10 was removed because it has reached its end of life upstream";
-
-    linux_xanmod_tt = throw "linux_xanmod_tt was removed because upstream no longer offers this option";
-
-    linux_4_14_hardened = throw "linux 4.14 was removed because it will reach its end of life within 23.11";
-    linux_4_19_hardened = throw "linux 4.19 was removed because it will reach its end of life within 24.11";
-    linux_6_4_hardened = throw "linux 6.4 was removed because it has reached its end of life upstream";
-    linux_6_5_hardened = throw "linux 6.5 was removed because it has reached its end of life upstream";
-    linux_6_7_hardened = throw "linux 6.7 was removed because it has reached its end of life upstream";
-    linux_6_8_hardened = throw "linux 6.8 was removed because it has reached its end of life upstream";
-    linux_6_9_hardened = throw "linux 6.9 was removed because it has reached its end of life upstream";
-    linux_6_10_hardened = throw "linux 6.10 was removed because it has reached its end of life upstream";
-  }));
-  /*  Linux kernel modules are inherently tied to a specific kernel.  So
+        linux_rpi1 = throw "linux-rpi series has been removed, please change to use nixos-hardware.";
+        linux_rpi2 = throw "linux-rpi series has been removed, please change to use nixos-hardware.";
+        linux_rpi3 = throw "linux-rpi series has been removed, please change to use nixos-hardware.";
+        linux_rpi4 = throw "linux-rpi series has been removed, please change to use nixos-hardware.";
+      }
+    )
+  );
+  /*
+    Linux kernel modules are inherently tied to a specific kernel.  So
     rather than provide specific instances of those packages for a
     specific kernel, we have a function that builds those packages
     for a specific kernel.  This function can then be called for
-    whatever kernel you're using. */
+    whatever kernel you're using.
+  */
 
-  packagesFor = kernel_: lib.makeExtensible (self: with self;
-    let callPackage = newScope self; in {
-    inherit callPackage;
-    kernel = kernel_;
-    inherit (kernel) stdenv; # in particular, use the same compiler by default
+  packagesFor =
+    kernel_:
+    (lib.makeExtensible (
+      self:
+      with self;
+      let
+        callPackage = newScope self;
+      in
+      {
+        inherit callPackage;
+        kernel = kernel_;
 
-    # to help determine module compatibility
-    inherit (kernel) isZen isHardened isLibre;
-    inherit (kernel) kernelOlder kernelAtLeast;
-    # Obsolete aliases (these packages do not depend on the kernel).
-    inherit (pkgs) odp-dpdk pktgen; # added 2018-05
-    inherit (pkgs) bcc bpftrace; # added 2021-12
-    inherit (pkgs) oci-seccomp-bpf-hook; # added 2022-11
-    inherit (pkgs) dpdk; # added 2024-03
+        # vmlinux.h derived from this kernel's BTF, for BPF consumers such as
+        # systemd's nsresourced/mountfsd.
+        # This derivation requires CONFIG_DEBUG_INFO_BTF-built kernel (this is
+        # the case in nixpkgs), otherwise it will fail.
+        ebpf-headers = callPackage ../os-specific/linux/kernel/ebpf-headers.nix {
+          inherit kernel;
+        };
 
-    acpi_call = callPackage ../os-specific/linux/acpi-call {};
+        # systemd compiled against this kernel's BTF, so its BPF programs
+        # (nsresourced/mountfsd, networkd) match the kernel that will run.
+        systemd = pkgs.systemd.override {
+          vmlinux-btf = self.ebpf-headers;
+        };
 
-    akvcam = callPackage ../os-specific/linux/akvcam { };
+        inherit (kernel) stdenv; # in particular, use the same compiler by default
 
-    amneziawg = callPackage ../os-specific/linux/amneziawg { };
+        # to help determine module compatibility
+        inherit (kernel)
+          isLTS
+          isZen
+          ;
+        inherit (kernel) kernelOlder kernelAtLeast;
+        kernelModuleMakeFlags = self.kernel.commonMakeFlags ++ [
+          "KBUILD_OUTPUT=${kernel.dev}/lib/modules/${kernel.modDirVersion}/build"
+          "DEPMOD=true"
+          "INSTALL_MOD_STRIP=1"
+          # Remove kernel.dev references added by rustc from out-of-tree modules
+          "KRUSTFLAGS=--remap-path-prefix=${kernel.dev}/=/kernel/"
+        ];
+        # Obsolete aliases (these packages do not depend on the kernel).
+        inherit (pkgs) odp-dpdk pktgen; # added 2018-05
+        inherit (pkgs) bcc bpftrace; # added 2021-12
+        inherit (pkgs) oci-seccomp-bpf-hook; # added 2022-11
+        inherit (pkgs) dpdk; # added 2024-03
 
-    apfs = callPackage ../os-specific/linux/apfs { };
+        rebuildImage = callPackage ../os-specific/linux/kernel/rebuild-image.nix { };
 
-    ax99100 = callPackage ../os-specific/linux/ax99100 {};
+        acer-wmi-battery = callPackage ../os-specific/linux/acer-wmi-battery { };
 
-    batman_adv = callPackage ../os-specific/linux/batman-adv {};
+        acpi_call = callPackage ../os-specific/linux/acpi-call { };
 
-    bbswitch = callPackage ../os-specific/linux/bbswitch {};
+        ajantv2 = callPackage ../os-specific/linux/ajantv2 { };
 
-    ch9344 = callPackage ../os-specific/linux/ch9344 { };
+        akvcam = callPackage ../os-specific/linux/akvcam { };
 
-    chipsec = callPackage ../tools/security/chipsec {
-      inherit kernel;
-      withDriver = true;
-    };
+        amdgpu-i2c = callPackage ../os-specific/linux/amdgpu-i2c { };
 
-    cryptodev = callPackage ../os-specific/linux/cryptodev { };
+        amneziawg = callPackage ../os-specific/linux/amneziawg { };
 
-    cpupower = callPackage ../os-specific/linux/cpupower { };
+        apfs = callPackage ../os-specific/linux/apfs { };
 
-    deepin-anything-module = callPackage ../os-specific/linux/deepin-anything-module { };
+        aws-neuronx = callPackage ../os-specific/linux/aws-neuronx { };
 
-    ddcci-driver = callPackage ../os-specific/linux/ddcci { };
+        ax99100 = callPackage ../os-specific/linux/ax99100 { };
 
-    dddvb = callPackage ../os-specific/linux/dddvb { };
+        batman_adv = callPackage ../os-specific/linux/batman-adv { };
 
-    decklink = callPackage ../os-specific/linux/decklink { };
+        bbswitch = callPackage ../os-specific/linux/bbswitch { };
 
-    digimend = callPackage ../os-specific/linux/digimend { };
+        # NOTE: The bcachefs module is called this way to facilitate
+        # easy overriding, as it is expected many users will want to
+        # pull from the upstream git repo, which may include
+        # unreleased changes to the module build process.
+        bcachefs = callPackage pkgs.bcachefs-tools.kernelModule { };
 
-    dpdk-kmods = callPackage ../os-specific/linux/dpdk-kmods { };
+        ch9344 = callPackage ../os-specific/linux/ch9344 { };
 
-    exfat-nofuse = if lib.versionOlder kernel.version "5.8" then callPackage ../os-specific/linux/exfat { } else null;
+        chipsec = callPackage ../by-name/ch/chipsec/package.nix {
+          inherit kernel;
+          withDriver = true;
+        };
 
-    evdi = callPackage ../os-specific/linux/evdi { };
+        cryptodev = callPackage ../os-specific/linux/cryptodev { };
 
-    fanout = callPackage ../os-specific/linux/fanout { };
+        cpupower = callPackage ../os-specific/linux/cpupower { };
 
-    framework-laptop-kmod = callPackage ../os-specific/linux/framework-laptop-kmod { };
+        ddcci-driver = callPackage ../os-specific/linux/ddcci { };
 
-    fwts-efi-runtime = callPackage ../os-specific/linux/fwts/module.nix { };
+        dddvb = callPackage ../os-specific/linux/dddvb { };
 
-    gasket = callPackage ../os-specific/linux/gasket { };
+        decklink = callPackage ../os-specific/linux/decklink { };
 
-    gcadapter-oc-kmod = callPackage ../os-specific/linux/gcadapter-oc-kmod { };
+        digimend = callPackage ../os-specific/linux/digimend { };
 
-    hyperv-daemons = callPackage ../os-specific/linux/hyperv-daemons { };
+        dpdk-kmods = callPackage ../os-specific/linux/dpdk-kmods { };
 
-    e1000e = if lib.versionOlder kernel.version "4.10" then  callPackage ../os-specific/linux/e1000e {} else null;
+        ecapture = callPackage ../by-name/ec/ecapture/package.nix {
+          withNonBTF = true;
+          inherit kernel;
+        };
 
-    iio-utils = if lib.versionAtLeast kernel.version "4.1" then callPackage ../os-specific/linux/iio-utils { } else null;
+        efa = callPackage ../os-specific/linux/efa { };
 
-    intel-speed-select = if lib.versionAtLeast kernel.version "5.3" then callPackage ../os-specific/linux/intel-speed-select { } else null;
+        ethercat = callPackage pkgs.ethercat.kernelModule { };
 
-    ipu6-drivers = callPackage ../os-specific/linux/ipu6-drivers {};
+        evdi = callPackage ../os-specific/linux/evdi { };
 
-    ivsc-driver = callPackage ../os-specific/linux/ivsc-driver {};
+        fanout = callPackage ../os-specific/linux/fanout { };
 
-    ixgbevf = callPackage ../os-specific/linux/ixgbevf {};
+        framework-laptop-kmod = callPackage ../os-specific/linux/framework-laptop-kmod { };
 
-    it87 = callPackage ../os-specific/linux/it87 {};
+        gasket = callPackage ../os-specific/linux/gasket { };
 
-    asus-ec-sensors = callPackage ../os-specific/linux/asus-ec-sensors {};
+        gcadapter-oc-kmod = callPackage ../os-specific/linux/gcadapter-oc-kmod { };
 
-    asus-wmi-sensors = callPackage ../os-specific/linux/asus-wmi-sensors {};
+        gpu-unlock = callPackage ../os-specific/linux/gpu-unlock { };
 
-    ena = callPackage ../os-specific/linux/ena {};
+        gtp5g = callPackage ../os-specific/linux/gtp5g { };
 
-    lenovo-legion-module = callPackage ../os-specific/linux/lenovo-legion { };
+        hailo1x = callPackage ../os-specific/linux/hailo1x { };
 
-    linux-gpib = callPackage ../applications/science/electronics/linux-gpib/kernel.nix { };
+        hailo8 = callPackage ../os-specific/linux/hailo8 { };
 
-    liquidtux = callPackage ../os-specific/linux/liquidtux {};
+        hyperv-daemons = callPackage ../os-specific/linux/hyperv-daemons { };
 
-    lkrg = callPackage ../os-specific/linux/lkrg {};
+        iio-utils =
+          if lib.versionAtLeast kernel.version "4.1" then
+            callPackage ../os-specific/linux/iio-utils { }
+          else
+            null;
 
-    v4l2loopback = callPackage ../os-specific/linux/v4l2loopback { };
+        intel-speed-select =
+          if lib.versionAtLeast kernel.version "5.3" then
+            callPackage ../os-specific/linux/intel-speed-select { }
+          else
+            null;
 
-    lttng-modules = callPackage ../os-specific/linux/lttng-modules { };
+        ipu6-drivers = callPackage ../os-specific/linux/ipu6-drivers { };
 
-    mstflint_access = callPackage ../os-specific/linux/mstflint_access { };
+        ipu7-drivers = callPackage ../os-specific/linux/ipu7-drivers { };
 
-    broadcom_sta = callPackage ../os-specific/linux/broadcom-sta { };
+        ivsc-driver = callPackage ../os-specific/linux/ivsc-driver { };
 
-    tbs = callPackage ../os-specific/linux/tbs { };
+        ixgbevf = callPackage ../os-specific/linux/ixgbevf { };
 
-    mbp2018-bridge-drv = callPackage ../os-specific/linux/mbp-modules/mbp2018-bridge-drv { };
+        it87 = callPackage ../os-specific/linux/it87 { };
 
-    nct6687d = callPackage ../os-specific/linux/nct6687d { };
+        asus-ec-sensors = callPackage ../os-specific/linux/asus-ec-sensors { };
 
-    new-lg4ff = callPackage ../os-specific/linux/new-lg4ff { };
+        ena = callPackage ../os-specific/linux/ena { };
 
-    zenergy = callPackage ../os-specific/linux/zenergy { };
+        lenovo-legion-module = callPackage ../os-specific/linux/lenovo-legion { };
 
-    nvidiabl = callPackage ../os-specific/linux/nvidiabl { };
+        linux-gpib = callPackage ../applications/science/electronics/linux-gpib/kernel.nix { };
 
-    nvidiaPackages = dontRecurseIntoAttrs (lib.makeExtensible (_: callPackage ../os-specific/linux/nvidia-x11 { }));
+        liquidtux = callPackage ../os-specific/linux/liquidtux { };
 
-    nvidia_x11             = nvidiaPackages.stable;
-    nvidia_x11_beta        = nvidiaPackages.beta;
-    nvidia_x11_legacy340   = nvidiaPackages.legacy_340;
-    nvidia_x11_legacy390   = nvidiaPackages.legacy_390;
-    nvidia_x11_legacy470   = nvidiaPackages.legacy_470;
-    nvidia_x11_legacy535   = nvidiaPackages.legacy_535;
-    nvidia_x11_production  = nvidiaPackages.production;
-    nvidia_x11_vulkan_beta = nvidiaPackages.vulkan_beta;
-    nvidia_dc              = nvidiaPackages.dc;
-    nvidia_dc_535          = nvidiaPackages.dc_535;
-    nvidia_dc_565          = nvidiaPackages.dc_565;
+        lkrg = callPackage ../os-specific/linux/lkrg { };
 
-    # this is not a replacement for nvidia_x11*
-    # only the opensource kernel driver exposed for hydra to build
-    nvidia_x11_beta_open         = nvidiaPackages.beta.open;
-    nvidia_x11_production_open   = nvidiaPackages.production.open;
-    nvidia_x11_stable_open       = nvidiaPackages.stable.open;
-    nvidia_x11_vulkan_beta_open  = nvidiaPackages.vulkan_beta.open;
+        v4l2loopback = callPackage ../os-specific/linux/v4l2loopback { };
 
-    openrazer = callPackage ../os-specific/linux/openrazer/driver.nix { };
+        lttng-modules = callPackage ../os-specific/linux/lttng-modules { };
 
-    ply = callPackage ../os-specific/linux/ply { };
+        mstflint_access = callPackage ../os-specific/linux/mstflint_access { };
 
-    r8125 = callPackage ../os-specific/linux/r8125 { };
+        broadcom_sta = callPackage ../os-specific/linux/broadcom-sta { };
 
-    r8168 = callPackage ../os-specific/linux/r8168 { };
+        tbs = callPackage ../os-specific/linux/tbs { };
 
-    rtl8188eus-aircrack = callPackage ../os-specific/linux/rtl8188eus-aircrack { };
+        nct6687d = callPackage ../os-specific/linux/nct6687d { };
 
-    rtl8192eu = callPackage ../os-specific/linux/rtl8192eu { };
+        hid-fanatecff = callPackage ../os-specific/linux/hid-fanatecff { };
 
-    rtl8189es = callPackage ../os-specific/linux/rtl8189es { };
+        new-lg4ff = callPackage ../os-specific/linux/new-lg4ff { };
 
-    rtl8189fs = callPackage ../os-specific/linux/rtl8189fs { };
+        zenergy = callPackage ../os-specific/linux/zenergy { };
 
-    rtl8723ds = callPackage ../os-specific/linux/rtl8723ds { };
+        nvidiabl = callPackage ../os-specific/linux/nvidiabl { };
 
-    rtl8812au = callPackage ../os-specific/linux/rtl8812au { };
+        nvidiaPackages = dontRecurseIntoAttrs (
+          lib.makeExtensible (_: callPackage ../os-specific/linux/nvidia-x11 { })
+        );
 
-    rtl8814au = callPackage ../os-specific/linux/rtl8814au { };
+        nvidia_x11 = nvidiaPackages.stable;
+        nvidia_x11_beta = nvidiaPackages.beta;
+        nvidia_x11_latest = nvidiaPackages.latest;
+        nvidia_x11_legacy340 = nvidiaPackages.legacy_340;
+        nvidia_x11_legacy390 = nvidiaPackages.legacy_390;
+        nvidia_x11_legacy470 = nvidiaPackages.legacy_470;
+        nvidia_x11_legacy535 = nvidiaPackages.legacy_535;
+        nvidia_x11_legacy580 = nvidiaPackages.legacy_580;
+        nvidia_x11_production = nvidiaPackages.production;
+        nvidia_x11_vulkan_beta = nvidiaPackages.vulkan_beta;
+        nvidia_dc = nvidiaPackages.dc;
 
-    rtl8852au = callPackage ../os-specific/linux/rtl8852au { };
+        # this is not a replacement for nvidia_x11*
+        # only the opensource kernel driver exposed for hydra to build
+        nvidia_x11_beta_open = nvidiaPackages.beta.open;
+        nvidia_x11_latest_open = nvidiaPackages.latest.open;
+        nvidia_x11_production_open = nvidiaPackages.production.open;
+        nvidia_x11_stable_open = nvidiaPackages.stable.open;
+        nvidia_x11_vulkan_beta_open = nvidiaPackages.vulkan_beta.open;
 
-    rtl8852bu = callPackage ../os-specific/linux/rtl8852bu { };
+        nxp-pn5xx = callPackage ../os-specific/linux/nxp-pn5xx { };
 
-    rtl88xxau-aircrack = callPackage ../os-specific/linux/rtl88xxau-aircrack {};
+        openrazer = callPackage ../os-specific/linux/openrazer/driver.nix { };
 
-    rtl8821au = callPackage ../os-specific/linux/rtl8821au { };
+        ply = callPackage ../os-specific/linux/ply { };
 
-    rtl8821ce = callPackage ../os-specific/linux/rtl8821ce { };
+        r8125 = callPackage ../os-specific/linux/r8125 { };
 
-    rtl88x2bu = callPackage ../os-specific/linux/rtl88x2bu { };
+        r8168 = callPackage ../os-specific/linux/r8168 { };
 
-    rtl8821cu = callPackage ../os-specific/linux/rtl8821cu { };
+        rtl8188eus-aircrack = callPackage ../os-specific/linux/rtl8188eus-aircrack { };
 
-    rtw88 = callPackage ../os-specific/linux/rtw88 { };
+        rtl8192eu = callPackage ../os-specific/linux/rtl8192eu { };
 
-    rtw89 = if lib.versionOlder kernel.version "5.16" then callPackage ../os-specific/linux/rtw89 { } else null;
+        rtl8189es = callPackage ../os-specific/linux/rtl8189es { };
 
-    openafs_1_8 = callPackage ../servers/openafs/1.8/module.nix { };
-    # Current stable release; don't backport release updates!
-    openafs = openafs_1_8;
+        rtl8189fs = callPackage ../os-specific/linux/rtl8189fs { };
 
-    opensnitch-ebpf = if lib.versionAtLeast kernel.version "5.10" then callPackage ../os-specific/linux/opensnitch-ebpf { } else null;
+        rtl8723ds = callPackage ../os-specific/linux/rtl8723ds { };
 
-    facetimehd = callPackage ../os-specific/linux/facetimehd { };
+        rtl8812au = callPackage ../os-specific/linux/rtl8812au { };
 
-    rust-out-of-tree-module = if lib.versionAtLeast kernel.version "6.7" then callPackage ../os-specific/linux/rust-out-of-tree-module { } else null;
+        rtl8814au = callPackage ../os-specific/linux/rtl8814au { };
 
-    tuxedo-drivers = if lib.versionAtLeast kernel.version "4.14" then callPackage ../os-specific/linux/tuxedo-drivers { } else null;
+        rtl8852au = callPackage ../os-specific/linux/rtl8852au { };
 
-    jool = callPackage ../os-specific/linux/jool { };
+        rtl8852bu = callPackage ../os-specific/linux/rtl8852bu { };
 
-    kvmfr = callPackage ../os-specific/linux/kvmfr { };
+        rtl88xxau-aircrack = callPackage ../os-specific/linux/rtl88xxau-aircrack { };
 
-    mba6x_bl = callPackage ../os-specific/linux/mba6x_bl { };
+        rtl8821au = callPackage ../os-specific/linux/rtl8821au { };
 
-    mwprocapture = callPackage ../os-specific/linux/mwprocapture { };
+        rtl88x2bu = callPackage ../os-specific/linux/rtl88x2bu { };
 
-    mxu11x0 = callPackage ../os-specific/linux/mxu11x0 { };
+        rtl8821cu = callPackage ../os-specific/linux/rtl8821cu { };
 
-    # compiles but has to be integrated into the kernel somehow
-    # Let's have it uncommented and finish it..
-    ndiswrapper = callPackage ../os-specific/linux/ndiswrapper { };
+        rtw88 = callPackage ../os-specific/linux/rtw88 { };
 
-    netatop = callPackage ../os-specific/linux/netatop { };
+        rtw89 =
+          if lib.versionOlder kernel.version "5.16" then callPackage ../os-specific/linux/rtw89 { } else null;
 
-    perf = callPackage ../os-specific/linux/kernel/perf { };
+        openafs_1_8 = callPackage ../by-name/op/openafs/module.nix { };
+        # Current stable release; don't backport release updates!
+        openafs = openafs_1_8;
 
-    phc-intel = if lib.versionAtLeast kernel.version "4.10" then callPackage ../os-specific/linux/phc-intel { } else null;
+        opensnitch-ebpf =
+          if lib.versionAtLeast kernel.version "5.10" then
+            callPackage ../os-specific/linux/opensnitch-ebpf { }
+          else
+            null;
 
-    prl-tools = callPackage ../os-specific/linux/prl-tools { };
+        facetimehd = callPackage ../os-specific/linux/facetimehd { };
 
-    isgx = callPackage ../os-specific/linux/isgx { };
+        rust-out-of-tree-module =
+          if lib.versionAtLeast kernel.version "6.7" then
+            callPackage ../os-specific/linux/rust-out-of-tree-module { }
+          else
+            null;
 
-    rr-zen_workaround = callPackage ../development/tools/analysis/rr/zen_workaround.nix { };
+        tuxedo-drivers =
+          if lib.versionAtLeast kernel.version "4.14" then
+            callPackage ../os-specific/linux/tuxedo-drivers { }
+          else
+            null;
 
-    shufflecake = callPackage ../os-specific/linux/shufflecake {};
+        jool = callPackage ../os-specific/linux/jool { };
 
-    sysdig = callPackage ../os-specific/linux/sysdig {};
+        kvmfr = callPackage ../os-specific/linux/kvmfr { };
 
-    systemtap = callPackage ../development/tools/profiling/systemtap { };
+        mba6x_bl = callPackage ../os-specific/linux/mba6x_bl { };
 
-    system76 = callPackage ../os-specific/linux/system76 { };
+        mdio-netlink = callPackage ../os-specific/linux/mdio-netlink { };
 
-    system76-acpi = callPackage ../os-specific/linux/system76-acpi { };
+        mwprocapture = callPackage ../os-specific/linux/mwprocapture { };
 
-    system76-io = callPackage ../os-specific/linux/system76-io { };
+        mxu11x0 = callPackage ../os-specific/linux/mxu11x0 { };
 
-    tmon = callPackage ../os-specific/linux/tmon { };
+        morse-driver = callPackage ../os-specific/linux/morse-driver { };
 
-    tp_smapi = callPackage ../os-specific/linux/tp_smapi { };
+        # compiles but has to be integrated into the kernel somehow
+        # Let's have it uncommented and finish it..
+        ndiswrapper = callPackage ../os-specific/linux/ndiswrapper { };
 
-    turbostat = callPackage ../os-specific/linux/turbostat { };
+        netatop = callPackage ../os-specific/linux/netatop { };
 
-    corefreq = callPackage ../os-specific/linux/corefreq { };
+        isgx = callPackage ../os-specific/linux/isgx { };
 
-    trelay = callPackage ../os-specific/linux/trelay { };
+        rr-zen_workaround = callPackage ../development/tools/analysis/rr/zen_workaround.nix { };
 
-    universal-pidff = callPackage ../os-specific/linux/universal-pidff { };
+        sheep-net = callPackage ../os-specific/linux/sheep-net { };
 
-    usbip = callPackage ../os-specific/linux/usbip { };
+        shufflecake = callPackage ../os-specific/linux/shufflecake { };
 
-    v86d = callPackage ../os-specific/linux/v86d { };
+        sysdig = callPackage ../os-specific/linux/sysdig { };
 
-    veikk-linux-driver = callPackage ../os-specific/linux/veikk-linux-driver { };
-    vendor-reset = callPackage ../os-specific/linux/vendor-reset { };
+        systemtap = callPackage ../development/tools/profiling/systemtap { };
 
-    vhba = callPackage ../applications/emulators/cdemu/vhba.nix { };
+        system76 = callPackage ../os-specific/linux/system76 { };
 
-    virtio_vmmci  = callPackage ../os-specific/linux/virtio_vmmci { };
+        system76-acpi = callPackage ../os-specific/linux/system76-acpi { };
 
-    virtualbox = callPackage ../os-specific/linux/virtualbox {
-      virtualbox = pkgs.virtualboxHardened;
-    };
+        system76-io = callPackage ../os-specific/linux/system76-io { };
 
-    virtualboxGuestAdditions = callPackage ../applications/virtualization/virtualbox/guest-additions { };
+        tmon = callPackage ../os-specific/linux/tmon { };
 
-    mm-tools = callPackage ../os-specific/linux/mm-tools { };
+        tp_smapi = callPackage ../os-specific/linux/tp_smapi { };
 
-    vmm_clock = callPackage ../os-specific/linux/vmm_clock { };
+        tt-kmd = callPackage ../os-specific/linux/tt-kmd { };
 
-    vmware = callPackage ../os-specific/linux/vmware { };
+        turbostat = callPackage ../os-specific/linux/turbostat { };
 
-    wireguard = if lib.versionOlder kernel.version "5.6" then callPackage ../os-specific/linux/wireguard { } else null;
+        corefreq = callPackage ../os-specific/linux/corefreq { };
 
-    x86_energy_perf_policy = callPackage ../os-specific/linux/x86_energy_perf_policy { };
+        trelay = callPackage ../os-specific/linux/trelay { };
 
-    xone = if lib.versionAtLeast kernel.version "5.4" then callPackage ../os-specific/linux/xone { } else null;
+        universal-pidff = callPackage ../os-specific/linux/universal-pidff { };
 
-    xpadneo = callPackage ../os-specific/linux/xpadneo { };
+        usbip = callPackage ../os-specific/linux/usbip { };
 
-    yt6801 = callPackage ../os-specific/linux/yt6801 { };
+        v86d = callPackage ../os-specific/linux/v86d { };
 
-    ithc = callPackage ../os-specific/linux/ithc { };
+        veikk-linux-driver = callPackage ../os-specific/linux/veikk-linux-driver { };
+        vendor-reset = callPackage ../os-specific/linux/vendor-reset { };
 
-    ryzen-smu = callPackage ../os-specific/linux/ryzen-smu { };
+        vhba = callPackage ../by-name/cd/cdemu-daemon/vhba.nix { };
 
-    zenpower = callPackage ../os-specific/linux/zenpower { };
+        virtio_vmmci = callPackage ../os-specific/linux/virtio_vmmci { };
 
-    zfs_2_1 = callPackage ../os-specific/linux/zfs/2_1.nix {
-      configFile = "kernel";
-      inherit pkgs kernel;
-    };
-    zfs_2_2 = callPackage ../os-specific/linux/zfs/2_2.nix {
-      configFile = "kernel";
-      inherit pkgs kernel;
-    };
-    zfs_unstable = callPackage ../os-specific/linux/zfs/unstable.nix {
-      configFile = "kernel";
-      inherit pkgs kernel;
-    };
-    zfs = zfs_2_2;
+        virtualbox = callPackage ../by-name/vi/virtualbox/kernel.nix { };
 
-    can-isotp = callPackage ../os-specific/linux/can-isotp { };
+        virtualboxGuestAdditions = callPackage ../by-name/vi/virtualbox/guest-additions { };
 
-    qc71_laptop = callPackage ../os-specific/linux/qc71_laptop { };
+        mm-tools = callPackage ../os-specific/linux/mm-tools { };
 
-    hid-ite8291r3 = callPackage ../os-specific/linux/hid-ite8291r3 { };
+        vmm_clock = callPackage ../os-specific/linux/vmm_clock { };
 
-    hid-t150 = callPackage ../os-specific/linux/hid-t150 { };
+        vmware = callPackage ../os-specific/linux/vmware { };
 
-    hid-tmff2 = callPackage ../os-specific/linux/hid-tmff2 { };
+        xone =
+          if lib.versionAtLeast kernel.version "5.4" then callPackage ../os-specific/linux/xone { } else null;
 
-    hpuefi-mod = callPackage ../os-specific/linux/hpuefi-mod { };
+        xpadneo = callPackage ../os-specific/linux/xpadneo { };
 
-    drbd = callPackage ../os-specific/linux/drbd/driver.nix { };
+        yt6801 = callPackage ../os-specific/linux/yt6801 { };
 
-    nullfs = callPackage ../os-specific/linux/nullfs { };
+        ithc = callPackage ../os-specific/linux/ithc { };
 
-    msi-ec = callPackage ../os-specific/linux/msi-ec { };
+        ryzen-smu = callPackage ../os-specific/linux/ryzen-smu { };
 
-  } // lib.optionalAttrs config.allowAliases {
-    ati_drivers_x11 = throw "ati drivers are no longer supported by any kernel >=4.1"; # added 2021-05-18;
-    hid-nintendo = throw "hid-nintendo was added in mainline kernel version 5.16"; # Added 2023-07-30
-    sch_cake = throw "sch_cake was added in mainline kernel version 4.19"; # Added 2023-06-14
-    rtl8723bs = throw "rtl8723bs was added in mainline kernel version 4.12"; # Added 2023-06-14
-    vm-tools = self.mm-tools;
-    xmm7360-pci = throw "Support for the XMM7360 WWAN card was added to the iosm kmod in mainline kernel version 5.18";
-    amdgpu-pro = throw "amdgpu-pro was removed due to lack of maintenance"; # Added 2024-06-16
-    kvdo = throw "kvdo was removed, because it was added to mainline in kernel version 6.9"; # Added 2024-07-08
-    system76-power = lib.warnOnInstantiate "kernelPackages.system76-power is now pkgs.system76-power" pkgs.system76-power; # Added 2024-10-16
-    system76-scheduler = lib.warnOnInstantiate "kernelPackages.system76-scheduler is now pkgs.system76-scheduler" pkgs.system76-scheduler; # Added 2024-10-16
-    tuxedo-keyboard = self.tuxedo-drivers; # Added 2024-09-28
-  });
+        zenpower = callPackage ../os-specific/linux/zenpower { };
 
-  hardenedPackagesFor = kernel: overrides: packagesFor (hardenedKernelFor kernel overrides);
+        zfs_2_3 = callPackage ../os-specific/linux/zfs/2_3.nix {
+          configFile = "kernel";
+          inherit pkgs kernel;
+        };
+        zfs_2_4 = callPackage ../os-specific/linux/zfs/2_4.nix {
+          configFile = "kernel";
+          inherit pkgs kernel;
+        };
+        zfs_unstable = callPackage ../os-specific/linux/zfs/unstable.nix {
+          configFile = "kernel";
+          inherit pkgs kernel;
+        };
+
+        can-isotp = callPackage ../os-specific/linux/can-isotp { };
+
+        qc71_laptop = callPackage ../os-specific/linux/qc71_laptop { };
+
+        hid-ite8291r3 = callPackage ../os-specific/linux/hid-ite8291r3 { };
+
+        hid-t150 = callPackage ../os-specific/linux/hid-t150 { };
+
+        hid-tmff2 = callPackage ../os-specific/linux/hid-tmff2 { };
+
+        hpuefi-mod = callPackage ../os-specific/linux/hpuefi-mod { };
+
+        drbd = callPackage ../by-name/dr/drbd/driver.nix { };
+
+        nullfsvfs = callPackage ../os-specific/linux/nullfsvfs { };
+
+        msi-ec = callPackage ../os-specific/linux/msi-ec { };
+
+        tsme-test = callPackage ../os-specific/linux/tsme-test { };
+
+        xpad-noone = callPackage ../os-specific/linux/xpad-noone { };
+
+      }
+      // lib.optionalAttrs config.allowAliases {
+        zfs = throw "linuxPackages.zfs has been removed, use zfs_* instead, or linuxPackages.\${pkgs.zfs.kernelModuleAttribute}"; # added 2025-01-23
+        zfs_2_1 = throw "zfs_2_1 has been removed"; # added 2024-12-25;
+        ati_drivers_x11 = throw "ati drivers are no longer supported by any kernel >=4.1"; # added 2021-05-18;
+        deepin-anything-module = throw "the Deepin desktop environment and associated tools have been removed from nixpkgs due to lack of maintenance";
+        exfat-nofuse = throw "exfat-nofuse has been removed, all kernels > 5.8 come with built-in exfat support"; # added 2025-10-07
+        hid-nintendo = throw "hid-nintendo was added in mainline kernel version 5.16"; # Added 2023-07-30
+        mbp2018-bridge-drv = throw "linuxPackages.mbp2018-bridge-drv was removed because it had been broken for years."; # Added 2026-11-26
+        sch_cake = throw "sch_cake was added in mainline kernel version 4.19"; # Added 2023-06-14
+        rtl8723bs = throw "rtl8723bs was added in mainline kernel version 4.12"; # Added 2023-06-14
+        rtl8821ce = throw "rtl8821ce has been removed due to lack of maintenance"; # Added 2026-07-22
+        vm-tools = self.mm-tools;
+        x86_energy_perf_policy = lib.warnOnInstantiate "x86_energy_perf_policy has been moved to toplevel." pkgs.x86_energy_perf_policy; # added 2026-12-13
+        xmm7360-pci = throw "Support for the XMM7360 WWAN card was added to the iosm kmod in mainline kernel version 5.18";
+        amdgpu-pro = throw "amdgpu-pro was removed due to lack of maintenance"; # Added 2024-06-16
+        kvdo = throw "kvdo was removed, because it was added to mainline in kernel version 6.9"; # Added 2024-07-08
+        perf = lib.warnOnInstantiate "linuxPackages.perf is now perf" pkgs.perf; # Added 2025-08-28
+        system76-power = lib.warnOnInstantiate "kernelPackages.system76-power is now pkgs.system76-power" pkgs.system76-power; # Added 2024-10-16
+        system76-scheduler = lib.warnOnInstantiate "kernelPackages.system76-scheduler is now pkgs.system76-scheduler" pkgs.system76-scheduler; # Added 2024-10-16
+        tuxedo-keyboard = self.tuxedo-drivers; # Added 2024-09-28
+        nullfs = self.nullfsvfs; # Added 2026-05-16
+        phc-intel = throw "phc-intel drivers are no longer supported by any kernel >=4.17"; # added 2025-07-18
+        prl-tools = throw "Parallel Tools no longer provide any kernel module, please use pkgs.prl-tools instead."; # added 2025-10-04
+        nvidia_dc_565 = throw "nvidiaPackages.dc_565 has reached end of life, see https://endoflife.date/nvidia"; # added 2026-02-10
+        nvidia_dc_535 = throw "nvidiaPackages.dc_535 removed, soon reaches end of life, see https://endoflife.date/nvidia"; # added 2026-03-08
+        fwts-efi-runtime = throw "fwts-efi-runtime has been replaced by efi_test starting with kernel version 4.8, see https://bugs.launchpad.net/fwts/+bug/2138473"; # added 2026-05-16
+      }
+    )).extend
+      (lib.fixedPoints.composeManyExtensions kernelPackagesExtensions);
 
   vanillaPackages = {
     # recurse to build modules for the kernels
-    linux_5_4 = recurseIntoAttrs (packagesFor kernels.linux_5_4);
-    linux_5_10 = recurseIntoAttrs (packagesFor kernels.linux_5_10);
-    linux_5_15 = recurseIntoAttrs (packagesFor kernels.linux_5_15);
     linux_6_1 = recurseIntoAttrs (packagesFor kernels.linux_6_1);
     linux_6_6 = recurseIntoAttrs (packagesFor kernels.linux_6_6);
-    linux_6_11 = recurseIntoAttrs (packagesFor kernels.linux_6_11);
     linux_6_12 = recurseIntoAttrs (packagesFor kernels.linux_6_12);
-  } // lib.optionalAttrs config.allowAliases {
-    linux_4_14 = throw "linux 4.14 was removed because it will reach its end of life within 23.11"; # Added 2023-10-11
+    linux_6_18 = recurseIntoAttrs (packagesFor kernels.linux_6_18);
+    linux_7_3 = recurseIntoAttrs (packagesFor kernels.linux_7_3);
+  }
+  // lib.optionalAttrs config.allowAliases {
     linux_4_19 = throw "linux 4.19 was removed because it will reach its end of life within 24.11"; # Added 2024-09-21
-    linux_6_4 = throw "linux 6.4 was removed because it reached its end of life upstream"; # Added 2023-10-02
-    linux_6_5 = throw "linux 6.5 was removed because it reached its end of life upstream"; # Added 2024-02-28
-    linux_6_7 = throw "linux 6.7 was removed because it reached its end of life upstream"; # Added 2024-04-04
-    linux_6_8 = throw "linux 6.8 was removed because it reached its end of life upstream"; # Added 2024-08-02
+    linux_5_4 = throw "linux 5.4 was removed because it will reach its end of life within 25.11"; # Added 2025-10-22
+    linux_5_10 = throw "linux 5.10 was removed because it will reach its end of life within 26.11"; # Added 2026-10-05
+    linux_5_15 = throw "linux 5.15 was removed because it will reach its end of life within 26.11"; # Added 2026-10-05
     linux_6_9 = throw "linux 6.9 was removed because it reached its end of life upstream"; # Added 2024-08-02
     linux_6_10 = throw "linux 6.10 was removed because it reached its end of life upstream"; # Added 2024-10-23
+    linux_6_11 = throw "linux 6.11 was removed because it reached its end of life upstream"; # Added 2025-03-23
+    linux_6_13 = throw "linux 6.13 was removed because it reached its end of life upstream"; # Added 2025-06-22
+    linux_6_14 = throw "linux 6.14 was removed because it reached its end of life upstream"; # Added 2025-06-22
+    linux_6_15 = throw "linux 6.15 was removed because it reached its end of life upstream"; # Added 2025-08-23
+    linux_6_16 = throw "linux 6.16 was removed because it reached its end of life upstream"; # Added 2025-10-22
+    linux_6_17 = throw "linux 6.17 was removed because it reached its end of life upstream"; # Added 2025-12-22
+    linux_6_19 = throw "linux 6.19 was removed because it reached its end of life upstream"; # Added 2026-04-23
+    linux_7_0 = throw "linux 7.0 was removed because it has reached its end of life upstream"; # Added 2026-06-27
+    linux_7_1 = throw "linux 7.1 was removed because it has reached its end of life upstream"; # Added 2026-09-02
+    linux_7_2 = throw "linux 7.2 was removed because it has reached its end of life upstream";
   };
 
-  rtPackages = {
-     # realtime kernel packages
-     linux_rt_5_4 = packagesFor kernels.linux_rt_5_4;
-     linux_rt_5_10 = packagesFor kernels.linux_rt_5_10;
-     linux_rt_5_15 = packagesFor kernels.linux_rt_5_15;
-     linux_rt_6_1 = packagesFor kernels.linux_rt_6_1;
-     linux_rt_6_6 = packagesFor kernels.linux_rt_6_6;
-  };
+  packages = recurseIntoAttrs (
+    vanillaPackages
+    // {
 
-  rpiPackages = {
-    linux_rpi1 = packagesFor kernels.linux_rpi1;
-    linux_rpi2 = packagesFor kernels.linux_rpi2;
-    linux_rpi3 = packagesFor kernels.linux_rpi3;
-    linux_rpi4 = packagesFor kernels.linux_rpi4;
-  };
+      # Intentionally lacks recurseIntoAttrs, as -rc kernels will quite likely break out-of-tree modules and cause failed Hydra builds.
+      linux_testing = packagesFor kernels.linux_testing;
 
-  packages = recurseIntoAttrs (vanillaPackages // rtPackages // rpiPackages // {
+      linux_zen = recurseIntoAttrs (packagesFor kernels.linux_zen);
+      linux_xanmod = recurseIntoAttrs (packagesFor kernels.linux_xanmod);
+      linux_xanmod_stable = recurseIntoAttrs (packagesFor kernels.linux_xanmod_stable);
+      linux_xanmod_latest = recurseIntoAttrs (packagesFor kernels.linux_xanmod_latest);
+    }
+    // lib.optionalAttrs config.allowAliases {
+      linux_lqx = throw "linux_lqx has been removed due to lack of maintenance";
+      linux_libre = throw "linux_libre has been removed due to lack of maintenance";
+      linux_latest_libre = throw "linux_latest_libre has been removed due to lack of maintenance";
 
-    # Intentionally lacks recurseIntoAttrs, as -rc kernels will quite likely break out-of-tree modules and cause failed Hydra builds.
-    linux_testing = packagesFor kernels.linux_testing;
+      linux_5_10_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
+      linux_5_15_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
+      linux_6_1_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
+      linux_6_6_hardened = throw "linux_hardened on nixpkgs only contains latest stable and latest LTS";
 
-    linux_hardened = recurseIntoAttrs (packagesFor kernels.linux_hardened);
+      linux_4_19_hardened = throw "linux 4.19 was removed because it will reach its end of life within 24.11";
+      linux_5_4_hardened = throw "linux_5_4_hardened was removed because it was broken";
+      linux_6_9_hardened = throw "linux 6.9 was removed because it has reached its end of life upstream";
+      linux_6_10_hardened = throw "linux 6.10 was removed because it has reached its end of life upstream";
+      linux_6_11_hardened = throw "linux 6.11 was removed because it has reached its end of life upstream";
+      linux_6_12_hardened = throw "linux_6_12_hardened has been removed due to lack of maintenance";
+      linux_6_13_hardened = throw "linux 6.13 was removed because it has reached its end of life upstream";
+      linux_6_14_hardened = throw "linux 6.14 was removed because it has reached its end of life upstream";
+      linux_6_15_hardened = throw "linux 6.15 was removed because it has reached its end of life upstream";
+      linux_hardened = throw "linux_hardened has been removed due to lack of maintenance";
+      linux_ham = throw "linux_ham has been removed in favour of the standard kernel packages";
 
-    linux_5_4_hardened = recurseIntoAttrs (packagesFor kernels.linux_5_4_hardened);
-    linux_5_10_hardened = recurseIntoAttrs (packagesFor kernels.linux_5_10_hardened);
-    linux_5_15_hardened = recurseIntoAttrs (packagesFor kernels.linux_5_15_hardened);
-    linux_6_1_hardened = recurseIntoAttrs (packagesFor kernels.linux_6_1_hardened);
-    linux_6_6_hardened = recurseIntoAttrs (packagesFor kernels.linux_6_6_hardened);
-    linux_6_11_hardened = recurseIntoAttrs (packagesFor kernels.linux_6_11_hardened);
-    linux_6_12_hardened = recurseIntoAttrs (packagesFor kernels.linux_6_12_hardened);
+      linux_rpi1 = throw "linux-rpi series has been removed, please change to use nixos-hardware"; # Added 2026-09-18
+      linux_rpi2 = throw "linux-rpi series has been removed, please change to use nixos-hardware"; # Added 2026-09-18
+      linux_rpi3 = throw "linux-rpi series has been removed, please change to use nixos-hardware"; # Added 2026-09-18
+      linux_rpi4 = throw "linux-rpi series has been removed, please change to use nixos-hardware"; # Added 2026-09-18
 
-    linux_zen = recurseIntoAttrs (packagesFor kernels.linux_zen);
-    linux_lqx = recurseIntoAttrs (packagesFor kernels.linux_lqx);
-    linux_xanmod = recurseIntoAttrs (packagesFor kernels.linux_xanmod);
-    linux_xanmod_stable = recurseIntoAttrs (packagesFor kernels.linux_xanmod_stable);
-    linux_xanmod_latest = recurseIntoAttrs (packagesFor kernels.linux_xanmod_latest);
-
-    linux_libre = recurseIntoAttrs (packagesFor kernels.linux_libre);
-
-    linux_latest_libre = recurseIntoAttrs (packagesFor kernels.linux_latest_libre);
-    __recurseIntoDerivationForReleaseJobs = true;
-  } // lib.optionalAttrs config.allowAliases {
-    linux_4_14_hardened = throw "linux 4.14 was removed because it will reach its end of life within 23.11";
-    linux_4_19_hardened = throw "linux 4.19 was removed because it will reach its end of life within 24.11";
-    linux_6_4_hardened = throw "linux 6.4 was removed because it has reached its end of life upstream";
-    linux_6_5_hardened = throw "linux 6.5 was removed because it has reached its end of life upstream";
-    linux_6_7_hardened = throw "linux 6.7 was removed because it has reached its end of life upstream";
-    linux_6_8_hardened = throw "linux 6.8 was removed because it has reached its end of life upstream";
-    linux_6_9_hardened = throw "linux 6.9 was removed because it has reached its end of life upstream";
-    linux_xanmod_tt = throw "linux_xanmod_tt was removed because upstream no longer offers this option";
-  });
+      linux_rt_5_4 = throw "linux_rt 5.4 was removed because it will reach its end of life within 25.11"; # Added 2025-10-22
+      linux_rt_5_10 = throw "linux_rt_5_10 has been removed due to lack of maintenance";
+      linux_rt_5_15 = throw "linux_rt_5_15 has been removed due to lack of maintenance";
+      linux_rt_6_1 = throw "linux_rt_6_1 has been removed due to lack of maintenance";
+      linux_rt_6_6 = throw "linux_rt_6_6 has been removed due to lack of maintenance";
+    }
+  );
 
   packageAliases = {
-    linux_default = packages.linux_6_6;
+    linux_default = packages.linux_6_18;
     # Update this when adding the newest kernel major version!
-    linux_latest = packages.linux_6_12;
-    linux_rt_default = packages.linux_rt_5_15;
-    linux_rt_latest = packages.linux_rt_6_6;
-  } // lib.optionalAttrs config.allowAliases {
+    linux_latest = packages.linux_7_3;
+  }
+  // lib.optionalAttrs config.allowAliases {
     linux_mptcp = throw "'linux_mptcp' has been moved to https://github.com/teto/mptcp-flake";
+    linux_rt_default = throw "linux_rt_default has been removed due to lack of maintenance";
+    linux_rt_latest = throw "linux_rt_latest has been removed due to lack of maintenance";
   };
 
-  manualConfig = callPackage ../os-specific/linux/kernel/manual-config.nix {};
+  manualConfig = callPackage ../os-specific/linux/kernel/build.nix { };
 
-  customPackage = { version, src, modDirVersion ? lib.versions.pad 3 version, configfile, allowImportFromDerivation ? true }:
-    recurseIntoAttrs (packagesFor (manualConfig {
-      inherit version src modDirVersion configfile allowImportFromDerivation;
-    }));
+  customPackage =
+    {
+      version,
+      src,
+      modDirVersion ? lib.versions.pad 3 version,
+      configfile,
+      allowImportFromDerivation ? false,
+    }:
+    recurseIntoAttrs (
+      packagesFor (manualConfig {
+        inherit
+          version
+          src
+          modDirVersion
+          configfile
+          allowImportFromDerivation
+          ;
+      })
+    );
 
   # Derive one of the default .config files
-  linuxConfig = {
-    src,
-    kernelPatches ? [],
-    version ? (builtins.parseDrvName src.name).version,
-    makeTarget ? "defconfig",
-    name ? "kernel.config",
-  }: stdenvNoCC.mkDerivation {
-    inherit name src;
-    depsBuildBuild = [ buildPackages.stdenv.cc ]
-      ++ lib.optionals (lib.versionAtLeast version "4.16") [ buildPackages.bison buildPackages.flex ];
-    patches = map (p: p.patch) kernelPatches;  # Patches may include new configs.
-    postPatch = ''
-      patchShebangs scripts/
-    '';
-    buildPhase = ''
-      set -x
-      make \
-        ARCH=${stdenv.hostPlatform.linuxArch} \
-        HOSTCC=${buildPackages.stdenv.cc.targetPrefix}gcc \
-        ${makeTarget}
-    '';
-    installPhase = ''
-      cp .config $out
-    '';
-  };
+  linuxConfig =
+    {
+      src,
+      kernelPatches ? [ ],
+      version ? (builtins.parseDrvName src.name).version,
+      makeTarget ? "defconfig",
+      name ? "kernel.config",
+    }:
+    stdenvNoCC.mkDerivation {
+      inherit name src;
+      depsBuildBuild = [
+        buildPackages.stdenv.cc
+      ]
+      ++ lib.optionals (lib.versionAtLeast version "4.16") [
+        buildPackages.bison
+        buildPackages.flex
+      ];
+      patches = map (p: p.patch) kernelPatches; # Patches may include new configs.
+      postPatch = ''
+        patchShebangs scripts/
+      '';
+      buildPhase = ''
+        set -x
+        make \
+          ARCH=${stdenv.hostPlatform.linuxArch} \
+          HOSTCC=${buildPackages.stdenv.cc.targetPrefix}gcc \
+          ${makeTarget}
+      '';
+      installPhase = ''
+        cp .config $out
+      '';
+    };
 
-  buildLinux = callPackage ../os-specific/linux/kernel/generic.nix {};
+  buildLinux = callPackage ../os-specific/linux/kernel/generic.nix { };
 }

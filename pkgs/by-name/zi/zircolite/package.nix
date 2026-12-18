@@ -5,23 +5,21 @@
   python3,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "zircolite";
-  version = "2.30.1";
-  format = "other";
+  version = "4.10.2";
+  pyproject = false;
 
   src = fetchFromGitHub {
     owner = "wagga40";
     repo = "Zircolite";
-    tag = version;
-    hash = "sha256-9stQa0EMNA/qEN+bU7qBOdcwUR1vMGk70Br6wxRK8cs=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-gJIWKXRx28v8/iZjfCLvEgRcGclQ5aQJ3njSljrauh8=";
   };
 
   __darwinAllowLocalNetworking = true;
 
-  build-system = [
-    makeWrapper
-  ];
+  build-system = [ makeWrapper ];
 
   dependencies =
     with python3.pkgs;
@@ -54,12 +52,12 @@ python3.pkgs.buildPythonApplication rec {
     runHook postInstall
   '';
 
-  meta = with lib; {
+  meta = {
     description = "SIGMA-based detection tool for EVTX, Auditd, Sysmon and other logs";
-    mainProgram = "zircolite";
     homepage = "https://github.com/wagga40/Zircolite";
-    changelog = "https://github.com/wagga40/Zircolite/releases/tag/${version}";
-    license = licenses.gpl3Only;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/wagga40/Zircolite/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [ fab ];
+    mainProgram = "zircolite";
   };
-}
+})

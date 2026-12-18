@@ -6,9 +6,9 @@
   static ? stdenv.hostPlatform.isStatic,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cpu_features";
-  version = "0.9.0";
+  version = "0.11.0";
 
   outputs = [
     "out"
@@ -18,19 +18,19 @@ stdenv.mkDerivation rec {
   src = fetchFromGitHub {
     owner = "google";
     repo = "cpu_features";
-    rev = "v${version}";
-    hash = "sha256-uXN5crzgobNGlLpbpuOxR+9QVtZKrWhxC/UjQEakJwk=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-TrC1WMLAhko57rAyDCiAC/IJ0unAqVhyjkh7gKibyi4=";
   };
 
   nativeBuildInputs = [ cmake ];
 
   cmakeFlags = [ "-DBUILD_SHARED_LIBS=${if static then "OFF" else "ON"}" ];
 
-  meta = with lib; {
-    description = "A cross platform C99 library to get cpu features at runtime";
+  meta = {
+    description = "Cross platform C99 library to get cpu features at runtime";
     homepage = "https://github.com/google/cpu_features";
-    license = licenses.asl20;
-    platforms = platforms.all;
-    maintainers = with maintainers; [ renesat ];
+    license = lib.licenses.asl20;
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [ renesat ];
   };
-}
+})

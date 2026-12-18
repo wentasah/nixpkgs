@@ -1,88 +1,96 @@
 {
-  lib,
-  stdenv,
+  autoreconfHook,
+  cxxtest,
+  desktopToDarwinBundle,
+  directoryListingUpdater,
   fetchurl,
-  SDL,
-  SDL_mixer,
-  SDL_image,
-  SDL_ttf,
-  SDL_gfx,
-  pkg-config,
-  intltool,
   fontconfig,
-  libzip,
-  zip,
-  zlib,
+  gettext,
+  glm,
+  help2man,
+  intltool,
+  lib,
+  pkg-config,
+  SDL2,
+  SDL2_gfx,
+  SDL2_image,
+  SDL2_mixer,
+  SDL2_ttf,
+  stdenv,
 }:
 
 let
-  version = "1.08.20121209";
-
-  freedink_data = stdenv.mkDerivation rec {
+  data = stdenv.mkDerivation (final: {
     pname = "freedink-data";
-    inherit version;
+    version = "1.08.20190120";
 
     src = fetchurl {
-      url = "mirror://gnu/freedink/${pname}-${version}.tar.gz";
-      sha256 = "1mhns09l1s898x18ahbcy9gabrmgsr8dv7pm0a2ivid8mhxahn1j";
+      url = "mirror://gnu/freedink/freedink-data-${final.version}.tar.gz";
+      hash = "sha256-cV9EdzsFtzqeybYrDhUvPygb4aFRL7qqOGF22pTP+50=";
     };
 
-    prePatch = "substituteInPlace Makefile --replace /usr/local $out";
-  };
-
+    prePatch = "substituteInPlace Makefile --replace-fail /usr/local $out";
+  });
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "freedink";
-  inherit version;
+  version = "109.6";
 
   src = fetchurl {
-    url = "mirror://gnu/freedink/${pname}-${version}.tar.gz";
-    sha256 = "19xximbcm6506kvpf3s0q96697kmzca3yrjdr6dgphklp33zqsqr";
+    url = "mirror://gnu/freedink/freedink-${finalAttrs.version}.tar.gz";
+    hash = "sha256-Xgs1rI9G17uH5lbv1fnHwqwabFGakI/FtYHlJleYEAI=";
   };
 
+  patches = [ ./freedink.patch ];
+
   nativeBuildInputs = [
-    pkg-config
+    autoreconfHook
+    cxxtest
+    gettext
+    help2man
     intltool
-  ];
+    pkg-config
+  ]
+  ++ lib.optional stdenv.hostPlatform.isDarwin desktopToDarwinBundle;
 
   buildInputs = [
-    SDL
-    SDL_mixer
-    SDL_image
-    SDL_ttf
-    SDL_gfx
     fontconfig
-    libzip
-    zip
-    zlib
+    glm
+    SDL2
+    SDL2_gfx
+    SDL2_image
+    SDL2_mixer
+    SDL2_ttf
   ];
-
-  preConfigure = ''
-    # Build fails on Linux with windres.
-    export ac_cv_prog_ac_ct_WINDRES=
-  '';
 
   postInstall = ''
     mkdir -p "$out/share/"
-    ln -s ${freedink_data}/share/dink "$out/share/"
+    ln -s ${data}/share/dink "$out/share/"
   '';
 
   enableParallelBuilding = true;
 
+  passthru = {
+    # Data rarely changes, so not covered by update-script
+    updateScript = directoryListingUpdater { url = "https://ftp.gnu.org/gnu/freedink/"; };
+    inherit data;
+  };
+
   meta = {
     description = "Free, portable and enhanced version of the Dink Smallwood game engine";
-
     longDescription = ''
       GNU FreeDink is a new and portable version of the Dink Smallwood
       game engine, which runs the original game as well as its D-Mods,
       with close compatibility, under multiple platforms.
     '';
-
-    homepage = "https://www.gnu.org/software/freedink/"; # Formerly http://www.freedink.org
+    homepage = "https://gnu.org/software/freedink/";
     license = lib.licenses.gpl3Plus;
-
-    maintainers = [ ];
+    maintainers = with lib.maintainers; [
+      iedame
+      philocalyst
+    ];
     platforms = lib.platforms.all;
-    hydraPlatforms = lib.platforms.linux; # sdl-config times out on darwin
+    mainProgram = "freedink";
+    teams = [ lib.teams.gaming ];
   };
-}
+})

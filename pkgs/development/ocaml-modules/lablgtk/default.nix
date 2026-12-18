@@ -3,14 +3,12 @@
   stdenv,
   fetchurl,
   fetchFromGitHub,
+  fetchpatch,
   ocaml,
   findlib,
   pkg-config,
   gtk2,
-  libgnomecanvas,
-  gtksourceview,
   camlp-streams,
-  gnumake42,
 }:
 
 let
@@ -25,7 +23,7 @@ let
           owner = "garrigue";
           repo = "lablgtk";
           rev = version;
-          sha256 = "sha256-69Svno0qLaUifMscnVuPUJlCo9d8Lee+1qiYx34G3Po=";
+          hash = "sha256-69Svno0qLaUifMscnVuPUJlCo9d8Lee+1qiYx34G3Po=";
         };
         env = { };
         buildInputs = [ camlp-streams ];
@@ -35,7 +33,7 @@ let
         version = "2.18.5";
         src = fetchurl {
           url = "https://forge.ocamlcore.org/frs/download.php/1627/lablgtk-2.18.5.tar.gz";
-          sha256 = "0cyj6sfdvzx8hw7553lhgwc0krlgvlza0ph3dk9gsxy047dm3wib";
+          hash = "sha256-K/JR2yHAd/3SbANeoD7dj+YJGH+QjlIOh6j/3Zw20jM=";
         };
         # Workaround build failure on -fno-common toolchains like upstream
         # gcc-10. Otherwise build fails as:
@@ -51,18 +49,20 @@ stdenv.mkDerivation {
   pname = "ocaml${ocaml.version}-lablgtk";
   inherit (param) version src env;
 
-  # gnumake42: https://github.com/garrigue/lablgtk/issues/162
+  # https://github.com/garrigue/lablgtk/issues/162
+  patches = [
+    (fetchpatch {
+      url = "https://github.com/garrigue/lablgtk/commit/c9717249954d1713815d435c84f9953a685af4be.patch";
+      hash = "sha256-jxmcAIIpdee7sPKfeLAijBnwgKDTjXuiWlh6c9rs+18=";
+    })
+  ];
+
   nativeBuildInputs = [
     pkg-config
     ocaml
     findlib
-    gnumake42
   ];
-  buildInputs = [
-    gtk2
-    libgnomecanvas
-    gtksourceview
-  ] ++ param.buildInputs or [ ];
+  buildInputs = [ gtk2 ] ++ param.buildInputs or [ ];
 
   configureFlags = [ "--with-libdir=$(out)/lib/ocaml/${ocaml.version}/site-lib" ];
   buildFlags = [ "world" ];
@@ -74,12 +74,11 @@ stdenv.mkDerivation {
 
   dontStrip = true;
 
-  meta = with lib; {
+  meta = {
     description = "OCaml interface to GTK";
     homepage = "http://lablgtk.forge.ocamlcore.org/";
-    license = licenses.lgpl21Plus;
-    maintainers = with maintainers; [
-      maggesi
+    license = lib.licenses.lgpl21Plus;
+    maintainers = with lib.maintainers; [
       roconnor
       vbgl
     ];

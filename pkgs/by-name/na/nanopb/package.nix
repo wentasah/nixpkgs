@@ -98,16 +98,18 @@ stdenvNoCC.mkDerivation (
         simple-proto3 = callPackage ./test-simple-proto3 { };
         message-with-annotations = callPackage ./test-message-with-annotations { };
         message-with-options = callPackage ./test-message-with-options { };
+        generator-py-without-protoc = callPackage ./test-generator-py-without-protoc { };
+        generator-py-ignores-user-site = callPackage ./test-generator-py-ignores-user-site { };
       };
     };
 
-    meta = with lib; {
-      platforms = platforms.all;
+    meta = {
+      platforms = lib.platforms.all;
 
       description = "Protocol Buffers with small code size";
       homepage = "https://jpa.kapsi.fi/nanopb/";
-      license = licenses.zlib;
-      maintainers = with maintainers; [
+      license = lib.licenses.zlib;
+      maintainers = with lib.maintainers; [
         kalbasit
         liarokapisv
       ];

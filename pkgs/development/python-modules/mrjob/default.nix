@@ -10,6 +10,7 @@
   # propagates
   distutils,
   pyyaml,
+  standard-pipes,
 
   # optionals
   boto3,
@@ -27,7 +28,7 @@
   warcio,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "mrjob";
   version = "0.7.4";
   pyproject = true;
@@ -35,7 +36,7 @@ buildPythonPackage rec {
   src = fetchFromGitHub {
     owner = "Yelp";
     repo = "mrjob";
-    tag = "v${version}";
+    tag = "v${finalAttrs.version}";
     hash = "sha256-Yp4yUx6tkyGB622I9y+AWK2AkIDVGKQPMM+LtB/M3uo=";
   };
 
@@ -46,6 +47,7 @@ buildPythonPackage rec {
   dependencies = [
     distutils
     pyyaml
+    standard-pipes
   ];
 
   optional-dependencies = {
@@ -69,15 +71,16 @@ buildPythonPackage rec {
     pyspark
     unittestCheckHook
     warcio
-  ] ++ lib.flatten (builtins.attrValues optional-dependencies);
+  ]
+  ++ lib.concatAttrValues finalAttrs.finalPackage.passthru.optional-dependencies;
 
-  unittestFlagsArray = [ "-v" ];
+  unittestFlags = [ "-v" ];
 
-  meta = with lib; {
-    changelog = "https://github.com/Yelp/mrjob/blob/v${version}/CHANGES.txt";
+  meta = {
+    changelog = "https://github.com/Yelp/mrjob/blob/v${finalAttrs.version}/CHANGES.txt";
     description = "Run MapReduce jobs on Hadoop or Amazon Web Services";
     homepage = "https://github.com/Yelp/mrjob";
-    license = licenses.asl20;
+    license = lib.licenses.asl20;
     maintainers = [ ];
   };
-}
+})

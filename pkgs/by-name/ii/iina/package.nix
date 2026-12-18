@@ -8,16 +8,19 @@
 
 stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "iina";
-  version = "1.3.5";
+  version = "1.5.2";
 
   src = fetchurl {
     url = "https://github.com/iina/iina/releases/download/v${finalAttrs.version}/IINA.v${finalAttrs.version}.dmg";
-    hash = "sha256-O4uRmfQaGMKqizDlgk0MnazMHVkXaDLqZQ9TP8vcajg=";
+    hash = "sha256-WfcsDOPXD5Kc7U5DQxJHBdtV+yqhrPRtfI3R5bcTSxc=";
   };
 
   nativeBuildInputs = [ undmg ];
 
   sourceRoot = "IINA.app";
+
+  # Patching shebangs in the app bundle invalidates its code signature.
+  dontPatchShebangs = true;
 
   installPhase = ''
     mkdir -p $out/{bin,Applications/IINA.app}
@@ -34,7 +37,8 @@ stdenvNoCC.mkDerivation (finalAttrs: {
     license = lib.licenses.gpl3;
     maintainers = with lib.maintainers; [
       arkivm
-      donteatoreo
+      _4evy
+      kinnrai
       stepbrobd
     ];
     mainProgram = "iina";

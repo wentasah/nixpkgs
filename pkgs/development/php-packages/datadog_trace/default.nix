@@ -8,64 +8,73 @@
   rustPlatform,
   curl,
   pcre2,
+  valgrind,
   libiconv,
-  darwin,
+  libddwaf,
+  llvmPackages,
+  pkg-config,
+  zstd,
 }:
 
-buildPecl rec {
+buildPecl (finalAttrs: {
   pname = "ddtrace";
-  version = "0.97.0";
+  version = "2.0.0";
 
   src = fetchFromGitHub {
     owner = "DataDog";
     repo = "dd-trace-php";
-    rev = version;
+    tag = finalAttrs.version;
     fetchSubmodules = true;
-    hash = "sha256-Kx2HaWvRT+mFIs0LAAptx6nm9DQ83QEuyHNcEPEr7A4=";
+    hash = "sha256-9MTIbbV/JnSTSerHpJIReeTZtW1lxIIeXCGR9RaCZG4=";
   };
 
-  cargoDeps = rustPlatform.importCargoLock {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "datadog-profiling-5.0.0" = "sha256-/Z1vGpAHpU5EO80NXnzyAHN4s3iyA1jOquBS8MH1nOo=";
-    };
+  cargoDeps = rustPlatform.fetchCargoVendor {
+    inherit (finalAttrs) src;
+    hash = "sha256-97PlYf9KY0C+J1HYkJM/oqAjxwz+c8cYtF53L4EvE5I=";
   };
 
-  env.NIX_CFLAGS_COMPILE = "-O2";
+  env = {
+    NIX_CFLAGS_COMPILE = "-O2";
+    LIBDDWAF_PREFIX = libddwaf;
+    DDTRACE_SHARED_LIBADD = "-lddwaf";
+  };
 
-  nativeBuildInputs =
-    [
-      cargo
-      rustc
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      rustPlatform.bindgenHook
-      rustPlatform.cargoSetupHook
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk_11_0.rustPlatform.bindgenHook
-      darwin.apple_sdk_11_0.rustPlatform.cargoSetupHook
-    ];
+  # Use the packaged shared library instead of building or downloading libddwaf.
+  postPatch = ''
+    substituteInPlace appsec/helper-rust/Cargo.toml \
+      --replace-fail 'features = ["ring"]' 'features = ["ring", "dynamic-link"]'
+  '';
 
-  buildInputs =
-    [
-      curl
-      pcre2
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      darwin.apple_sdk.frameworks.CoreFoundation
-      darwin.apple_sdk.frameworks.Security
-      libiconv
-    ];
+  nativeBuildInputs = [
+    cargo
+    llvmPackages.llvm
+    pkg-config
+    rustc
+    rustPlatform.bindgenHook
+    rustPlatform.cargoSetupHook
+  ];
+
+  buildInputs = [
+    curl
+    libddwaf
+    pcre2
+    zstd
+  ]
+  ++ lib.optionals (!stdenv.hostPlatform.isDarwin) [
+    valgrind
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    libiconv
+  ];
 
   meta = {
-    changelog = "https://github.com/DataDog/dd-trace-php/blob/${src.rev}/CHANGELOG.md";
+    changelog = "https://github.com/DataDog/dd-trace-php/blob/${finalAttrs.version}/CHANGELOG.md";
     description = "Datadog Tracing PHP Client";
     homepage = "https://github.com/DataDog/dd-trace-php";
     license = with lib.licenses; [
       asl20
       bsd3
     ];
-    maintainers = lib.teams.php.members;
+    teams = [ lib.teams.php ];
   };
-}
+})

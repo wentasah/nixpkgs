@@ -2,7 +2,6 @@
   lib,
   fetchFromGitHub,
   buildDunePackage,
-  ocaml,
   dune-configurator,
   either,
   seq,
@@ -13,17 +12,15 @@
   yojson,
 }:
 
-buildDunePackage rec {
-  version = "3.15";
+buildDunePackage (finalAttrs: {
+  version = "3.18";
   pname = "containers";
-
-  minimalOCamlVersion = "4.08";
 
   src = fetchFromGitHub {
     owner = "c-cube";
     repo = "ocaml-containers";
-    rev = "v${version}";
-    hash = "sha256-PMtyJOuw+9u6rF5EGif/66ZSbkTu1Msgke9JVpDWC1c=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-1h5Q0PPccd/3wMfV21OdMtcM6LNqEvQHMjEKLBlZsAA=";
   };
 
   buildInputs = [ dune-configurator ];
@@ -40,7 +37,7 @@ buildDunePackage rec {
     yojson
   ];
 
-  doCheck = lib.versionAtLeast ocaml.version "4.08";
+  doCheck = true;
 
   meta = {
     homepage = "https://github.com/c-cube/ocaml-containers";
@@ -57,4 +54,4 @@ buildDunePackage rec {
     '';
     license = lib.licenses.bsd2;
   };
-}
+})

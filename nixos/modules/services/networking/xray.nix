@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 with lib;
 
@@ -25,9 +30,14 @@ with lib;
         description = ''
           The absolute path to the configuration file.
 
+          xray selects the parser from the file extension, so files ending in
+          `.json`, `.yaml`, `.yml` or `.toml` are read as JSON, YAML or TOML
+          respectively. The fallback is JSON. When the file comes from a
+          secret manager, make sure the secret's path keeps the extension.
+
           Either `settingsFile` or `settings` must be specified.
 
-          See <https://www.v2fly.org/en_US/config/overview.html>.
+          See <https://xtls.github.io/en/config/>.
         '';
       };
 
@@ -35,58 +45,80 @@ with lib;
         type = types.nullOr (types.attrsOf types.unspecified);
         default = null;
         example = {
-          inbounds = [{
-            port = 1080;
-            listen = "127.0.0.1";
-            protocol = "http";
-          }];
-          outbounds = [{
-            protocol = "freedom";
-          }];
+          inbounds = [
+            {
+              port = 1080;
+              listen = "127.0.0.1";
+              protocol = "http";
+            }
+          ];
+          outbounds = [
+            {
+              protocol = "freedom";
+            }
+          ];
         };
         description = ''
           The configuration object.
 
           Either `settingsFile` or `settings` must be specified.
 
-          See <https://www.v2fly.org/en_US/config/overview.html>.
+          See <https://xtls.github.io/en/config/>.
         '';
       };
     };
 
   };
 
-  config = let
-    cfg = config.services.xray;
-    settingsFile = if cfg.settingsFile != null
-      then cfg.settingsFile
-      else pkgs.writeTextFile {
-        name = "xray.json";
-        text = builtins.toJSON cfg.settings;
-        checkPhase = ''
-          ${cfg.package}/bin/xray -test -config $out
-        '';
-      };
+  config =
+    let
+      cfg = config.services.xray;
+      settingsFile =
+        if cfg.settingsFile != null then
+          cfg.settingsFile
+        else
+          pkgs.writeTextFile {
+            name = "xray.json";
+            text = builtins.toJSON cfg.settings;
+            checkPhase = ''
+              ${cfg.package}/bin/xray -test -config $out
+            '';
+          };
 
-  in mkIf cfg.enable {
-    assertions = [
-      {
-        assertion = (cfg.settingsFile == null) != (cfg.settings == null);
-        message = "Either but not both `settingsFile` and `settings` should be specified for xray.";
-      }
-    ];
+      settingsExtension =
+        if cfg.settingsFile == null then
+          "json"
+        else
+          findFirst (ext: hasSuffix ".${ext}" (toString cfg.settingsFile))
+            (warn "Invalid file extension for Xray config file" "json")
+            [
+              "json"
+              "yaml"
+              "yml"
+              "toml"
+            ];
 
-    systemd.services.xray = {
-      description = "xray Daemon";
-      after = [ "network.target" ];
-      wantedBy = [ "multi-user.target" ];
-      serviceConfig = {
-        DynamicUser = true;
-        ExecStart = "${cfg.package}/bin/xray -config ${settingsFile}";
-        CapabilityBoundingSet = "CAP_NET_ADMIN CAP_NET_BIND_SERVICE";
-        AmbientCapabilities = "CAP_NET_ADMIN CAP_NET_BIND_SERVICE";
-        NoNewPrivileges = true;
+    in
+    mkIf cfg.enable {
+      assertions = [
+        {
+          assertion = (cfg.settingsFile == null) != (cfg.settings == null);
+          message = "Either but not both `settingsFile` and `settings` should be specified for xray.";
+        }
+      ];
+
+      systemd.services.xray = {
+        description = "xray Daemon";
+        after = [ "network.target" ];
+        wantedBy = [ "multi-user.target" ];
+        serviceConfig = {
+          ExecStart = "${cfg.package}/bin/xray -config \"\${CREDENTIALS_DIRECTORY}\"/config.${settingsExtension}";
+          DynamicUser = true;
+          LoadCredential = "config.${settingsExtension}:${settingsFile}";
+          CapabilityBoundingSet = "CAP_NET_ADMIN CAP_NET_BIND_SERVICE";
+          AmbientCapabilities = "CAP_NET_ADMIN CAP_NET_BIND_SERVICE";
+          NoNewPrivileges = true;
+        };
       };
     };
-  };
 }

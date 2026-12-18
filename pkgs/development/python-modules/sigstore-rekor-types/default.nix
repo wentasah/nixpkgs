@@ -3,7 +3,6 @@
   buildPythonPackage,
   fetchFromGitHub,
   pydantic,
-  pythonOlder,
   setuptools,
 }:
 
@@ -12,10 +11,8 @@ buildPythonPackage rec {
   version = "0.0.18";
   pyproject = true;
 
-  disabled = pythonOlder "3.8";
-
   src = fetchFromGitHub {
-    owner = "trailofbits";
+    owner = "sigstore";
     repo = "sigstore-rekor-types";
     tag = "v${version}";
     hash = "sha256-vOGKDWhOg8dsgxyxOtM+czR+NOM26v0T0ctkFPUAYEo=";
@@ -28,11 +25,14 @@ buildPythonPackage rec {
   # Module has no tests
   doCheck = false;
 
-  meta = with lib; {
+  meta = {
     description = "Python models for Rekor's API types";
-    homepage = "https://github.com/trailofbits/sigstore-rekor-types";
-    changelog = "https://github.com/trailofbits/sigstore-rekor-types/releases/tag/v${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ fab ];
+    homepage = "https://github.com/sigstore/sigstore-rekor-types";
+    changelog = "https://github.com/sigstore/sigstore-rekor-types/releases/tag/v${version}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [
+      fab
+      bot-wxt1221
+    ];
   };
 }

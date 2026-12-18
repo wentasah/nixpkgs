@@ -4,11 +4,11 @@
   stdenv,
   fetchzip,
   ncurses,
-  libX11,
-  libXaw,
-  libXt,
-  libXext,
-  libXmu,
+  libx11,
+  libxaw,
+  libxt,
+  libxext,
+  libxmu,
   makeWrapper,
   writeScript,
 }:
@@ -22,7 +22,7 @@ let
     chmod +w -R "$ANGBAND_PATH"
   '';
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "Sil";
   version = "1.3.0";
 
@@ -35,25 +35,25 @@ stdenv.mkDerivation rec {
   nativeBuildInputs = [ makeWrapper ];
   buildInputs = [
     ncurses
-    libX11
-    libXaw
-    libXt
-    libXext
-    libXmu
+    libx11
+    libxaw
+    libxt
+    libxext
+    libxmu
   ];
 
-  sourceRoot = "${src.name}/Sil/src";
+  strictDeps = true;
+
+  sourceRoot = "${finalAttrs.src.name}/Sil/src";
 
   makefile = "Makefile.std";
 
   postPatch = ''
     # Allow usage of ANGBAND_PATH
-    substituteInPlace config.h --replace "#define FIXED_PATHS" ""
+    substituteInPlace config.h --replace-fail "#define FIXED_PATHS" ""
   '';
 
-  preConfigure = ''
-    buildFlagsArray+=("LIBS=-lXaw -lXext -lSM -lICE -lXmu -lXt -lX11 -lncurses")
-  '';
+  buildFlags = [ "LIBS=-lXaw -lXext -lSM -lICE -lXmu -lXt -lX11 -lncurses" ];
 
   # Workaround build failure on -fno-common toolchains like upstream
   # gcc-10. Otherwise build fails as:
@@ -73,7 +73,7 @@ stdenv.mkDerivation rec {
     # lib directory anyway, so we might as well give everyone a copy
     wrapProgram $out/bin/sil \
       --run "export ANGBAND_PATH=\$HOME/.sil" \
-      --run "${setup} ${src}/Sil/lib"
+      --run "${setup} ${finalAttrs.src}/Sil/lib"
 
     runHook postInstall
   '';
@@ -84,6 +84,8 @@ stdenv.mkDerivation rec {
       test -d .sil && touch $out
     '';
   };
+
+  __structuredAttrs = true;
 
   meta = {
     description = "Rogue-like game set in the First Age of Middle-earth";
@@ -103,4 +105,4 @@ stdenv.mkDerivation rec {
     platforms = lib.platforms.linux;
     mainProgram = "sil";
   };
-}
+})

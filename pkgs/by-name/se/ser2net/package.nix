@@ -4,20 +4,24 @@
   gensio,
   lib,
   libyaml,
+  libxcrypt,
+  meson,
+  ninja,
   nix-update-script,
+  pam,
   pkg-config,
   stdenv,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "ser2net";
-  version = "4.6.2";
+  version = "4.6.11";
 
   src = fetchFromGitHub {
     owner = "cminyard";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-cREtVvUZggVZpd3HFqrfikCInIyrRXSk4HKYhEWkXXc=";
+    repo = "ser2net";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-q7uhQbmirsB5JyvxZTG3QG1J9zypNwCH+RRtrGD9M3o=";
   };
 
   passthru = {
@@ -26,20 +30,27 @@ stdenv.mkDerivation rec {
 
   nativeBuildInputs = [
     pkg-config
-    autoreconfHook
+    meson
+    ninja
   ];
 
   buildInputs = [
     gensio
     libyaml
+    libxcrypt
+    pam
   ];
 
-  meta = with lib; {
+  mesonFlags = [
+    "--buildtype=release"
+  ];
+
+  meta = {
     description = "Serial to network connection server";
     homepage = "https://github.com/cminyard/ser2net";
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [ emantor ];
-    platforms = with platforms; linux;
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [ emantor ];
+    platforms = with lib.platforms; linux;
     mainProgram = "ser2net";
   };
-}
+})

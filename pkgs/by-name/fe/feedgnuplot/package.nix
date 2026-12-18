@@ -8,8 +8,8 @@
   perl,
   perlPackages,
   stdenv,
-  shortenPerlShebang,
   installShellFiles,
+  versionCheckHook,
 }:
 
 let
@@ -25,8 +25,8 @@ perlPackages.buildPerlPackage rec {
   src = fetchFromGitHub {
     owner = "dkogan";
     repo = "feedgnuplot";
-    rev = "v${version}";
-    sha256 = "sha256-r5rszxr65lSozkUNaqfBn4I4XjLtvQ6T/BG366JXLRM=";
+    tag = "v${version}";
+    hash = "sha256-r5rszxr65lSozkUNaqfBn4I4XjLtvQ6T/BG366JXLRM=";
   };
 
   outputs = [ "out" ];
@@ -34,21 +34,22 @@ perlPackages.buildPerlPackage rec {
   nativeBuildInputs = [
     makeWrapper
     installShellFiles
-  ] ++ lib.optional stdenv.hostPlatform.isDarwin shortenPerlShebang;
+  ];
 
-  buildInputs =
-    [
-      gnuplot
-      perl
-    ]
-    ++ (with perlPackages; [
-      ListMoreUtils
-      IPCRun
-      StringShellQuote
-    ]);
+  buildInputs = [
+    gnuplot
+    perl
+  ]
+  ++ (with perlPackages; [
+    ListMoreUtils
+    IPCRun
+    StringShellQuote
+  ]);
+
+  strictDeps = true;
 
   # Fontconfig error: Cannot load default config file
-  FONTCONFIG_FILE = fontsConf;
+  env.FONTCONFIG_FILE = fontsConf;
 
   postPatch = ''
     patchShebangs .
@@ -57,28 +58,29 @@ perlPackages.buildPerlPackage rec {
   # Tests require gnuplot 4.6.4 and are completely skipped with gnuplot 5.
   doCheck = false;
 
-  postInstall =
-    lib.optionalString stdenv.hostPlatform.isDarwin ''
-      shortenPerlShebang $out/bin/feedgnuplot
-    ''
-    + ''
-      wrapProgram $out/bin/feedgnuplot \
-          --prefix "PATH" ":" "$PATH" \
-          --prefix "PERL5LIB" ":" "$PERL5LIB"
+  postInstall = ''
+    wrapProgram $out/bin/feedgnuplot \
+        --prefix "PATH" ":" "$HOST_PATH" \
+        --prefix "PERL5LIB" ":" "$PERL5LIB"
 
-      installShellCompletion --bash --name feedgnuplot.bash completions/bash/feedgnuplot
-      installShellCompletion --zsh completions/zsh/_feedgnuplot
-    '';
+    installShellCompletion --bash --name feedgnuplot.bash completions/bash/feedgnuplot
+    installShellCompletion --zsh completions/zsh/_feedgnuplot
+  '';
 
-  meta = with lib; {
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+
+  __structuredAttrs = true;
+
+  meta = {
     description = "General purpose pipe-oriented plotting tool";
     homepage = "https://github.com/dkogan/feedgnuplot/";
-    license = with licenses; [
+    license = with lib.licenses; [
       artistic1
       gpl1Plus
     ];
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ mnacamura ];
+    platforms = lib.platforms.unix;
+    maintainers = with lib.maintainers; [ mnacamura ];
     mainProgram = "feedgnuplot";
   };
 }

@@ -3,88 +3,111 @@
   config,
   callPackage,
   stdenv,
-  overrideSDK,
   fetchFromGitHub,
-  asio,
+  boost,
   cmake,
-  libcpr,
+  nlohmann_json,
   onnxruntime,
   opencv,
-  isBeta ? false,
+  zlib,
   cudaSupport ? config.cudaSupport,
   cudaPackages ? { },
 }:
 
 let
-  fastdeploy = callPackage ./fastdeploy-ppocr.nix { };
-  sources = lib.importJSON ./pin.json;
+  fastdeploy = callPackage ./fastdeploy-ppocr.nix {
+    inherit cudaSupport cudaPackages;
+  };
+  source = lib.importJSON ./pin.json;
+  maaUtils = fetchFromGitHub {
+    owner = "MaaXYZ";
+    repo = "MaaUtils";
+    inherit (source.maaUtils) rev hash;
+  };
 in
-# https://github.com/NixOS/nixpkgs/issues/314160
-(if stdenv.hostPlatform.isDarwin then overrideSDK stdenv "11.0" else stdenv).mkDerivation
-  (finalAttr: {
-    pname = "maa-assistant-arknights" + lib.optionalString isBeta "-beta";
-    version = if isBeta then sources.beta.version else sources.stable.version;
+stdenv.mkDerivation (finalAttrs: {
+  pname = "maa-assistant-arknights";
+  version = source.version;
 
-    src = fetchFromGitHub {
-      owner = "MaaAssistantArknights";
-      repo = "MaaAssistantArknights";
-      rev = "v${finalAttr.version}";
-      hash = if isBeta then sources.beta.hash else sources.stable.hash;
-    };
+  src = fetchFromGitHub {
+    owner = "MaaAssistantArknights";
+    repo = "MaaAssistantArknights";
+    rev = "v${finalAttrs.version}";
+    hash = source.hash;
+  };
 
-    nativeBuildInputs = [
-      asio
-      cmake
-      fastdeploy.cmake
-    ] ++ lib.optionals cudaSupport [ cudaPackages.cuda_nvcc ];
+  nativeBuildInputs = [
+    cmake
+    fastdeploy.cmake
+  ]
+  ++ lib.optionals cudaSupport [ cudaPackages.cuda_nvcc ];
 
-    buildInputs =
-      [
-        fastdeploy
-        libcpr
-        onnxruntime
-        opencv
-      ]
-      ++ lib.optionals cudaSupport (
-        with cudaPackages;
-        [
-          cuda_cccl # cub/cub.cuh
-          libcublas # cublas_v2.h
-          libcurand # curand.h
-          libcusparse # cusparse.h
-          libcufft # cufft.h
-          cudnn # cudnn.h
-          cuda_cudart
-        ]
-      );
+  buildInputs = [
+    fastdeploy
+    boost
+    nlohmann_json
+    onnxruntime
+    opencv
+    zlib
+  ]
+  ++ lib.optionals cudaSupport (
+    with cudaPackages;
+    [
+      cccl # cub/cub.cuh
+      libcublas # cublas_v2.h
+      libcurand # curand.h
+      libcusparse # cusparse.h
+      libcufft # cufft.h
+      cudnn # cudnn.h
+      cuda_cudart
+    ]
+  );
 
-    cmakeBuildType = "None";
+  cmakeBuildType = "None";
 
-    cmakeFlags = [
-      (lib.cmakeBool "BUILD_SHARED_LIBS" true)
-      (lib.cmakeBool "INSTALL_FLATTEN" false)
-      (lib.cmakeBool "INSTALL_PYTHON" true)
-      (lib.cmakeBool "INSTALL_RESOURCE" true)
-      (lib.cmakeBool "USE_MAADEPS" false)
-      (lib.cmakeFeature "MAA_VERSION" "v${finalAttr.version}")
+  cmakeFlags = [
+    (lib.cmakeBool "BUILD_SHARED_LIBS" true)
+    (lib.cmakeBool "INSTALL_FLATTEN" false)
+    (lib.cmakeBool "INSTALL_PYTHON" true)
+    (lib.cmakeBool "INSTALL_RESOURCE" true)
+    (lib.cmakeBool "WITH_RPATH_LIBRARY" false)
+    (lib.cmakeFeature "MAA_HASH_VERSION" "v${finalAttrs.version}")
+  ];
+
+  postUnpack = ''
+    mkdir -p "$sourceRoot/src/MaaUtils"
+    cp -r --no-preserve=mode ${maaUtils}/. "$sourceRoot/src/MaaUtils/"
+  '';
+
+  patches = [
+    ./use-system-dependencies.patch
+  ];
+
+  passthru.updateScript = ./update.sh;
+
+  postPatch = ''
+    substituteInPlace src/MaaUtils/cmake/config.cmake \
+      --replace-fail '-Werror;' ""
+    cp ${fastdeploy.cmake}/Findonnxruntime.cmake src/MaaUtils/cmake/modules/
+    substituteInPlace src/MaaUtils/MaaUtils.cmake \
+      --replace-fail 'find_package(ONNXRuntime REQUIRED)' 'find_package(onnxruntime REQUIRED)'
+    substituteInPlace src/MaaCore/CMakeLists.txt \
+      --replace-fail 'ONNXRuntime::ONNXRuntime' 'onnxruntime::onnxruntime'
+  '';
+
+  postInstall = ''
+    mkdir -p $out/share/${finalAttrs.pname}
+    mv $out/{Python,resource} $out/share/${finalAttrs.pname}
+  '';
+
+  meta = {
+    description = "Arknights assistant";
+    homepage = "https://github.com/MaaAssistantArknights/MaaAssistantArknights";
+    license = lib.licenses.agpl3Only;
+    maintainers = with lib.maintainers; [
+      Cryolitia
+      wangl-cc
     ];
-
-    passthru.updateScript = ./update.sh;
-
-    postPatch = ''
-      cp -v ${fastdeploy.cmake}/Findonnxruntime.cmake cmake/
-    '';
-
-    postInstall = ''
-      mkdir -p $out/share/${finalAttr.pname}
-      mv $out/{Python,resource} $out/share/${finalAttr.pname}
-    '';
-
-    meta = with lib; {
-      description = "Arknights assistant";
-      homepage = "https://github.com/MaaAssistantArknights/MaaAssistantArknights";
-      license = licenses.agpl3Only;
-      maintainers = with maintainers; [ Cryolitia ];
-      platforms = platforms.linux ++ platforms.darwin;
-    };
-  })
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+  };
+})

@@ -1,35 +1,42 @@
 {
   lib,
-  callPackage,
   fetchFromGitHub,
   stdenv,
-  zig,
+  zig_0_17,
 }:
-stdenv.mkDerivation rec {
+let
+  zig = zig_0_17;
+in
+stdenv.mkDerivation (finalAttrs: {
   pname = "superhtml";
-  version = "0.5.3";
+  version = "0.7.1";
 
   src = fetchFromGitHub {
     owner = "kristoff-it";
     repo = "superhtml";
-    tag = "v${version}";
-    hash = "sha256-rO7HS07nSqwOq6345q/SOL2imoD0cKV16QJcVVr6mHw=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-m1a6lQ4UrXNHzAd8LTl9X53O1gEu4boYClrzCgmNV5w=";
   };
 
   nativeBuildInputs = [
-    zig.hook
+    zig
   ];
 
-  postPatch = ''
-    ln -s ${callPackage ./deps.nix { }} $ZIG_GLOBAL_CACHE_DIR/p
+  zigDeps = zig.fetchDeps {
+    inherit (finalAttrs) pname version src;
+    hash = "sha256-gmdqWaedz0qAuPY/kocOo3btKWVE5KedVmSCML4jCBk=";
+  };
+
+  postConfigure = ''
+    ln -s ${finalAttrs.zigDeps} "$ZIG_GLOBAL_CACHE_DIR/p"
   '';
 
-  meta = with lib; {
+  meta = {
     description = "HTML Language Server and Templating Language Library";
     homepage = "https://github.com/kristoff-it/superhtml";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     mainProgram = "superhtml";
-    maintainers = with maintainers; [ petertriho ];
-    platforms = platforms.unix;
+    maintainers = with lib.maintainers; [ petertriho ];
+    platforms = lib.platforms.unix;
   };
-}
+})

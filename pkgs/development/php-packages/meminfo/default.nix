@@ -2,10 +2,11 @@
   buildPecl,
   lib,
   fetchFromGitHub,
+  nix-update-script,
 }:
 
-buildPecl rec {
-  version = "unstable-2022-03-25";
+buildPecl (finalAttrs: {
+  version = "1.1.1-unstable-2022-03-25";
   pname = "meminfo";
 
   src = fetchFromGitHub {
@@ -15,12 +16,14 @@ buildPecl rec {
     hash = "sha256-MO+B+ZNg6OAnxkOtdA15o+G41XbsG1N1WBz7thMCjck=";
   };
 
-  sourceRoot = "${src.name}/extension";
+  sourceRoot = "${finalAttrs.src.name}/extension";
+
+  passthru.updateScript = nix-update-script { extraArgs = [ "--version=branch" ]; };
 
   meta = {
     description = "PHP extension to get insight about memory usage";
     homepage = "https://github.com/BitOne/php-meminfo";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ drupol ];
+    maintainers = [ ];
   };
-}
+})

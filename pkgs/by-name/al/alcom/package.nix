@@ -1,122 +1,96 @@
 {
-  buildDotnetModule,
+  aws-lc,
   cargo-about,
-  cargo-tauri_1,
-  dotnetCorePackages,
+  cargo-tauri,
   fetchFromGitHub,
   fetchNpmDeps,
   glib-networking,
-  google-fonts,
   lib,
-  libsoup_2_4,
+  libsoup_3,
+  makeBinaryWrapper,
+  nix-update-script,
   nodejs,
   npmHooks,
   openssl,
   pkg-config,
   rustPlatform,
   stdenv,
-  webkitgtk_4_0,
+  webkitgtk_4_1,
+  wrapGAppsHook4,
 }:
 let
+  subdir = "vrc-get-gui";
+in
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "alcom";
-  version = "1.8.2";
-
+  version = "1.1.10";
   src = fetchFromGitHub {
     owner = "vrc-get";
     repo = "vrc-get";
-    tag = "v${version}";
-    fetchSubmodules = true;
-    hash = "sha256-jkhjJTb/U2dXj/vyaip+gWoqIOdfFKSExeDl0T11DE4=";
+    tag = "gui-v${finalAttrs.version}";
+    hash = "sha256-qC9kCIIdXq9KmwBQyxSBg7jJ+37Oy4x9n7nGkd2zKNQ=";
   };
-
-  subdir = "vrc-get-gui";
-
-  google-fonts' = google-fonts.override {
-    fonts = [
-      "NotoSans"
-      "NotoSansJP"
-    ];
-  };
-
-  dotnetSdk = dotnetCorePackages.sdk_8_0;
-  dotnetRuntime = dotnetCorePackages.runtime_8_0;
-
-  dotnetBuild = buildDotnetModule {
-    inherit pname version src;
-
-    dotnet-sdk = dotnetSdk;
-    dotnet-runtime = dotnetRuntime;
-
-    projectFile = [
-      "vrc-get-litedb/dotnet/vrc-get-litedb.csproj"
-      "vrc-get-litedb/dotnet/LiteDB/LiteDB/LiteDB.csproj"
-    ];
-    nugetDeps = ./deps.json;
-  };
-in
-rustPlatform.buildRustPackage {
-  inherit pname version src;
 
   nativeBuildInputs = [
     cargo-about
-    cargo-tauri_1.hook
-    dotnetSdk
+    cargo-tauri.hook
+    makeBinaryWrapper
     nodejs
     npmHooks.npmConfigHook
     pkg-config
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    wrapGAppsHook4
   ];
 
-  buildInputs =
-    [ openssl ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      glib-networking
-      libsoup_2_4
-      webkitgtk_4_0
-    ]
-    ++ dotnetSdk.packages
-    ++ dotnetBuild.nugetDeps;
+  buildInputs = [
+    aws-lc
+    openssl
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    glib-networking
+    libsoup_3
+    webkitgtk_4_1
+  ];
 
-  cargoLock = {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "tauri-plugin-single-instance-0.0.0" = "sha256-Mf2/cnKotd751ZcSHfiSLNe2nxBfo4dMBdoCwQhe7yI=";
-    };
-  };
+  cargoHash = "sha256-i8pdbdnovEUILiD2bG15UjlOngSxlMEMCx6W6J1ExP0=";
+  buildFeatures = [ "no-self-updater" ];
   buildAndTestSubdir = subdir;
 
+  postInstall =
+    lib.optionalString stdenv.hostPlatform.isLinux ''
+      install -Dm644 ${subdir}/icons/icon.png $out/share/icons/hicolor/512x512/apps/ALCOM.png
+      for size in 32x32 64x64 128x128 128x128@2x; do
+        install -Dm644 ${subdir}/icons/$size.png $out/share/icons/hicolor/''${size%x}/apps/ALCOM.png
+      done
+    ''
+    + lib.optionalString stdenv.hostPlatform.isDarwin ''
+      makeWrapper $out/Applications/ALCOM.app/Contents/MacOS/ALCOM $out/bin/ALCOM
+    '';
+
   npmDeps = fetchNpmDeps {
-    inherit src;
-    sourceRoot = "${src.name}/${subdir}";
-    hash = "sha256-4zokKLhLgW2u1GxeTlIAAxJINSpxHRtY5HXmhi9nj6c=";
+    name = "${finalAttrs.pname}-${finalAttrs.version}-npm-deps";
+    inherit (finalAttrs) src;
+    sourceRoot = "${finalAttrs.src.name}/${subdir}";
+    hash = "sha256-flWM2ctaGak/KaTZ5sCj3Z28vIqOeiX8VJMTaIxg2fw=";
   };
   npmRoot = subdir;
 
-  patches = [
-    ./use-local-fonts.patch
-  ];
-
-  postPatch = ''
-    install -Dm644 "${google-fonts'}/share/fonts/truetype/NotoSans[wdth,wght].ttf" ${subdir}/app/fonts/noto-sans.ttf
-    install -Dm644 "${google-fonts'}/share/fonts/truetype/NotoSansJP[wght].ttf" ${subdir}/app/fonts/noto-sans-jp.ttf
-  '';
-
-  preConfigure = ''
-    dotnet restore "vrc-get-litedb/dotnet/vrc-get-litedb.csproj" \
-      -p:ContinuousIntegrationBuild=true \
-      -p:Deterministic=true
-  '';
-
-  passthru = {
-    inherit (dotnetBuild) fetch-deps;
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "^gui-v([0-9.]+)$"
+    ];
   };
 
   meta = {
     description = "Experimental GUI application to manage VRChat Unity Projects";
     homepage = "https://github.com/vrc-get/vrc-get";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ Scrumplex ];
-    # aarch64-linux: Error failed to build app: Target aarch64-unknown-linux-gnu does not exist. Please run `rustup target list` to see the available targets.
-    broken = stdenv.hostPlatform.isDarwin || stdenv.hostPlatform.isAarch64;
-    mainProgram = "alcom";
+    maintainers = with lib.maintainers; [
+      Scrumplex
+      ImSapphire
+    ];
+    mainProgram = "ALCOM";
   };
-}
+})

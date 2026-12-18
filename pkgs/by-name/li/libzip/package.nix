@@ -6,24 +6,24 @@
   perl,
   zlib,
   groff,
-  withBzip2 ? false,
+  withBzip2 ? true,
   bzip2,
-  withLZMA ? false,
+  withLZMA ? true,
   xz,
   withOpenssl ? false,
   openssl,
-  withZstd ? false,
+  withZstd ? true,
   zstd,
   testers,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "libzip";
-  version = "1.11.2";
+  version = "1.11.4";
 
   src = fetchurl {
     url = "https://libzip.org/download/libzip-${finalAttrs.version}.tar.gz";
-    hash = "sha256-aypDg3AF4cI/3+5TK3j4BoY+QS0gibnEK0mrCMvNdmU=";
+    hash = "sha256-guny8kIfnXwkZrvDFzzQlZWojqN9sNVZqdCi3GDcci4=";
   };
 
   outputs = [
@@ -44,6 +44,8 @@ stdenv.mkDerivation (finalAttrs: {
     ++ lib.optionals withOpenssl [ openssl ]
     ++ lib.optionals withZstd [ zstd ];
 
+  strictDeps = true;
+
   # Don't build the regression tests because they don't build with
   # pkgsStatic and are not executed anyway.
   cmakeFlags = [ "-DBUILD_REGRESS=0" ];
@@ -55,12 +57,14 @@ stdenv.mkDerivation (finalAttrs: {
 
   passthru.tests.pkg-config = testers.testMetaPkgConfig finalAttrs.finalPackage;
 
-  meta = with lib; {
+  __structuredAttrs = true;
+
+  meta = {
     homepage = "https://libzip.org/";
     description = "C library for reading, creating and modifying zip archives";
-    license = licenses.bsd3;
+    license = lib.licenses.bsd3;
     pkgConfigModules = [ "libzip" ];
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
     changelog = "https://github.com/nih-at/libzip/blob/v${finalAttrs.version}/NEWS.md";
   };
 })

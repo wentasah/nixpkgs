@@ -3,32 +3,42 @@
   buildGoModule,
   fetchFromGitHub,
   nixosTests,
+  nix-update-script,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "webhook";
-  version = "2.8.2";
+  version = "2.8.3";
 
   src = fetchFromGitHub {
     owner = "adnanh";
     repo = "webhook";
-    rev = version;
-    sha256 = "sha256-3Ew72ADGTlvp6w37nYbCng7HHCZ0a7kVf3DNRNyCkZU=";
+    tag = finalAttrs.version;
+    hash = "sha256-P+uLVv0YMlTXrbWVapXRXc+VvQZxUiimLG0EX9tDxpM=";
   };
+
+  __structuredAttrs = true;
+
+  postPatch = ''
+    substituteInPlace webhook_test.go \
+      --replace-fail '/bin/echo' 'echo'
+  '';
 
   vendorHash = null;
 
   subPackages = [ "." ];
 
-  doCheck = false;
+  passthru = {
+    tests = { inherit (nixosTests) webhook; };
+    updateScript = nix-update-script { };
+  };
 
-  passthru.tests = { inherit (nixosTests) webhook; };
-
-  meta = with lib; {
+  meta = {
     description = "Incoming webhook server that executes shell commands";
     mainProgram = "webhook";
     homepage = "https://github.com/adnanh/webhook";
-    license = licenses.mit;
-    maintainers = with maintainers; [ azahi ];
+    changelog = "https://github.com/adnanh/webhook/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = [ lib.maintainers.quantenzitrone ];
   };
-}
+})

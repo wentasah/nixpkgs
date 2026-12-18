@@ -30,8 +30,8 @@
 }:
 mkDerivation {
   pname = "hercules-ci-cnix-expr";
-  version = "0.3.6.5";
-  sha256 = "0adbd451815bb6ea7388c0477fe6e114e0ba019819027709855e7834aedcb6df";
+  version = "0.5.2.0";
+  sha256 = "2b27232f087de5f25411989ef508020213d48dfcfaacd89f21bcb513a93afb02";
   setupHaskellDepends = [
     base
     Cabal
@@ -78,5 +78,5 @@ mkDerivation {
   testToolDepends = [ hspec-discover ];
   homepage = "https://docs.hercules-ci.com";
   description = "Bindings for the Nix evaluator";
-  license = lib.licenses.asl20;
+  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
 }

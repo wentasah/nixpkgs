@@ -4,22 +4,19 @@
   fetchFromGitHub,
   pytest-asyncio,
   pytestCheckHook,
-  pythonOlder,
   setuptools,
 }:
 
 buildPythonPackage rec {
   pname = "jsonrpc-base";
-  version = "2.2.0";
+  version = "2.3.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "emlove";
     repo = "jsonrpc-base";
     tag = version;
-    hash = "sha256-AbpuAW+wuGc+Vj4FDFlyB2YbiwDxPLuyAGiNcmGU+Ss=";
+    hash = "sha256-6+j+k4Ka7dijtwzMhe6nneRaTgaE2iE6+GfHzooeQDM=";
   };
 
   nativeBuildInputs = [ setuptools ];
@@ -29,14 +26,14 @@ buildPythonPackage rec {
     pytestCheckHook
   ];
 
-  pytestFlagsArray = [ "tests.py" ];
+  enabledTestPaths = [ "tests.py" ];
 
   pythonImportsCheck = [ "jsonrpc_base" ];
 
-  meta = with lib; {
+  meta = {
     description = "JSON-RPC client library base interface";
     homepage = "https://github.com/emlove/jsonrpc-base";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ peterhoeg ];
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ peterhoeg ];
   };
 }

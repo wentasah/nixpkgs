@@ -2,30 +2,47 @@
   lib,
   fetchFromGitHub,
   gitMinimal,
-  python3,
+  python3Packages,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+let
+  pythonPackages = python3Packages.overrideScope (
+    self: super: {
+      pytest-randomly = super.pytest-randomly.overridePythonAttrs {
+        doCheck = false;
+      };
+    }
+  );
+in
+pythonPackages.buildPythonApplication (finalAttrs: {
   pname = "quark-engine";
-  version = "24.12.1";
+  version = "26.12.1";
   pyproject = true;
 
   src = fetchFromGitHub {
-    owner = "quark-engine";
+    owner = "ev-flow";
     repo = "quark-engine";
-    tag = "v${version}";
-    hash = "sha256-aOhqUuTT13xhcXXnY/P8NnF1PAqFn/2+wMizSA1Jb6o=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-edIfo+5r0itcBhTFZgsJiV36CbB1rRnMaSjJdHQ/syw=";
   };
 
-  build-system = with python3.pkgs; [ setuptools ];
+  pythonRelaxDeps = [
+    "androguard"
+    "pathvalidate"
+    "r2pipe"
+  ];
 
-  dependencies = with python3.pkgs; [
+  build-system = with pythonPackages; [ setuptools ];
+
+  dependencies = with pythonPackages; [
     androguard
     click
     colorama
+    dextrace
     gitMinimal
     graphviz
     pandas
+    pathvalidate
     plotly
     prettytable
     prompt-toolkit
@@ -35,18 +52,16 @@ python3.pkgs.buildPythonApplication rec {
     tqdm
   ];
 
-  pythonRelaxDeps = [ "r2pipe" ];
-
   # Project has no tests
   doCheck = false;
 
   pythonImportsCheck = [ "quark" ];
 
-  meta = with lib; {
+  meta = {
     description = "Android malware (analysis and scoring) system";
     homepage = "https://quark-engine.readthedocs.io/";
-    changelog = "https://github.com/quark-engine/quark-engine/releases/tag/v${version}";
-    license = with licenses; [ gpl3Only ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/ev-flow/quark-engine/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

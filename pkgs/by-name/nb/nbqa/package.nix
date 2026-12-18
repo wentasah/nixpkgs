@@ -7,6 +7,7 @@
   ruff,
 
   # tests
+  addBinToPathHook,
   versionCheckHook,
 
   nix-update-script,
@@ -15,14 +16,14 @@
 let
   nbqa = python3Packages.buildPythonApplication rec {
     pname = "nbqa";
-    version = "1.9.1";
+    version = "1.10.0";
     pyproject = true;
 
     src = fetchFromGitHub {
       owner = "nbQA-dev";
       repo = "nbQA";
       tag = version;
-      hash = "sha256-qVNJ8f8vUlTCi5DbvG70orcSnulH60UcI5iABtXYUog=";
+      hash = "sha256-UF9l9GrWRsHcxvAgcCw2WD0bJhplMQKVfB2PD57U6JY=";
     };
 
     build-system = with python3Packages; [
@@ -51,14 +52,12 @@ let
       tomli
     ];
 
+    # Force using the Ruff executable rather than the Python package
     postPatch = ''
-      # Force using the Ruff executable rather than the Python package
-      substituteInPlace nbqa/__main__.py --replace 'if shell:' 'if shell or main_command == "ruff":'
-    '';
-
-    preCheck = ''
-      # Allow the tests to run `nbqa` itself from the path
-      export PATH="$out/bin":"$PATH"
+      substituteInPlace nbqa/__main__.py \
+        --replace-fail \
+          'if shell:' \
+          'if shell or main_command == "ruff":'
     '';
 
     nativeCheckInputs =
@@ -71,9 +70,11 @@ let
         pytestCheckHook
         yapf
       ])
-      ++ lib.flatten (lib.attrValues optional-dependencies)
-      ++ [ versionCheckHook ];
-    versionCheckProgramArg = [ "--version" ];
+      ++ lib.concatAttrValues optional-dependencies
+      ++ [
+        addBinToPathHook
+        versionCheckHook
+      ];
 
     disabledTests = [
       # Test data not found
@@ -86,6 +87,9 @@ let
       "test_unable_to_reconstruct_message_pythonpath"
       "test_with_subcommand"
       "test_pylint_works"
+
+      # ruff output has changed and invalidates the snapshot tests (AssertionError)
+      "test_ruff_works"
     ];
 
     disabledTestPaths = [
@@ -114,7 +118,7 @@ let
       changelog = "https://nbqa.readthedocs.io/en/latest/history.html";
       description = "Run ruff, isort, pyupgrade, mypy, pylint, flake8, black, blacken-docs, and more on Jupyter Notebooks";
       license = lib.licenses.mit;
-      maintainers = with lib.maintainers; [ l0b0 ];
+      maintainers = [ ];
       mainProgram = "nbqa";
     };
   };

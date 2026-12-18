@@ -3,27 +3,24 @@
   aiohttp,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
   setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "myuplink";
-  version = "0.6.0";
+  version = "0.8.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.9";
 
   src = fetchFromGitHub {
     owner = "pajzo";
     repo = "myuplink";
-    tag = version;
-    hash = "sha256-QIFTM4RQR3C67q+sBUCPhUyXylzplNAppHjzvU7i2YU=";
+    tag = finalAttrs.version;
+    hash = "sha256-/9gKaNvb8U15hGo1sar13dnJOgxQ2/Zd+uMcQnG2uC8=";
   };
 
   postPatch = ''
     substituteInPlace setup.cfg \
-      --replace-fail "%%VERSION_NO%%" "${version}"
+      --replace-fail "%%VERSION_NO%%" "${finalAttrs.version}"
   '';
 
   build-system = [ setuptools ];
@@ -32,11 +29,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "myuplink" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module to interact with the myUplink API";
     homepage = "https://github.com/pajzo/myuplink";
-    changelog = "https://github.com/pajzo/myuplink/releases/tag/${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/pajzo/myuplink/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

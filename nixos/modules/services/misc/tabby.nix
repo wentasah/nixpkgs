@@ -16,7 +16,8 @@ in
 {
   imports = [
     (mkRemovedOptionModule [
-      "settings"
+      "services"
+      "tabby"
       "indexInterval"
     ] "These options are now managed within the tabby WebGUI")
   ];
@@ -69,7 +70,7 @@ in
           $ sudo chown -R tabby:tabby /var/lib/tabby/models/
 
           See for Model Options:
-          > https://github.com/TabbyML/registry-tabby
+          > <https://github.com/TabbyML/registry-tabby>
         '';
       };
 
@@ -97,7 +98,7 @@ in
 
           - nixpkgs.config.cudaSupport
           - nixpkgs.config.rocmSupport
-          - if stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64
+          - if stdenv.hostPlatform.isDarwin
 
           IFF multiple acceleration methods are found to be enabled or if you
           haven't set either `cudaSupport or rocmSupport` you will have to
@@ -113,7 +114,7 @@ in
           Enable sending anonymous usage data.
 
           See for more details:
-          > https://tabby.tabbyml.com/docs/configuration#usage-collection
+          > <https://tabby.tabbyml.com/docs/configuration#usage-collection>
         '';
       };
     };

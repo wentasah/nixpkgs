@@ -1,33 +1,38 @@
 {
   lib,
-  stdenv,
+  stdenvNoCC,
   fetchFromGitHub,
 }:
 
-stdenv.mkDerivation rec {
+stdenvNoCC.mkDerivation (finalAttrs: {
   pname = "zsh-vi-mode";
-  version = "0.11.0";
+  version = "0.13.0";
 
   src = fetchFromGitHub {
     owner = "jeffreytse";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-xbchXJTFWeABTwq6h4KWLh+EvydDrDzcY9AQVK65RS8=";
+    repo = "zsh-vi-mode";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-ZIg6LC2q0Er5g1cqoFjxx3q6lqHDSSw0G+h6okNRrzw=";
   };
 
+  __structuredAttrs = true;
   strictDeps = true;
   dontBuild = true;
 
   installPhase = ''
-    mkdir -p $out/share/${pname}
-    cp *.zsh $out/share/${pname}/
+    mkdir -p $out/share/zsh-vi-mode
+    cp *.zsh $out/share/zsh-vi-mode/
   '';
 
-  meta = with lib; {
-    homepage = "https://github.com/jeffreytse/zsh-vi-mode";
-    license = licenses.mit;
+  meta = {
     description = "Better and friendly vi(vim) mode plugin for ZSH";
-    maintainers = with maintainers; [ kyleondy ];
-    platforms = platforms.all;
+    homepage = "https://github.com/jeffreytse/zsh-vi-mode";
+    changelog = "https://github.com/jeffreytse/zsh-vi-mode/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      kyleondy
+      starryreverie
+    ];
+    platforms = lib.platforms.all;
   };
-}
+})

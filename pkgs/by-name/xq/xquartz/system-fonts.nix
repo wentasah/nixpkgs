@@ -1,13 +1,17 @@
-{ stdenv, xorg, fontDirs }:
+{
+  stdenv,
+  font-alias,
+  mkfontscale,
+  fontDirs,
+}:
 
 stdenv.mkDerivation {
   name = "xquartz-system-fonts";
   buildInputs = [
-    xorg.mkfontdir xorg.mkfontscale
+    mkfontscale
+    mkfontscale
   ];
   buildCommand = ''
-    source $stdenv/setup
-
     for i in ${toString fontDirs} ; do
       if [ -d $i/ ]; then
         list="$list $i";
@@ -29,6 +33,6 @@ stdenv.mkDerivation {
     rm -f fonts.dir fonts.scale fonts.alias
     mkfontdir
     mkfontscale
-    cat $( find ${xorg.fontalias}/ -name fonts.alias) >fonts.alias
+    cat $( find ${font-alias}/ -name fonts.alias) >fonts.alias
   '';
 }

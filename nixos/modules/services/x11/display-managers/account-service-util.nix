@@ -10,13 +10,11 @@
 python3.pkgs.buildPythonApplication {
   name = "set-session";
 
-  format = "other";
+  pyproject = false;
 
   src = ./set-session.py;
 
   dontUnpack = true;
-
-  strictDeps = false;
 
   nativeBuildInputs = [
     wrapGAppsNoGuiHook
@@ -39,7 +37,7 @@ python3.pkgs.buildPythonApplication {
     chmod +x $out/bin/set-session
   '';
 
-  meta = with lib; {
-    maintainers = with maintainers; [ ] ++ teams.pantheon.members;
+  meta = {
+    teams = [ lib.teams.pantheon ];
   };
 }

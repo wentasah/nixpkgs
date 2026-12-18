@@ -1,135 +1,100 @@
 {
-  alsa-lib,
-  libuuid,
-  cups,
-  dpkg,
-  fetchurl,
-  glib,
-  libssh2,
-  gtk3,
   lib,
+  stdenv,
+  fetchurl,
+  jq,
+
+  _7zz,
+  autoPatchelfHook,
+  dpkg,
+  makeShellWrapper,
+  wrapGAppsHook3,
+  writeShellApplication,
+
+  alsa-lib,
+  at-spi2-core,
+  coreutils,
+  cups,
+  glib,
+  gnused,
+  gtk3,
+  libGL,
   libayatana-appindicator,
   libdrm,
+  libgbm,
   libgcrypt,
   libkrb5,
   libnotify,
-  libgbm,
   libpulseaudio,
-  libGL,
+  libssh2,
+  libuuid,
+  libxdamage,
   nss,
-  xorg,
-  systemd,
-  stdenv,
-  vips,
-  at-spi2-core,
-  autoPatchelfHook,
-  makeShellWrapper,
-  wrapGAppsHook3,
+  systemdLibs,
+
   commandLineArgs ? "",
-}:
+  disableAutoUpdate ? true,
+}@args:
 
 let
-  sources = import ./sources.nix;
-  srcs = {
-    x86_64-linux = fetchurl {
-      url = sources.amd64_url;
-      hash = sources.amd64_hash;
-    };
-    aarch64-linux = fetchurl {
-      url = sources.arm64_url;
-      hash = sources.arm64_hash;
-    };
+  passthru = finalAttrs: {
+    sources = lib.importJSON ./sources.json;
+    source =
+      finalAttrs.passthru.sources.${stdenv.hostPlatform.system}
+        or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
+
+    src = with finalAttrs.passthru; fetchqq source.src.url source.src.hash;
+
+    fetchqq =
+      url: hash:
+      fetchurl {
+        inherit url hash;
+        nativeBuildInputs = [ jq ];
+        netrcPhase = ''
+          touch netrc
+          # https://github.com/flathub/com.qq.QQ/issues/274#issuecomment-5512982615
+          signedUrl=$(
+            curl -fsS --retry 3 --connect-timeout 15 --max-time 60 -X POST "https://im.qq.com/http2rpc/gotrpc/noauth/trpc.qqntv2.urlsign.UrlSign/GetSign" \
+              -H "Content-Type: application/json" \
+              -H 'x-oidb: {"uint32_command":"0x9b8e","uint32_service_type":1}' \
+              --data ${lib.escapeShellArg (lib.toJSON { inherit url; })} \
+              | jq -er '.data.url'
+          )
+          urls=("$signedUrl")
+        '';
+      };
+
+    # nixpkgs-update: no auto update
+    updateScript = ./update.sh;
   };
-  src =
-    srcs.${stdenv.hostPlatform.system} or (throw "Unsupported system: ${stdenv.hostPlatform.system}");
+
+  meta =
+    finalAttrs:
+    {
+      homepage = "https://im.qq.com/index/";
+      description = "Messaging app";
+      platforms = lib.attrNames finalAttrs.passthru.sources;
+      license = lib.licenses.unfree;
+      sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+      maintainers = with lib.maintainers; [
+        bot-wxt1221
+        fee1-dead
+        prince213
+        ryan4yin
+      ];
+    }
+    // lib.optionalAttrs stdenv.hostPlatform.isLinux {
+      mainProgram = "qq";
+    };
+
+  args' = args // {
+    pname = "qq";
+    inherit
+      commandLineArgs
+      disableAutoUpdate
+      passthru
+      meta
+      ;
+  };
 in
-stdenv.mkDerivation {
-  pname = "qq";
-  version = sources.version;
-  inherit src;
-
-  nativeBuildInputs = [
-    autoPatchelfHook
-    makeShellWrapper
-    wrapGAppsHook3
-    dpkg
-  ];
-
-  buildInputs = [
-    alsa-lib
-    at-spi2-core
-    cups
-    glib
-    gtk3
-    libdrm
-    libpulseaudio
-    libgcrypt
-    libkrb5
-    libgbm
-    nss
-    vips
-    xorg.libXdamage
-  ];
-
-  dontWrapGApps = true;
-
-  runtimeDependencies = map lib.getLib [
-    systemd
-    libkrb5
-  ];
-
-  installPhase = ''
-    runHook preInstall
-
-    mkdir -p $out/bin
-    cp -r opt $out/opt
-    cp -r usr/share $out/share
-    substituteInPlace $out/share/applications/qq.desktop \
-      --replace-fail "/opt/QQ/qq" "$out/bin/qq" \
-      --replace-fail "/usr/share" "$out/share"
-    makeShellWrapper $out/opt/QQ/qq $out/bin/qq \
-      --prefix XDG_DATA_DIRS : "$GSETTINGS_SCHEMAS_PATH" \
-      --prefix LD_PRELOAD : "${lib.makeLibraryPath [ libssh2 ]}/libssh2.so.1" \
-      --prefix LD_LIBRARY_PATH : "${
-        lib.makeLibraryPath [
-          libGL
-          libuuid
-        ]
-      }" \
-      --add-flags "\''${NIXOS_OZONE_WL:+\''${WAYLAND_DISPLAY:+--ozone-platform-hint=auto --enable-features=WaylandWindowDecorations --enable-wayland-ime=true}}" \
-      --add-flags ${lib.escapeShellArg commandLineArgs} \
-      "''${gappsWrapperArgs[@]}"
-
-    # Remove bundled libraries
-    rm -r $out/opt/QQ/resources/app/sharp-lib
-
-    # https://aur.archlinux.org/cgit/aur.git/commit/?h=linuxqq&id=f7644776ee62fa20e5eb30d0b1ba832513c77793
-    rm -r $out/opt/QQ/resources/app/libssh2.so.1
-
-    # https://github.com/microcai/gentoo-zh/commit/06ad5e702327adfe5604c276635ae8a373f7d29e
-    ln -s ${libayatana-appindicator}/lib/libayatana-appindicator3.so \
-      $out/opt/QQ/libappindicator3.so
-
-    ln -s ${libnotify}/lib/libnotify.so \
-      $out/opt/QQ/libnotify.so
-
-    runHook postInstall
-  '';
-
-  passthru.updateScript = ./update.sh;
-
-  meta = {
-    homepage = "https://im.qq.com/linuxqq/";
-    description = "Messaging app";
-    platforms = [
-      "x86_64-linux"
-      "aarch64-linux"
-    ];
-    license = lib.licenses.unfree;
-    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
-    maintainers = with lib.maintainers; [
-      fee1-dead
-      bot-wxt1221
-    ];
-  };
-}
+if stdenv.hostPlatform.isDarwin then import ./darwin.nix args' else import ./linux.nix args'

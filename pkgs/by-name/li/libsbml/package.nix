@@ -6,31 +6,36 @@
   pkg-config,
   bzip2,
   libxml2,
+  nix-update-script,
   swig,
+  zlib,
   python ? null,
   withPython ? false,
 }:
-stdenv.mkDerivation (attrs: {
+stdenv.mkDerivation (finalAttrs: {
   pname = "libsbml";
-  version = "5.20.4";
+  version = "5.22.0";
 
   src = fetchFromGitHub {
     owner = "sbmlteam";
     repo = "libsbml";
-    rev = "v${attrs.version}";
-    hash = "sha256-qWTN033YU4iWzt+mXQaP5W/6IF5nebF4PwNVkyL8wTg=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-r7qe7/guVJEEcoLC/elz03LlxS721SEI8Pz8wdHCNYE=";
   };
 
   nativeBuildInputs = [
     cmake
     pkg-config
     swig
-  ] ++ lib.optional withPython python.pkgs.pythonImportsCheckHook;
+  ]
+  ++ lib.optional withPython python.pkgs.pythonImportsCheckHook;
 
   buildInputs = [
-    bzip2.dev
+    bzip2
     libxml2
-  ] ++ lib.optional withPython python;
+    zlib
+  ]
+  ++ lib.optional withPython python;
 
   # libSBML doesn't always make use of pkg-config
   cmakeFlags = [
@@ -38,19 +43,24 @@ stdenv.mkDerivation (attrs: {
     "-DLIBXML_LIBRARY=${lib.getLib libxml2}/lib/libxml2${stdenv.hostPlatform.extensions.sharedLibrary}"
     "-DPKG_CONFIG_EXECUTABLE=${lib.getBin pkg-config}/bin/pkg-config"
     "-DSWIG_EXECUTABLE=${lib.getBin swig}/bin/swig"
-  ] ++ lib.optional withPython "-DWITH_PYTHON=ON";
+  ]
+  ++ lib.optional withPython "-DWITH_PYTHON=ON";
 
-  postInstall = lib.optional withPython ''
+  postInstall = lib.optionalString withPython ''
     mv $out/${python.sitePackages}/libsbml/libsbml.py $out/${python.sitePackages}/libsbml/__init__.py
   '';
 
   pythonImportsCheck = [ "libsbml" ];
 
-  meta = with lib; {
+  passthru = {
+    updateScript = nix-update-script { };
+  };
+
+  meta = {
     description = "Library for manipulating Systems Biology Markup Language (SBML)";
     homepage = "https://github.com/sbmlteam/libsbml";
-    license = licenses.lgpl21Only;
-    maintainers = [ maintainers.kupac ];
-    platforms = platforms.all;
+    license = lib.licenses.lgpl21Only;
+    maintainers = [ lib.maintainers.kupac ];
+    platforms = lib.platforms.all;
   };
 })

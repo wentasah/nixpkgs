@@ -2,20 +2,27 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  bashNonInteractive,
   coreutils,
   gawk,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "txt2man";
   version = "1.7.1";
 
   src = fetchFromGitHub {
     owner = "mvertes";
     repo = "txt2man";
-    rev = "txt2man-${version}";
+    rev = "txt2man-${finalAttrs.version}";
     hash = "sha256-Aqi5PNNaaM/tr9A/7vKeafYKYIs/kHbwHzE7+R/9r9s=";
   };
+
+  strictDeps = true;
+  __structuredAttrs = true;
+
+  # Shebangs of txt2man, src2man and bookman
+  buildInputs = [ bashNonInteractive ];
 
   makeFlags = [
     "prefix=${placeholder "out"}"
@@ -41,11 +48,11 @@ stdenv.mkDerivation rec {
     sh -c 'unset PATH; printf hello | ./txt2man'
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Convert flat ASCII text to man page format";
     homepage = "http://mvertes.free.fr/";
-    license = licenses.gpl2Plus;
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ bjornfor ];
+    license = lib.licenses.gpl2Plus;
+    platforms = lib.platforms.unix;
+    maintainers = with lib.maintainers; [ bjornfor ];
   };
-}
+})

@@ -2,47 +2,44 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  poetry-core,
+  hatchling,
   pytestCheckHook,
   python-gvm,
-  pythonAtLeast,
-  pythonOlder,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "gvm-tools";
-  version = "24.12.1";
+  version = "26.1.2";
   pyproject = true;
 
-  disabled = pythonOlder "3.9";
+  __darwinAllowLocalNetworking = true;
 
   src = fetchFromGitHub {
     owner = "greenbone";
     repo = "gvm-tools";
-    tag = "v${version}";
-    hash = "sha256-0YIWfeHd0Z50xschRHrVijhKQdDxvwR+gowEuAIc+OU=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Pqhgfo0TaGZk9dz5yCQ3CP208rMKx/DxSIQdQ3I/Nvc=";
   };
 
-  __darwinAllowLocalNetworking = true;
-
-  nativeBuildInputs = [ poetry-core ];
+  build-system = [ hatchling ];
 
   propagatedBuildInputs = [ python-gvm ];
 
-  nativeCheckInputs = [ pytestCheckHook ];
+  dependencies = [ pytestCheckHook ];
 
   disabledTests = [
     # Don't test sending
     "SendTargetTestCase"
-  ] ++ lib.optionals (pythonAtLeast "3.10") [ "HelpFormattingParserTestCase" ];
+    "HelpFormattingParserTestCase"
+  ];
 
   pythonImportsCheck = [ "gvmtools" ];
 
-  meta = with lib; {
+  meta = {
     description = "Collection of APIs that help with remote controlling a Greenbone Security Manager";
     homepage = "https://github.com/greenbone/gvm-tools";
-    changelog = "https://github.com/greenbone/gvm-tools/releases/tag/v${version}";
-    license = with licenses; [ gpl3Plus ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/greenbone/gvm-tools/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

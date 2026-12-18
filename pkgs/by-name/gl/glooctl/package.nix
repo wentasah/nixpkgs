@@ -1,51 +1,68 @@
 {
   lib,
+  stdenv,
   buildGoModule,
   fetchFromGitHub,
   installShellFiles,
+  writableTmpDirAsHomeHook,
+  nix-update-script,
+  versionCheckHook,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "glooctl";
-  version = "1.18.2";
+  version = "1.22.10";
 
   src = fetchFromGitHub {
     owner = "solo-io";
     repo = "gloo";
-    rev = "v${version}";
-    hash = "sha256-EpZaO7I8wQ8PnZKc8hBiK/mY+v+A8osuvrmGH/qGr64=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-4Ew6pVsGzzf6jdDNVsw+kLZS61YPasZJeoDvT8eIB74=";
   };
 
-  vendorHash = "sha256-N6S/g89mNsDlJIWOl9F4xo8L/k/k8971rEV9pSShf3U=";
+  vendorHash = "sha256-VNq6iADn/RXzSkc8rc5wWiThHhKT5zyGVmyS5NVBRLc=";
 
   subPackages = [ "projects/gloo/cli/cmd" ];
 
   nativeBuildInputs = [ installShellFiles ];
 
-  strictDeps = true;
-
   ldflags = [
     "-s"
-    "-X github.com/solo-io/gloo/pkg/version.Version=${version}"
+    "-X github.com/solo-io/gloo/pkg/version.Version=${finalAttrs.version}"
   ];
 
-  preCheck = ''
-    export HOME=$TMPDIR
-  '';
+  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
 
   postInstall = ''
     mv $out/bin/cmd $out/bin/glooctl
+  ''
+  + lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     installShellCompletion --cmd glooctl \
       --bash <($out/bin/glooctl completion bash) \
       --zsh <($out/bin/glooctl completion zsh)
   '';
 
+  nativeInstallCheckInputs = [
+    versionCheckHook
+    writableTmpDirAsHomeHook
+  ];
+  versionCheckProgramArg = "version";
+  versionCheckKeepEnvironment = [ "HOME" ];
+  doInstallCheck = true;
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "v(1\\.[0-9]+\\.[0-9]+)"
+    ];
+  };
+
   meta = {
     description = "Unified CLI for Gloo, the feature-rich, Kubernetes-native, next-generation API gateway built on Envoy";
     mainProgram = "glooctl";
     homepage = "https://docs.solo.io/gloo-edge/latest/reference/cli/glooctl/";
-    changelog = "https://github.com/solo-io/gloo/releases/tag/v${version}";
+    changelog = "https://github.com/solo-io/gloo/releases/tag/v${finalAttrs.version}";
     license = lib.licenses.asl20;
-    maintainers = [ ];
+    maintainers = with lib.maintainers; [ kamadorueda ];
   };
-}
+})

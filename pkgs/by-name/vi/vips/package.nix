@@ -4,17 +4,16 @@
   fetchFromGitHub,
 
   # Native build inputs
-  docbook-xsl-nons,
+  gi-docgen,
   gobject-introspection,
-  gtk-doc,
+  installShellFiles,
   meson,
   ninja,
   pkg-config,
+  buildPackages,
 
   # Build inputs
-  ApplicationServices,
   expat,
-  Foundation,
   glib,
   libxml2,
   python3,
@@ -32,9 +31,11 @@
   libimagequant,
   libjpeg,
   libjxl,
+  libraw,
   librsvg,
-  libspng,
+  libpng,
   libtiff,
+  libultrahdr,
   libwebp,
   matio,
   openexr,
@@ -42,120 +43,149 @@
   openslide,
   pango,
   poppler,
+  withIntrospection ?
+    lib.meta.availableOn stdenv.hostPlatform gobject-introspection
+    && stdenv.hostPlatform.emulatorAvailable buildPackages,
+  withDevDoc ?
+    withIntrospection
+    && !stdenv.hostPlatform.isFreeBSD
+    && !(stdenv.hostPlatform.isRiscV && stdenv.hostPlatform.isLinux),
+
+  # Check inputs
+  bc,
 
   # passthru
   testers,
   nix-update-script,
+  imaginary,
+  versionCheckHook,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "vips";
-  version = "8.16.0";
+  version = "8.19.0";
+
+  __structuredAttrs = true;
 
   outputs = [
     "bin"
     "out"
     "man"
     "dev"
-  ] ++ lib.optionals (!stdenv.hostPlatform.isDarwin) [ "devdoc" ];
+  ]
+  ++ lib.optionals withDevDoc [ "devdoc" ];
 
   src = fetchFromGitHub {
     owner = "libvips";
     repo = "libvips";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-Cx657BEZecPeB9rCeVym3C/d+/u+YLJn9vwxfe8b0dM=";
-    # Remove unicode file names which leads to different checksums on HFS+
-    # vs. other filesystems because of unicode normalisation.
-    postFetch = ''
-      rm -r $out/test/test-suite/images/
-    '';
+    hash = "sha256-MewSnGtSq1WLfosLmZuaPaVgxe3cvpbLbj5ULmP1K9M=";
   };
 
-  nativeBuildInputs =
-    [
-      docbook-xsl-nons
-      gobject-introspection
-      meson
-      ninja
-      pkg-config
-    ]
-    ++ lib.optionals (!stdenv.hostPlatform.isDarwin) [
-      gtk-doc
-    ];
+  postPatch = ''
+    patchShebangs .
+  '';
 
-  buildInputs =
-    [
-      glib
-      libxml2
-      expat
-      (python3.withPackages (p: [ p.pycairo ]))
+  strictDeps = true;
 
-      # Optional dependencies
-      cfitsio
-      cgif
-      fftw
-      imagemagick
-      lcms2
-      libarchive
-      libexif
-      libheif
-      libhwy
-      libimagequant
-      libjpeg
-      libjxl
-      librsvg
-      libspng
-      libtiff
-      libwebp
-      matio
-      openexr
-      openjpeg
-      openslide
-      pango
-      poppler
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [
-      ApplicationServices
-      Foundation
-    ];
+  nativeBuildInputs = [
+    installShellFiles
+    meson
+    ninja
+    pkg-config
+  ]
+  ++ lib.optionals withIntrospection [
+    gobject-introspection
+  ]
+  ++ lib.optionals withDevDoc [
+    gi-docgen
+    python3
+  ];
+
+  buildInputs = [
+    glib
+    libxml2
+    expat
+    (python3.withPackages (p: [ p.pycairo ]))
+
+    # Optional dependencies
+    cfitsio
+    cgif
+    fftw
+    imagemagick
+    lcms2
+    libarchive
+    libexif
+    libheif
+    libhwy
+    libimagequant
+    libjpeg
+    libjxl
+    libraw
+    librsvg
+    libpng
+    libtiff
+    libultrahdr
+    libwebp
+    matio
+    openexr
+    openjpeg
+    openslide
+    pango
+    poppler
+  ];
 
   # Required by .pc file
   propagatedBuildInputs = [
     glib
   ];
 
-  mesonFlags =
-    [
-      (lib.mesonEnable "pdfium" false)
-      (lib.mesonEnable "nifti" false)
-    ]
-    ++ lib.optional (!stdenv.hostPlatform.isDarwin) (lib.mesonBool "gtk_doc" true)
-    ++ lib.optional (imagemagick == null) (lib.mesonEnable "magick" false);
+  mesonFlags = [
+    (lib.mesonBool "deprecated" true)
+    (lib.mesonEnable "pdfium" false)
+    (lib.mesonEnable "nifti" false)
+    (lib.mesonEnable "spng" false) # we want to use libpng
+    (lib.mesonBool "examples" false)
+    (lib.mesonEnable "introspection" withIntrospection)
+  ]
+  ++ lib.optional withDevDoc (lib.mesonBool "docs" true)
+  ++ lib.optional (imagemagick == null) (lib.mesonEnable "magick" false);
+
+  doCheck = true;
+  nativeCheckInputs = [ bc ];
+
+  postInstall = ''
+    installShellCompletion --bash --name vips ../completions/vips-completion.bash
+  '';
+
+  postFixup = ''
+    moveToOutput "share/doc" "$devdoc"
+  '';
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
 
   passthru = {
     tests = {
       pkg-config = testers.hasPkgConfigModules {
         package = finalAttrs.finalPackage;
       };
-      version = testers.testVersion {
-        package = finalAttrs.finalPackage;
-        command = "vips --version";
-      };
+      inherit imaginary;
     };
     updateScript = nix-update-script {
       extraArgs = [
         "--version-regex"
-        "v([0-9.]+)"
+        "^v([0-9.]+)$"
       ];
     };
   };
 
-  meta = with lib; {
-    changelog = "https://github.com/libvips/libvips/blob/${finalAttrs.src.rev}/ChangeLog";
+  meta = {
+    changelog = "https://github.com/libvips/libvips/blob/${finalAttrs.src.tag}/ChangeLog";
     homepage = "https://www.libvips.org/";
     description = "Image processing system for large images";
-    license = licenses.lgpl2Plus;
-    maintainers = with maintainers; [
+    license = lib.licenses.lgpl21Plus;
+    maintainers = with lib.maintainers; [
       kovirobi
       anthonyroussel
     ];
@@ -163,7 +193,7 @@ stdenv.mkDerivation (finalAttrs: {
       "vips"
       "vips-cpp"
     ];
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
     mainProgram = "vips";
   };
 })

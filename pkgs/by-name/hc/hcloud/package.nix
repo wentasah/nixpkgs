@@ -5,23 +5,23 @@
   installShellFiles,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "hcloud";
-  version = "1.49.0";
+  version = "1.70.0";
 
   src = fetchFromGitHub {
     owner = "hetznercloud";
     repo = "cli";
-    tag = "v${version}";
-    hash = "sha256-Va6OWoBSEO+u1J1jYG6O0u7urnNkAPqXPBCFCHYO7VU=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-aPp8Yso/jURZbm4iKkdEcNqrrqK5SrTg6g7v12KPHGo=";
   };
 
-  vendorHash = "sha256-dwuxywNtXeup1hF4XyOLzhA6c1l1HG+JZGG7naZA75E=";
+  vendorHash = "sha256-JruFGjUz+8ecnHBc6Z19GYD/86CBrTijFSWQgVq1Hhc=";
 
   ldflags = [
     "-s"
     "-w"
-    "-X=github.com/hetznercloud/cli/internal/version.Version=${version}"
+    "-X=github.com/hetznercloud/cli/internal/version.Version=${finalAttrs.version}"
   ];
 
   subPackages = [ "cmd/hcloud" ];
@@ -35,15 +35,15 @@ buildGoModule rec {
     done
   '';
 
-  meta = with lib; {
-    changelog = "https://github.com/hetznercloud/cli/releases/tag/v${version}";
+  meta = {
+    changelog = "https://github.com/hetznercloud/cli/releases/tag/v${finalAttrs.version}";
     description = "Command-line interface for Hetzner Cloud, a provider for cloud virtual private servers";
     mainProgram = "hcloud";
     homepage = "https://github.com/hetznercloud/cli";
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       zauberpony
       techknowlogick
     ];
   };
-}
+})

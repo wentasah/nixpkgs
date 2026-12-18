@@ -6,27 +6,25 @@
   fetchFromGitHub,
 }:
 
-let
-  version = "1.5.0";
-in
-buildPecl {
-  inherit version;
+buildPecl (finalAttrs: {
+  version = "2.0.0";
   pname = "ds";
 
   src = fetchFromGitHub {
     owner = "php-ds";
     repo = "ext-ds";
-    rev = "v${version}";
-    sha256 = "sha256-lL1PUjc4bMTsWm2th0wDxnMaGuVziBUtgK88bUJXuBY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-QWBxjt3rzD3m3y2ScbYvtZnjPUYsd3uMMQOFY/RQ3Io=";
   };
 
   buildInputs = [ pcre2 ];
 
-  meta = with lib; {
-    changelog = "https://github.com/php-ds/ext-ds/releases/tag/v${version}";
+  meta = {
+    broken = lib.versionAtLeast php.version "8.6";
+    changelog = "https://github.com/php-ds/ext-ds/releases/tag/v${finalAttrs.version}";
     description = "Extension providing efficient data structures for PHP";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     homepage = "https://github.com/php-ds/ext-ds";
-    maintainers = teams.php.members;
+    teams = [ lib.teams.php ];
   };
-}
+})

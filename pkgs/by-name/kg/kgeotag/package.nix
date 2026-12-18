@@ -1,41 +1,42 @@
 {
   stdenv,
   cmake,
-  extra-cmake-modules,
   fetchFromGitLab,
   lib,
-  libsForQt5,
+  kdePackages,
+  qt6,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "kgeotag";
-  version = "1.7.0";
+  version = "2.0.0";
 
   src = fetchFromGitLab {
     domain = "invent.kde.org";
     repo = "kgeotag";
     owner = "graphics";
-    rev = "v${version}";
-    hash = "sha256-/NYAR/18Dh+fphCBz/zFWj/xqEl28e77ZtV8LlcGyMI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-u/5449cOOn7yoD1a2wd64es0AGaUOVrD9GIUzWecbc0=";
   };
 
   nativeBuildInputs = [
     cmake
-    extra-cmake-modules
-    libsForQt5.wrapQtAppsHook
+    kdePackages.extra-cmake-modules
+    qt6.wrapQtAppsHook
   ];
 
   buildInputs = [
-    libsForQt5.libkexiv2
-    libsForQt5.marble
+    kdePackages.libkexiv2
+    kdePackages.marble
+    qt6.qtwebengine
   ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://kgeotag.kde.org/";
     description = "Stand-alone photo geotagging program";
     changelog = "https://invent.kde.org/graphics/kgeotag/-/blob/master/CHANGELOG.rst";
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [ cimm ];
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [ cimm ];
     mainProgram = "kgeotag";
   };
-}
+})

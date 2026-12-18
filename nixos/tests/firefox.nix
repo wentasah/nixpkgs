@@ -1,4 +1,9 @@
-import ./make-test-python.nix ({ lib, pkgs, firefoxPackage, ... }:
+{
+  lib,
+  pkgs,
+  firefoxPackage,
+  ...
+}:
 {
   name = firefoxPackage.pname;
 
@@ -6,11 +11,11 @@ import ./make-test-python.nix ({ lib, pkgs, firefoxPackage, ... }:
     maintainers = [ shlevy ];
   };
 
-  nodes.machine =
-    { pkgs, ... }:
+  containers.machine =
+    { ... }:
 
-    { imports = [ ./common/x11.nix ];
-      environment.systemPackages = [ pkgs.xdotool ];
+    {
+      imports = [ ./common/x11.nix ];
 
       programs.firefox = {
         enable = true;
@@ -18,27 +23,50 @@ import ./make-test-python.nix ({ lib, pkgs, firefoxPackage, ... }:
         package = firefoxPackage;
       };
 
-      hardware.alsa = {
-        enable = true;
-        enableRecorder = true;
-        defaultDevice.playback = "pcm.recorder";
+      services.pipewire = {
+        enable = false;
+        alsa.enable = false;
+        pulse.enable = false;
       };
+
+      services.pulseaudio = {
+        enable = true;
+        systemWide = true;
+        extraConfig = ''
+          load-module module-null-sink sink_name=recorder
+          set-default-sink recorder
+        '';
+      };
+
+      users.users.root.extraGroups = [ "pulse-access" ];
+
+      systemd.services.pulseaudio.wantedBy = [ "multi-user.target" ];
 
       systemd.services.audio-recorder = {
         description = "Record NixOS test audio to /tmp/record.wav";
-        script = "${pkgs.alsa-utils}/bin/arecord -Drecorder -fS16_LE -r48000 -c2 /tmp/record.wav";
+        after = [ "pulseaudio.service" ];
+        requires = [ "pulseaudio.service" ];
+        script = ''
+          ${pkgs.pulseaudio}/bin/parec \
+            --device=recorder.monitor \
+            --file-format=wav \
+            /tmp/record.wav
+        '';
       };
 
     };
 
-  testScript = let
-    exe = lib.getExe firefoxPackage;
-  in ''
+  testScript =
+    let
+      exe = lib.getExe firefoxPackage;
+    in
+    ''
       from contextlib import contextmanager
+      from datetime import timedelta
 
 
       @contextmanager
-      def record_audio(machine: Machine):
+      def record_audio(machine: BaseMachine):
           """
           Perform actions while recording the
           machine audio output.
@@ -48,7 +76,7 @@ import ./make-test-python.nix ({ lib, pkgs, firefoxPackage, ... }:
           machine.systemctl("stop audio-recorder")
 
 
-      def wait_for_sound(machine: Machine):
+      def wait_for_sound(machine: BaseMachine):
           """
           Wait until any sound has been emitted.
           """
@@ -65,7 +93,7 @@ import ./make-test-python.nix ({ lib, pkgs, firefoxPackage, ... }:
               )
               if status == 1:
                   break
-              machine.sleep(2)
+              machine.sleep(duration=timedelta(seconds=2))
 
 
       machine.wait_for_x()
@@ -75,7 +103,7 @@ import ./make-test-python.nix ({ lib, pkgs, firefoxPackage, ... }:
               "xterm -e '${exe} file://${pkgs.valgrind.doc}/share/doc/valgrind/html/index.html' >&2 &"
           )
           machine.wait_for_window("Valgrind")
-          machine.sleep(40)
+          machine.sleep(duration=timedelta(seconds=40))
 
       with subtest("Check whether Firefox can play sound"):
           with record_audio(machine):
@@ -83,18 +111,18 @@ import ./make-test-python.nix ({ lib, pkgs, firefoxPackage, ... }:
                   "${exe} file://${pkgs.sound-theme-freedesktop}/share/sounds/freedesktop/stereo/phone-incoming-call.oga >&2 &"
               )
               wait_for_sound(machine)
-          machine.copy_from_vm("/tmp/record.wav")
+          machine.copy_from_machine("/tmp/record.wav")
 
       with subtest("Close sound test tab"):
-          machine.execute("xdotool key ctrl+w")
+          machine.send_key("ctrl-w")
 
       with subtest("Close default browser prompt"):
-          machine.execute("xdotool key space")
+          machine.send_key("spc")
 
       with subtest("Wait until Firefox draws the developer tool panel"):
-          machine.sleep(10)
+          machine.sleep(duration=timedelta(seconds=10))
           machine.succeed("xwininfo -root -tree | grep Valgrind")
           machine.screenshot("screen")
     '';
 
-})
+}

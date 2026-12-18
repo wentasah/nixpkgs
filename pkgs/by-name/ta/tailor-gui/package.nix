@@ -29,10 +29,14 @@ stdenv.mkDerivation {
     version
     ;
 
-  cargoDeps = rustPlatform.fetchCargoTarball {
-    inherit src sourceRoot;
-    name = "${pname}-${version}";
-    hash = "sha256-jcjq0uls28V8Ka2CMM8oOQmZZRUr9eEQeVtW56AmU28=";
+  cargoDeps = rustPlatform.fetchCargoVendor {
+    inherit
+      pname
+      version
+      src
+      sourceRoot
+      ;
+    hash = "sha256-jeI98XnlzPlr6wUSdH1EDcBYLz/ZHBzQ60gviAoxdVM=";
   };
 
   nativeBuildInputs = [
@@ -52,7 +56,7 @@ stdenv.mkDerivation {
     gtk4
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Rust GUI for interacting with hardware from TUXEDO Computers";
     mainProgram = "tailor_gui";
     longDescription = ''
@@ -60,11 +64,8 @@ stdenv.mkDerivation {
       written in Rust.
     '';
     homepage = "https://github.com/AaronErhardt/tuxedo-rs";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [
-      mrcjkb
-      xaverdh
-    ];
-    platforms = platforms.linux;
+    license = lib.licenses.gpl2Plus;
+    maintainers = [ ];
+    platforms = lib.platforms.linux;
   };
 }

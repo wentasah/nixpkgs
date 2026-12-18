@@ -3,35 +3,49 @@
   stdenv,
   fetchFromGitHub,
   libxcb,
-  xcbutil,
-  xcbutilwm,
+  libxcb-util,
+  libxcb-wm,
+  versionCheckHook,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "xdo";
   version = "0.5.7";
 
   src = fetchFromGitHub {
     owner = "baskerville";
     repo = "xdo";
-    rev = version;
-    sha256 = "1h3jrygcjjbavdbkpx2hscsf0yf97gk487lzjdlvymd7dxdv9hy9";
+    tag = finalAttrs.version;
+    hash = "sha256-ycO0W2+nVb9pk58eROY7yXngNNNQ9DtX22pJyZ7PcsA=";
   };
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   makeFlags = [ "PREFIX=$(out)" ];
 
   buildInputs = [
     libxcb
-    xcbutilwm
-    xcbutil
+    libxcb-wm
+    libxcb-util
   ];
 
-  meta = with lib; {
+  doInstallCheck = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  versionCheckProgramArg = "-v";
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Small X utility to perform elementary actions on windows";
     homepage = "https://github.com/baskerville/xdo";
-    maintainers = with maintainers; [ meisternu ];
-    license = licenses.bsd2;
-    platforms = platforms.linux;
+    maintainers = with lib.maintainers; [
+      meisternu
+      ulysseszhan
+    ];
+    license = lib.licenses.bsd2;
+    platforms = lib.platforms.linux;
     mainProgram = "xdo";
   };
-}
+})

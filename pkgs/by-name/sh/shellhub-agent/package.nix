@@ -1,6 +1,7 @@
 {
   lib,
   buildGoModule,
+  coreutils,
   fetchFromGitHub,
   nix-update-script,
   makeWrapper,
@@ -10,26 +11,36 @@
   shellhub-agent,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "shellhub-agent";
-  version = "0.17.2";
+  version = "0.33.0";
 
   src = fetchFromGitHub {
     owner = "shellhub-io";
     repo = "shellhub";
-    rev = "v${version}";
-    hash = "sha256-zMAAimFrOMcBVKuFwl/UpJLEWJHrjH7DNno5KCEvGrM=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-VVhtzOu3DYXJzCUeOVViJTRCUFy/YrfkzyKP4dIjnHQ=";
   };
 
   modRoot = "./agent";
 
-  vendorHash = "sha256-jQNWuOwaAx//wDUVOrMc+ETWWbTCTp/SLwL2guERJB8=";
+  vendorHash = "sha256-duQLOEaBSQRMlC373MDhriBPsGyoxY8mlkG8qXe2oh0=";
 
   ldflags = [
     "-s"
     "-w"
-    "-X main.AgentVersion=v${version}"
+    "-X main.AgentVersion=v${finalAttrs.version}"
   ];
+
+  preCheck = ''
+    substituteInPlace server/modes/host/sessioner_native_test.go \
+      --replace-fail '"/bin/true"' '"${coreutils}/bin/true"' \
+      --replace-fail 'touch %s' '${coreutils}/bin/touch %s' \
+      --replace-fail '$(seq ' '$(${coreutils}/bin/seq ' \
+      --replace-fail 'do sleep ' 'do ${coreutils}/bin/sleep ' \
+      --replace-fail '"sleep 60 & ' '"${coreutils}/bin/sleep 60 & ' \
+      --replace-fail '&& mv %[1]s' '&& ${coreutils}/bin/mv %[1]s'
+  '';
 
   passthru = {
     updateScript = nix-update-script { };
@@ -37,7 +48,7 @@ buildGoModule rec {
     tests.version = testers.testVersion {
       package = shellhub-agent;
       command = "agent --version";
-      version = "v${version}";
+      version = "v${finalAttrs.version}";
     };
   };
 
@@ -48,7 +59,7 @@ buildGoModule rec {
     wrapProgram $out/bin/agent --prefix PATH : ${lib.makeBinPath [ openssh ]}
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Enables easy access any Linux device behind firewall and NAT";
     longDescription = ''
       ShellHub is a modern SSH server for remotely accessing Linux devices via
@@ -57,9 +68,9 @@ buildGoModule rec {
       edge and cloud computing.
     '';
     homepage = "https://shellhub.io/";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ otavio ];
-    platforms = platforms.linux;
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ otavio ];
+    platforms = lib.platforms.linux;
     mainProgram = "agent";
   };
-}
+})

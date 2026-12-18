@@ -90,6 +90,7 @@ in
         enum
         package
         port
+        listOf
         ;
 
       assertStringPath =
@@ -163,9 +164,30 @@ in
 
         host = mkOption {
           type = str;
-          default = "localhost";
+          default =
+            if !cfg.database.createLocally then
+              "localhost"
+            else if cfg.database.type == "postgresql" then
+              "/run/postgresql"
+            else
+              "/run/mysqld/mysqld.sock";
+          defaultText = literalMD ''
+            `/run/postgresql` for PostgreSQL or `/run/mysqld/mysqld.sock` for
+            MySQL/MariaDB if [](#opt-services.keycloak.database.createLocally)
+            is enabled, otherwise `localhost`
+          '';
           description = ''
-            Hostname of the database to connect to.
+            Hostname of the database to connect to, or the path of a Unix
+            socket to connect through using socket authentication.
+
+            For PostgreSQL, a socket path is the directory containing the
+            socket (e.g. `/run/postgresql`). For MySQL and MariaDB, it is the
+            socket file itself (e.g. `/run/mysqld/mysqld.sock`). The
+            `junixsocket` plugins needed for PostgreSQL and MySQL socket
+            connections are added automatically.
+
+            Must be a socket path if
+            [](#opt-services.keycloak.database.createLocally) is enabled.
           '';
         };
 
@@ -179,20 +201,32 @@ in
           in
           mkOption {
             type = port;
-            default = dbPorts.${cfg.database.type};
-            defaultText = literalMD "default port of selected database";
+            default =
+              if cfg.database.createLocally && cfg.database.type == "postgresql" then
+                config.services.postgresql.settings.port
+              else
+                dbPorts.${cfg.database.type};
+            defaultText = literalMD ''
+              [](#opt-services.postgresql.settings.port) for a locally created
+              PostgreSQL database, otherwise the default port of the selected database.
+            '';
             description = ''
               Port of the database to connect to.
+
+              For PostgreSQL socket connections, this selects the socket file
+              (`.s.PGSQL.<port>`) within the socket directory. It is unused for
+              MySQL and MariaDB socket connections.
             '';
           };
 
         useSSL = mkOption {
           type = bool;
-          default = cfg.database.host != "localhost";
-          defaultText = literalExpression ''config.${opt.database.host} != "localhost"'';
+          default = cfg.database.host != "localhost" && !hasPrefix "/" cfg.database.host;
+          defaultText = literalExpression ''config.${opt.database.host} != "localhost" && !lib.hasPrefix "/" config.${opt.database.host}'';
           description = ''
-            Whether the database connection should be secured by SSL /
-            TLS.
+            Whether the database connection should be secured by SSL / TLS.
+
+            Defaults to `false` for localhost and Unix socket connections.
           '';
         };
 
@@ -215,10 +249,9 @@ in
           type = bool;
           default = true;
           description = ''
-            Whether a database should be automatically created on the
-            local host. Set this to false if you plan on provisioning a
-            local database yourself. This has no effect if
-            services.keycloak.database.host is customized.
+            Whether to create the database and user on the local host. Set
+            this to `false` if you use an external database or provision a
+            local one yourself.
           '';
         };
 
@@ -226,13 +259,8 @@ in
           type = str;
           default = "keycloak";
           description = ''
-            Database name to use when connecting to an external or
-            manually provisioned database; has no effect when a local
-            database is automatically provisioned.
-
-            To use this with a local database, set [](#opt-services.keycloak.database.createLocally) to
-            `false` and create the database and user
-            manually.
+            Name of the database to connect to. Must be `keycloak` if
+            [](#opt-services.keycloak.database.createLocally) is enabled.
           '';
         };
 
@@ -240,22 +268,21 @@ in
           type = str;
           default = "keycloak";
           description = ''
-            Username to use when connecting to an external or manually
-            provisioned database; has no effect when a local database is
-            automatically provisioned.
-
-            To use this with a local database, set [](#opt-services.keycloak.database.createLocally) to
-            `false` and create the database and user
-            manually.
+            Username to connect to the database with. Must be `keycloak` if
+            [](#opt-services.keycloak.database.createLocally) is enabled.
           '';
         };
 
         passwordFile = mkOption {
-          type = path;
+          type = nullOr path;
+          default = null;
           example = "/run/keys/db_password";
           apply = assertStringPath "passwordFile";
           description = ''
             The path to a file containing the database password.
+
+            Not required if [](#opt-services.keycloak.database.host) is a Unix
+            socket path.
           '';
         };
       };
@@ -285,6 +312,25 @@ in
           different theme types: for example, `account`,
           `login` etc. After adding a theme to this option you
           can select it by its name in Keycloak administration console.
+        '';
+      };
+
+      realmFiles = mkOption {
+        type = listOf path;
+        example = lib.literalExpression ''
+          [
+            ./some/realm.json
+            ./another/realm.json
+          ]
+        '';
+        default = [ ];
+        description = ''
+          Realm files that the server is going to import during startup.
+          If a realm already exists in the server, the import operation is
+          skipped. Importing the master realm is not supported. All files are
+          expected to be in `json` format. See the
+          [documentation](https://www.keycloak.org/server/importExport) for
+          further information.
         '';
       };
 
@@ -406,16 +452,18 @@ in
 
   config =
     let
-      # We only want to create a database if we're actually going to
-      # connect to it.
-      databaseActuallyCreateLocally = cfg.database.createLocally && cfg.database.host == "localhost";
-      createLocalPostgreSQL = databaseActuallyCreateLocally && cfg.database.type == "postgresql";
+      # Database connection paths:
+      # - createLocally creates the database and user locally, host must be a socket path
+      # - createLocally = false with a socket path connects through the socket without a password
+      # - createLocally = false with a hostname connects over TCP using passwordFile
+      createLocalPostgreSQL = cfg.database.createLocally && cfg.database.type == "postgresql";
       createLocalMySQL =
-        databaseActuallyCreateLocally
+        cfg.database.createLocally
         && elem cfg.database.type [
           "mysql"
           "mariadb"
         ];
+      isUnixSocket = hasPrefix "/" cfg.database.host;
 
       mySqlCaKeystore = pkgs.runCommand "mysql-ca-keystore" { } ''
         ${pkgs.jre}/bin/keytool -importcert -trustcacerts -alias MySQLCACert -file ${cfg.database.caCert} -keystore $out -storepass notsosecretpassword -noprompt
@@ -488,7 +536,16 @@ in
           ++ (with cfg.package.plugins; [
             quarkus-systemd-notify
             quarkus-systemd-notify-deployment
-          ]);
+          ])
+          # the MariaDB driver supports Unix sockets natively
+          ++ optionals (isUnixSocket && cfg.database.type != "mariadb") (
+            with cfg.package.plugins;
+            [
+              junixsocket-common
+              junixsocket-native-common
+            ]
+            ++ optionals (cfg.database.type == "mysql") [ junixsocket-mysql ]
+          );
       };
     in
     mkIf cfg.enable {
@@ -497,11 +554,6 @@ in
           assertion =
             (cfg.database.useSSL && cfg.database.type == "postgresql") -> (cfg.database.caCert != null);
           message = "A CA certificate must be specified (in 'services.keycloak.database.caCert') when PostgreSQL is used with SSL";
-        }
-        {
-          assertion =
-            createLocalPostgreSQL -> config.services.postgresql.settings.standard_conforming_strings or true;
-          message = "Setting up a local PostgreSQL db for Keycloak requires `standard_conforming_strings` turned on to work reliably";
         }
         {
           assertion = cfg.settings.hostname != null || !cfg.settings.hostname-strict or true;
@@ -533,6 +585,31 @@ in
             for more information.
           '';
         }
+        {
+          assertion = cfg.database.createLocally -> isUnixSocket;
+          message = ''
+            services.keycloak.database.host must be a Unix socket path (starting with /)
+            when services.keycloak.database.createLocally is enabled. To connect over TCP,
+            set services.keycloak.database.createLocally = false.
+          '';
+        }
+        {
+          assertion =
+            cfg.database.createLocally
+            -> cfg.database.name == "keycloak" && cfg.database.username == "keycloak";
+          message = ''
+            services.keycloak.database.name and services.keycloak.database.username must be
+            "keycloak" when services.keycloak.database.createLocally is enabled. To use other
+            names, set services.keycloak.database.createLocally = false.
+          '';
+        }
+        {
+          assertion = !isUnixSocket -> cfg.database.passwordFile != null;
+          message = ''
+            services.keycloak.database.passwordFile must be set when connecting over TCP
+            (services.keycloak.database.host not starting with /).
+          '';
+        }
       ];
 
       environment.systemPackages = [ keycloakBuild ];
@@ -562,106 +639,132 @@ in
               "trustCertificateKeyStorePassword=notsosecretpassword"
             ]
           );
+
+          dbName = cfg.database.name;
           dbProps = if cfg.database.type == "postgresql" then postgresParams else mariadbParams;
+
+          unixSocketUrl =
+            {
+              postgresql = "jdbc:postgresql://localhost/${dbName}?socketFactory=org.newsclub.net.unix.AFUNIXSocketFactory$FactoryArg&socketFactoryArg=${cfg.database.host}/.s.PGSQL.${toString cfg.database.port}&sslMode=disable";
+              mariadb = "jdbc:mariadb://address=(localSocket=${cfg.database.host})/${dbName}";
+              mysql = "jdbc:mysql://localhost/${dbName}?socketFactory=org.newsclub.net.mysql.AFUNIXDatabaseSocketFactoryCJ&junixsocket.file=${cfg.database.host}&sslMode=DISABLED";
+            }
+            .${cfg.database.type};
         in
         mkMerge [
           {
             db = if cfg.database.type == "postgresql" then "postgres" else cfg.database.type;
-            db-username = if databaseActuallyCreateLocally then "keycloak" else cfg.database.username;
-            db-password._secret = cfg.database.passwordFile;
+            db-username = cfg.database.username;
+            db-password = mkIf (cfg.database.passwordFile != null) {
+              _secret = cfg.database.passwordFile;
+            };
+          }
+          (mkIf isUnixSocket {
+            db-url = unixSocketUrl;
+          })
+          (mkIf (!isUnixSocket) {
             db-url-host = cfg.database.host;
             db-url-port = toString cfg.database.port;
-            db-url-database = if databaseActuallyCreateLocally then "keycloak" else cfg.database.name;
+            db-url-database = dbName;
             db-url-properties = prefixUnlessEmpty "?" dbProps;
             db-url = null;
-          }
+          })
           (mkIf (cfg.sslCertificate != null && cfg.sslCertificateKey != null) {
             https-certificate-file = "/run/keycloak/ssl/ssl_cert";
             https-certificate-key-file = "/run/keycloak/ssl/ssl_key";
           })
         ];
 
-      systemd.services.keycloakPostgreSQLInit = mkIf createLocalPostgreSQL {
-        after = [ "postgresql.service" ];
-        before = [ "keycloak.service" ];
-        bindsTo = [ "postgresql.service" ];
-        path = [ config.services.postgresql.package ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          User = "postgres";
-          Group = "postgres";
-          LoadCredential = [ "db_password:${cfg.database.passwordFile}" ];
-        };
-        script = ''
-          set -o errexit -o pipefail -o nounset -o errtrace
-          shopt -s inherit_errexit
-
-          create_role="$(mktemp)"
-          trap 'rm -f "$create_role"' EXIT
-
-          # Read the password from the credentials directory and
-          # escape any single quotes by adding additional single
-          # quotes after them, following the rules laid out here:
-          # https://www.postgresql.org/docs/current/sql-syntax-lexical.html#SQL-SYNTAX-CONSTANTS
-          db_password="$(<"$CREDENTIALS_DIRECTORY/db_password")"
-          db_password="''${db_password//\'/\'\'}"
-
-          echo "CREATE ROLE keycloak WITH LOGIN PASSWORD '$db_password' CREATEDB" > "$create_role"
-          psql -tAc "SELECT 1 FROM pg_roles WHERE rolname='keycloak'" | grep -q 1 || psql -tA --file="$create_role"
-          psql -tAc "SELECT 1 FROM pg_database WHERE datname = 'keycloak'" | grep -q 1 || psql -tAc 'CREATE DATABASE "keycloak" OWNER "keycloak"'
-        '';
+      services.postgresql = mkIf createLocalPostgreSQL {
+        enable = mkDefault true;
+        ensureDatabases = [ cfg.database.name ];
+        ensureUsers = [
+          {
+            name = cfg.database.username;
+            ensureDBOwnership = true;
+          }
+        ];
       };
 
-      systemd.services.keycloakMySQLInit = mkIf createLocalMySQL {
-        after = [ "mysql.service" ];
-        before = [ "keycloak.service" ];
-        bindsTo = [ "mysql.service" ];
-        path = [ config.services.mysql.package ];
-        serviceConfig = {
-          Type = "oneshot";
-          RemainAfterExit = true;
-          User = config.services.mysql.user;
-          Group = config.services.mysql.group;
-          LoadCredential = [ "db_password:${cfg.database.passwordFile}" ];
-        };
-        script = ''
-          set -o errexit -o pipefail -o nounset -o errtrace
-          shopt -s inherit_errexit
-
-          # Read the password from the credentials directory and
-          # escape any single quotes by adding additional single
-          # quotes after them, following the rules laid out here:
-          # https://dev.mysql.com/doc/refman/8.0/en/string-literals.html
-          db_password="$(<"$CREDENTIALS_DIRECTORY/db_password")"
-          db_password="''${db_password//\'/\'\'}"
-
-          ( echo "SET sql_mode = 'NO_BACKSLASH_ESCAPES';"
-            echo "CREATE USER IF NOT EXISTS 'keycloak'@'localhost' IDENTIFIED BY '$db_password';"
-            echo "CREATE DATABASE IF NOT EXISTS keycloak CHARACTER SET utf8 COLLATE utf8_unicode_ci;"
-            echo "GRANT ALL PRIVILEGES ON keycloak.* TO 'keycloak'@'localhost';"
-          ) | mysql -N
-        '';
+      services.mysql = mkIf createLocalMySQL {
+        enable = mkDefault true;
+        package = mkDefault (if cfg.database.type == "mariadb" then pkgs.mariadb else pkgs.mysql84);
+        ensureDatabases = [ cfg.database.name ];
+        ensureUsers = [
+          {
+            name = cfg.database.username;
+            ensurePermissions."${cfg.database.name}.*" = "ALL PRIVILEGES";
+          }
+        ];
       };
+
+      # Older versions of this module created the keycloak user with password authentication,
+      # which ensureUsers leaves as is, so switch it to socket authentication once.
+      # This uses the same plugin check and ALTER USER as mysql.nix does for root@localhost.
+      systemd.services.keycloakMySQLAuthMigration =
+        let
+          account = "'${cfg.database.username}'@'localhost'";
+          socketPlugin = if cfg.database.type == "mariadb" then "unix_socket" else "auth_socket";
+          identifiedBySocket =
+            if cfg.database.type == "mariadb" then "VIA unix_socket" else "WITH auth_socket";
+        in
+        mkIf createLocalMySQL {
+          after = [ "mysql.service" ];
+          before = [ "keycloak.service" ];
+          bindsTo = [ "mysql.service" ];
+          path = [ config.services.mysql.package ];
+          serviceConfig = {
+            Type = "oneshot";
+            RemainAfterExit = true;
+            User = config.services.mysql.user;
+            Group = config.services.mysql.group;
+          };
+          script = ''
+            set -o errexit -o pipefail -o nounset -o errtrace
+            shopt -s inherit_errexit
+
+            plugin="$(mysql -N -e "SELECT plugin FROM mysql.user WHERE user = '${cfg.database.username}' AND host = 'localhost'")"
+            if [[ "$plugin" != ${socketPlugin} ]]; then
+              echo "Switching ${account} from $plugin to ${socketPlugin} authentication"
+              mysql -N -e "ALTER USER ${account} IDENTIFIED ${identifiedBySocket}"
+            fi
+          '';
+          enableStrictShellChecks = true;
+        };
+
+      systemd.tmpfiles.settings."10-keycloak" =
+        let
+          mkTarget =
+            file:
+            let
+              baseName = baseNameOf file;
+              name = if lib.hasSuffix ".json" baseName then baseName else "${baseName}.json";
+            in
+            "/run/keycloak/data/import/${name}";
+          settingsList = map (f: {
+            name = mkTarget f;
+            value = {
+              "L+".argument = "${f}";
+            };
+          }) cfg.realmFiles;
+        in
+        builtins.listToAttrs settingsList;
 
       systemd.services.keycloak =
         let
           databaseServices =
             if createLocalPostgreSQL then
-              [
-                "keycloakPostgreSQLInit.service"
-                "postgresql.service"
-              ]
+              [ "postgresql.target" ]
             else if createLocalMySQL then
               [
-                "keycloakMySQLInit.service"
+                "keycloakMySQLAuthMigration.service"
                 "mysql.service"
               ]
             else
               [ ];
           secretPaths = catAttrs "_secret" (collect isSecret cfg.settings);
           mkSecretReplacement = file: ''
-            replace-secret ${hashString "sha256" file} $CREDENTIALS_DIRECTORY/${baseNameOf file} /run/keycloak/conf/keycloak.conf
+            replace-secret ${hashString "sha256" file} "$CREDENTIALS_DIRECTORY/${baseNameOf file}" /run/keycloak/conf/keycloak.conf
           '';
           secretReplacements = lib.concatMapStrings mkSecretReplacement secretPaths;
         in
@@ -674,15 +777,14 @@ in
             openssl
             replace-secret
           ];
-          environment =
-            {
-              KC_HOME_DIR = "/run/keycloak";
-              KC_CONF_DIR = "/run/keycloak/conf";
-            }
-            // lib.optionalAttrs (cfg.initialAdminPassword != null) {
-              KC_BOOTSTRAP_ADMIN_USERNAME = "admin";
-              KC_BOOTSTRAP_ADMIN_PASSWORD = cfg.initialAdminPassword;
-            };
+          environment = {
+            KC_HOME_DIR = "/run/keycloak";
+            KC_CONF_DIR = "/run/keycloak/conf";
+          }
+          // lib.optionalAttrs (cfg.initialAdminPassword != null) {
+            KC_BOOTSTRAP_ADMIN_USERNAME = "admin";
+            KC_BOOTSTRAP_ADMIN_PASSWORD = cfg.initialAdminPassword;
+          };
           serviceConfig = {
             LoadCredential =
               map (p: "${baseNameOf p}:${p}") secretPaths
@@ -699,45 +801,40 @@ in
             Type = "notify"; # Requires quarkus-systemd-notify plugin
             NotifyAccess = "all";
           };
-          script =
-            ''
-              set -o errexit -o pipefail -o nounset -o errtrace
-              shopt -s inherit_errexit
+          script = ''
+            set -o errexit -o pipefail -o nounset -o errtrace
+            shopt -s inherit_errexit
 
-              umask u=rwx,g=,o=
+            umask u=rwx,g=,o=
 
-              ln -s ${themesBundle} /run/keycloak/themes
-              ln -s ${keycloakBuild}/providers /run/keycloak/
-              ln -s ${keycloakBuild}/lib /run/keycloak/
+            ln -s ${themesBundle} /run/keycloak/themes
+            ln -s ${keycloakBuild}/providers /run/keycloak/
+            ln -s ${keycloakBuild}/lib /run/keycloak/
 
-              install -D -m 0600 ${confFile} /run/keycloak/conf/keycloak.conf
+            install -D -m 0600 ${confFile} /run/keycloak/conf/keycloak.conf
 
-              ${secretReplacements}
+            ${secretReplacements}
 
-              # Escape any backslashes in the db parameters, since
-              # they're otherwise unexpectedly read as escape
-              # sequences.
-              sed -i '/db-/ s|\\|\\\\|g' /run/keycloak/conf/keycloak.conf
+            # Escape any backslashes in the db parameters, since
+            # they're otherwise unexpectedly read as escape
+            # sequences.
+            sed -i '/db-/ s|\\|\\\\|g' /run/keycloak/conf/keycloak.conf
 
-            ''
-            + optionalString (cfg.sslCertificate != null && cfg.sslCertificateKey != null) ''
-              mkdir -p /run/keycloak/ssl
-              cp $CREDENTIALS_DIRECTORY/ssl_{cert,key} /run/keycloak/ssl/
-            ''
-            + ''
-              kc.sh --verbose start --optimized
-            '';
+          ''
+          + optionalString (cfg.sslCertificate != null && cfg.sslCertificateKey != null) ''
+            mkdir -p /run/keycloak/ssl
+            cp "$CREDENTIALS_DIRECTORY"/ssl_{cert,key} /run/keycloak/ssl/
+          ''
+          + ''
+            kc.sh --verbose start --optimized ${lib.optionalString (cfg.realmFiles != [ ]) "--import-realm"}
+          '';
+          enableStrictShellChecks = true;
         };
-
-      services.postgresql.enable = mkDefault createLocalPostgreSQL;
-      services.mysql.enable = mkDefault createLocalMySQL;
-      services.mysql.package =
-        let
-          dbPkg = if cfg.database.type == "mariadb" then pkgs.mariadb else pkgs.mysql80;
-        in
-        mkIf createLocalMySQL (mkDefault dbPkg);
     };
 
   meta.doc = ./keycloak.md;
-  meta.maintainers = [ maintainers.talyz ];
+  meta.maintainers = with maintainers; [
+    talyz
+    anish
+  ];
 }

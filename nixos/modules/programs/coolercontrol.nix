@@ -7,6 +7,7 @@
 
 let
   cfg = config.programs.coolercontrol;
+  pluginUser = "cc-plugin-user";
 in
 {
   ##### interface
@@ -14,56 +15,68 @@ in
     programs.coolercontrol = {
       enable = lib.mkEnableOption "CoolerControl GUI & its background services";
 
-      nvidiaSupport = lib.mkOption {
-        type = lib.types.bool;
-        default = lib.elem "nvidia" config.services.xserver.videoDrivers;
-        defaultText = lib.literalExpression "lib.elem \"nvidia\" config.services.xserver.videoDrivers";
-        description = ''
-          Enable support for Nvidia GPUs.
-        '';
-      };
+      plugins.enable = lib.mkEnableOption ''
+        support for CoolerControl service plugins.
+
+        Declares the `${pluginUser}` system user and group that unprivileged plugins run
+        as.
+      '';
     };
   };
+
+  imports = [
+    # Added 2025-10-25
+    (lib.mkRemovedOptionModule [ "programs" "coolercontrol" "nvidiaSupport" ] ''
+      This option is deprecated as Nvidia drivers are automatically loaded at runtime.
+    '')
+  ];
 
   ##### implementation
   config = lib.mkIf cfg.enable (
     lib.mkMerge [
       # Common
-      ({
+      {
         environment.systemPackages = with pkgs.coolercontrol; [
           coolercontrol-gui
         ];
 
         systemd = {
           packages = with pkgs.coolercontrol; [
-            coolercontrol-liqctld
             coolercontrold
           ];
 
           # https://github.com/NixOS/nixpkgs/issues/81138
           services = {
-            coolercontrol-liqctld.wantedBy = [ "multi-user.target" ];
-            coolercontrold.wantedBy = [ "multi-user.target" ];
+            coolercontrold = {
+              wantedBy = [ "multi-user.target" ];
+
+              # The daemon writes a unit file per service plugin, then reloads and starts
+              # it. Its default target, /etc/systemd/system, is a symlink into the store
+              # here, so the write fails. /run/systemd/system is writable and systemd
+              # searches it ahead of /etc. Units there do not survive a reboot, which is
+              # fine: the daemon rewrites them for every plugin on each start.
+              environment.CC_SERVICE_DIR = "/run/systemd/system";
+            };
           };
         };
-      })
+      }
 
-      # Nvidia support
-      (lib.mkIf cfg.nvidiaSupport {
-        systemd.services.coolercontrold.path =
-          let
-            nvidiaPkg = config.hardware.nvidia.package;
-          in
-          [
-            nvidiaPkg # nvidia-smi
-            nvidiaPkg.settings # nvidia-settings
-          ];
+      # Service plugins
+      (lib.mkIf cfg.plugins.enable {
+        users.users.${pluginUser} = {
+          isSystemUser = true;
+          group = pluginUser;
+          description = "CoolerControl unprivileged plugin user";
+        };
+
+        # A plugin unit sets both User= and Group= to this name, and the daemon chowns
+        # plugin directories to `${pluginUser}:${pluginUser}`.
+        users.groups.${pluginUser} = { };
       })
     ]
   );
 
   meta.maintainers = with lib.maintainers; [
-    OPNA2608
     codifryed
   ];
 }

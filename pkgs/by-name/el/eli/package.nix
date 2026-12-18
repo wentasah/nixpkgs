@@ -7,8 +7,12 @@
   tcl,
   fontconfig,
   tk,
+  bashNonInteractive,
   ncurses,
-  xorg,
+  libxt,
+  libxext,
+  libxaw,
+  libx11,
   file,
 }:
 
@@ -29,46 +33,56 @@ let
     ];
   };
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "eli";
   version = "4.8.1";
 
   src = fetchurl {
-    url = "mirror://sourceforge/project/eli-project/Eli/Eli%20${version}/${pname}-${version}.tar.bz2";
+    url = "mirror://sourceforge/project/eli-project/Eli/Eli%20${finalAttrs.version}/eli-${finalAttrs.version}.tar.bz2";
     sha256 = "1vran8583hbwrr5dciji4zkhz3f88w4mn8n9sdpr6zw0plpf1whj";
   };
 
-  buildInputs =
-    [
-      ncurses
-      fontconfig
-    ]
-    ++ (with xorg; [
-      libX11.dev
-      libXt.dev
-      libXaw.dev
-      libXext.dev
-    ]);
+  patches = [
+    # Newer GCC will reject function parameters with an implicit type of `int` and undefined
+    # references to undeclared functions.
+    ./function-declarations.patch
+  ];
+
+  buildInputs = [
+    bashNonInteractive
+    ncurses
+    fontconfig
+    libx11.dev
+    libxt.dev
+    libxaw.dev
+    libxext.dev
+  ];
 
   nativeBuildInputs = [
     file
     makeWrapper
   ];
 
+  strictDeps = true;
+
   # skip interactive browser check
   buildFlags = [ "nobrowsers" ];
 
-  # Workaround build failure on -fno-common toolchains:
-  #   ld: cexp.o:(.bss+0x40): multiple definition of `obstck'; cccp.o:(.bss+0x0): first defined here
-  env.NIX_CFLAGS_COMPILE = "-fcommon";
+  configureFlags = [
+    "--with-tcltk=${tcl} ${tk_combined}"
+    "--with-curses=${curses_combined}"
+  ];
 
-  preConfigure = ''
-    configureFlagsArray=(
-      --with-tcltk="${tcl} ${tk_combined}"
-      --with-curses="${curses_combined}"
-    )
-    export ODIN_LOCALIPC=1
-  '';
+  env = {
+    # Workaround build failure on -fno-common toolchains:
+    #   ld: cexp.o:(.bss+0x40): multiple definition of `obstck'; cccp.o:(.bss+0x0): first defined here
+    # Workaround build failure on "function definitions with identifier lists":
+    #   C23 throws errors on "function definitions with identifier lists". As it is pervasively used
+    #   in the upstream codebase, it's impossible to fix that legacy syntax without a full treewide
+    #   refactor. So the currently fix is to pin the standard to C17.
+    NIX_CFLAGS_COMPILE = "-fcommon --std=gnu17";
+    ODIN_LOCALIPC = 1;
+  };
 
   postInstall = ''
     wrapProgram "$out/bin/eli" \
@@ -83,6 +97,8 @@ stdenv.mkDerivation rec {
     $out/bin/eli "!ls"
   '';
 
+  __structuredAttrs = true;
+
   meta = {
     description = "Translator Construction Made Easy";
     longDescription = ''
@@ -95,4 +111,4 @@ stdenv.mkDerivation rec {
     maintainers = with lib.maintainers; [ timokau ];
     platforms = lib.platforms.linux;
   };
-}
+})

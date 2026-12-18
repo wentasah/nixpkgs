@@ -2,48 +2,44 @@
   stdenv,
   lib,
   fetchFromGitHub,
+  versionCheckHook,
   elkhound,
   ocaml-ng,
   perl,
   which,
-  gnumake42,
 }:
 
 let
-  # 1. Needs ocaml >= 4.04 and <= 4.11 (patched against 4.14)
-  # 2. ocaml 4.10 defaults to safe (immutable) strings so we need a version with
+  # 1. Needs ocaml >= 4.04 and <= 4.11 but works with 4.14 when patched
+  # 2. ocaml 4.10+ defaults to safe (immutable) strings so we need a version with
   #    that disabled as weidu is strongly dependent on mutable strings
   ocaml' = ocaml-ng.ocamlPackages_4_14_unsafe_string.ocaml;
 
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "weidu";
-  version = "249.00";
+  version = "251";
 
   src = fetchFromGitHub {
     owner = "WeiDUorg";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-+vkKTzFZdAzY2dL+mZ4A0PDxhTKGgs9bfArz7S6b4m4=";
+    repo = "weidu";
+    rev = "v${finalAttrs.version}.00";
+    sha256 = "sha256-oVQYESBqp0fJ+ECLGQOPCECnDpGMR8U5ijvTVPc8z4g=";
   };
 
   postPatch = ''
-    substitute sample.Configuration Configuration \
-      --replace /usr/bin ${lib.makeBinPath [ ocaml' ]} \
-      --replace elkhound ${elkhound}/bin/elkhound
+    substituteInPlace Configuration \
+      --replace-fail ' = elkhound' ' = ${lib.getExe elkhound}'
 
     mkdir -p obj/{.depend,x86_LINUX}
-
-    # undefined reference to `caml_hash_univ_param'
-    sed -i "20,21d;s/old_hash_param/hash_param/" hashtbl-4.03.0/myhashtbl.ml
   '';
 
   nativeBuildInputs = [
     elkhound
     ocaml'
     perl
+    versionCheckHook
     which
-    gnumake42
   ];
 
   buildFlags = [
@@ -64,12 +60,15 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
 
-  meta = with lib; {
+  doInstallCheck = true;
+
+  meta = {
     description = "InfinityEngine Modding Engine";
     homepage = "https://weidu.org";
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [ peterhoeg ];
-    # should work fine on both Darwin and Windows
-    platforms = platforms.linux;
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [ peterhoeg ];
+    # should work fine on Windows
+    platforms = lib.platforms.unix;
+    mainProgram = "weidu";
   };
-}
+})

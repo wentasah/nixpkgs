@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ... }:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 with lib;
 
@@ -8,15 +13,15 @@ let
   group = cfg.group;
   pixelfed = cfg.package.override { inherit (cfg) dataDir runtimeDir; };
   # https://github.com/pixelfed/pixelfed/blob/dev/app/Console/Commands/Installer.php#L185-L190
-  extraPrograms = with pkgs; [ jpegoptim optipng pngquant gifsicle ffmpeg ];
-  # Ensure PHP extensions: https://github.com/pixelfed/pixelfed/blob/dev/app/Console/Commands/Installer.php#L135-L147
-  phpPackage = cfg.phpPackage.buildEnv {
-    extensions = { enabled, all }:
-      enabled
-      ++ (with all; [ bcmath ctype curl mbstring gd intl zip redis imagick ]);
-  };
-  configFile =
-    pkgs.writeText "pixelfed-env" (lib.generators.toKeyValue { } cfg.settings);
+  extraPrograms = with pkgs; [
+    jpegoptim
+    optipng
+    pngquant
+    gifsicle
+    ffmpeg-headless
+  ];
+  phpPackage = cfg.phpPackage;
+  configFile = pkgs.writeText "pixelfed-env" (lib.generators.toKeyValue { } cfg.settings);
   # Management script
   pixelfed-manage = pkgs.writeShellScriptBin "pixelfed-manage" ''
     cd ${pixelfed}
@@ -26,21 +31,31 @@ let
     fi
     $sudo ${phpPackage}/bin/php artisan "$@"
   '';
-  dbSocket = {
-    "pgsql" = "/run/postgresql";
-    "mysql" = "/run/mysqld/mysqld.sock";
-  }.${cfg.database.type};
-  dbService = {
-    "pgsql" = "postgresql.service";
-    "mysql" = "mysql.service";
-  }.${cfg.database.type};
+  dbSocket =
+    {
+      "pgsql" = "/run/postgresql";
+      "mysql" = "/run/mysqld/mysqld.sock";
+    }
+    .${cfg.database.type};
+  dbUnit =
+    {
+      "pgsql" = "postgresql.target";
+      "mysql" = "mysql.service";
+    }
+    .${cfg.database.type};
   redisService = "redis-pixelfed.service";
-in {
+in
+{
   options.services = {
     pixelfed = {
       enable = mkEnableOption "a Pixelfed instance";
       package = mkPackageOption pkgs "pixelfed" { };
-      phpPackage = mkPackageOption pkgs "php82" { };
+      phpPackage = mkOption {
+        type = types.package;
+        default = cfg.package.phpPackage;
+        defaultText = lib.literalExpression "config.services.pixelfed.package.phpPackage";
+        description = "The PHP package to use for Pixelfed.";
+      };
 
       user = mkOption {
         type = types.str;
@@ -86,7 +101,13 @@ in {
       };
 
       settings = mkOption {
-        type = with types; (attrsOf (oneOf [ bool int str ]));
+        type =
+          with types;
+          (attrsOf (oneOf [
+            bool
+            int
+            str
+          ]));
         description = ''
           .env settings for Pixelfed.
           Secrets should use `secretFile` option instead.
@@ -94,10 +115,13 @@ in {
       };
 
       nginx = mkOption {
-        type = types.nullOr (types.submodule
-          (import ../web-servers/nginx/vhost-options.nix {
-            inherit config lib;
-          }));
+        type = types.nullOr (
+          types.submodule (
+            import ../web-servers/nginx/vhost-options.nix {
+              inherit config lib;
+            }
+          )
+        );
         default = null;
         example = lib.literalExpression ''
           {
@@ -105,11 +129,11 @@ in {
               "pics.''${config.networking.domain}"
             ];
             enableACME = true;
-            forceHttps = true;
+            forceSSL = true;
           }
         '';
         description = ''
-          With this option, you can customize an nginx virtual host which already has sensible defaults for Dolibarr.
+          With this option, you can customize an nginx virtual host which already has sensible defaults for Pixelfed.
           Set to {} if you do not need any customization to the virtual host.
           If enabled, then by default, the {option}`serverName` is
           `''${domain}`,
@@ -117,26 +141,28 @@ in {
         '';
       };
 
-      redis.createLocally = mkEnableOption "a local Redis database using UNIX socket authentication"
-        // {
-          default = true;
-        };
+      redis.createLocally = mkEnableOption "a local Redis database using UNIX socket authentication" // {
+        default = true;
+      };
 
       database = {
         createLocally = mkEnableOption "a local database using UNIX socket authentication" // {
-            default = true;
-          };
+          default = true;
+        };
         automaticMigrations = mkEnableOption "automatic migrations for database schema and data" // {
-            default = true;
-          };
+          default = true;
+        };
 
         type = mkOption {
-          type = types.enum [ "mysql" "pgsql" ];
+          type = types.enum [
+            "mysql"
+            "pgsql"
+          ];
           example = "pgsql";
           default = "mysql";
           description = ''
             Database engine to use.
-            Note that PGSQL is not well supported: https://github.com/pixelfed/pixelfed/issues/2727
+            Note that PGSQL is not well supported: <https://github.com/pixelfed/pixelfed/issues/2727>
           '';
         };
 
@@ -156,7 +182,13 @@ in {
       };
 
       poolConfig = mkOption {
-        type = with types; attrsOf (oneOf [ int str bool ]);
+        type =
+          with types;
+          attrsOf (oneOf [
+            int
+            str
+            bool
+          ]);
         default = { };
 
         description = ''
@@ -200,7 +232,7 @@ in {
 
     services.redis.servers.pixelfed.enable = lib.mkIf cfg.redis.createLocally true;
     services.pixelfed.settings = mkMerge [
-      ({
+      {
         APP_ENV = mkDefault "production";
         APP_DEBUG = mkDefault false;
         # https://github.com/pixelfed/pixelfed/blob/dev/app/Console/Commands/Installer.php#L312-L316
@@ -227,7 +259,7 @@ in {
         LOG_CHANNEL = mkDefault "stderr";
         # TODO: find out the correct syntax?
         # TRUST_PROXIES = mkDefault "127.0.0.1/8, ::1/128";
-      })
+      }
       (mkIf (cfg.redis.createLocally) {
         BROADCAST_DRIVER = mkDefault "redis";
         CACHE_DRIVER = mkDefault "redis";
@@ -238,6 +270,7 @@ in {
         REDIS_SCHEME = "unix";
         REDIS_HOST = config.services.redis.servers.pixelfed.unixSocket;
         REDIS_PATH = config.services.redis.servers.pixelfed.unixSocket;
+        REDIS_PORT = 0;
       })
       (mkIf (cfg.database.createLocally) {
         DB_CONNECTION = cfg.database.type;
@@ -251,25 +284,29 @@ in {
 
     environment.systemPackages = [ pixelfed-manage ];
 
-    services.mysql =
-      mkIf (cfg.database.createLocally && cfg.database.type == "mysql") {
-        enable = mkDefault true;
-        package = mkDefault pkgs.mariadb;
-        ensureDatabases = [ cfg.database.name ];
-        ensureUsers = [{
+    services.mysql = mkIf (cfg.database.createLocally && cfg.database.type == "mysql") {
+      enable = mkDefault true;
+      package = mkDefault pkgs.mariadb;
+      ensureDatabases = [ cfg.database.name ];
+      ensureUsers = [
+        {
           name = user;
-          ensurePermissions = { "${cfg.database.name}.*" = "ALL PRIVILEGES"; };
-        }];
-      };
+          ensurePermissions = {
+            "${cfg.database.name}.*" = "ALL PRIVILEGES";
+          };
+        }
+      ];
+    };
 
-    services.postgresql =
-      mkIf (cfg.database.createLocally && cfg.database.type == "pgsql") {
-        enable = mkDefault true;
-        ensureDatabases = [ cfg.database.name ];
-        ensureUsers = [{
+    services.postgresql = mkIf (cfg.database.createLocally && cfg.database.type == "pgsql") {
+      enable = mkDefault true;
+      ensureDatabases = [ cfg.database.name ];
+      ensureUsers = [
+        {
           name = user;
-        }];
-      };
+        }
+      ];
+    };
 
     # Make each individual option overridable with lib.mkDefault.
     services.pixelfed.poolConfig = lib.mapAttrs' (n: v: lib.nameValuePair n (lib.mkDefault v)) {
@@ -288,34 +325,42 @@ in {
       inherit user group;
       inherit phpPackage;
 
-      phpOptions = ''
-        post_max_size = ${toString cfg.maxUploadSize}
-        upload_max_filesize = ${toString cfg.maxUploadSize}
+      phpOptions = {
+        post_max_size = cfg.maxUploadSize;
+        upload_max_filesize = cfg.maxUploadSize;
         max_execution_time = 600;
-      '';
+      };
 
       settings = {
         "listen.owner" = user;
         "listen.group" = group;
         "listen.mode" = "0660";
         "catch_workers_output" = "yes";
-      } // cfg.poolConfig;
+      }
+      // cfg.poolConfig;
     };
 
     systemd.services.phpfpm-pixelfed.after = [ "pixelfed-data-setup.service" ];
-    systemd.services.phpfpm-pixelfed.requires =
-      [ "pixelfed-horizon.service" "pixelfed-data-setup.service" ]
-      ++ lib.optional cfg.database.createLocally dbService
-      ++ lib.optional cfg.redis.createLocally redisService;
+    systemd.services.phpfpm-pixelfed.requires = [
+      "pixelfed-horizon.service"
+      "pixelfed-data-setup.service"
+    ]
+    ++ lib.optional cfg.database.createLocally dbUnit
+    ++ lib.optional cfg.redis.createLocally redisService;
     # Ensure image optimizations programs are available.
     systemd.services.phpfpm-pixelfed.path = extraPrograms;
 
     systemd.services.pixelfed-horizon = {
       description = "Pixelfed task queueing via Laravel Horizon framework";
-      after = [ "network.target" "pixelfed-data-setup.service" ];
-      requires = [ "pixelfed-data-setup.service" ]
-        ++ (lib.optional cfg.database.createLocally dbService)
-        ++ (lib.optional cfg.redis.createLocally redisService);
+      after = [
+        "network.target"
+        "pixelfed-data-setup.service"
+      ];
+      requires = [
+        "pixelfed-data-setup.service"
+      ]
+      ++ (lib.optional cfg.database.createLocally dbUnit)
+      ++ (lib.optional cfg.redis.createLocally redisService);
       wantedBy = [ "multi-user.target" ];
       # Ensure image optimizations programs are available.
       path = extraPrograms;
@@ -323,8 +368,7 @@ in {
       serviceConfig = {
         Type = "simple";
         ExecStart = "${pixelfed-manage}/bin/pixelfed-manage horizon";
-        StateDirectory =
-          lib.mkIf (cfg.dataDir == "/var/lib/pixelfed") "pixelfed";
+        StateDirectory = lib.mkIf (cfg.dataDir == "/var/lib/pixelfed") "pixelfed";
         User = user;
         Group = group;
         Restart = "on-failure";
@@ -352,25 +396,33 @@ in {
         ExecStart = "${pixelfed-manage}/bin/pixelfed-manage schedule:run";
         User = user;
         Group = group;
-        StateDirectory =
-          lib.mkIf (cfg.dataDir == "/var/lib/pixelfed") "pixelfed";
+        StateDirectory = lib.mkIf (cfg.dataDir == "/var/lib/pixelfed") "pixelfed";
       };
     };
 
     systemd.services.pixelfed-data-setup = {
-      description =
-        "Pixelfed setup: migrations, environment file update, cache reload, data changes";
+      description = "Pixelfed setup: migrations, environment file update, cache reload, data changes";
       wantedBy = [ "multi-user.target" ];
-      after = lib.optional cfg.database.createLocally dbService;
-      requires = lib.optional cfg.database.createLocally dbService;
-      path = with pkgs; [ bash pixelfed-manage rsync ] ++ extraPrograms;
+      after =
+        (lib.optional cfg.database.createLocally dbUnit)
+        ++ (lib.optional cfg.redis.createLocally redisService);
+      requires =
+        (lib.optional cfg.database.createLocally dbUnit)
+        ++ (lib.optional cfg.redis.createLocally redisService);
+      path =
+        with pkgs;
+        [
+          bash
+          pixelfed-manage
+          rsync
+        ]
+        ++ extraPrograms;
 
       serviceConfig = {
         Type = "oneshot";
         User = user;
         Group = group;
-        StateDirectory =
-          lib.mkIf (cfg.dataDir == "/var/lib/pixelfed") "pixelfed";
+        StateDirectory = lib.mkIf (cfg.dataDir == "/var/lib/pixelfed") "pixelfed";
         LoadCredential = "env-secrets:${cfg.secretFile}";
         UMask = "077";
       };
@@ -379,7 +431,7 @@ in {
         # Before running any PHP program, cleanup the code cache.
         # It's necessary if you upgrade the application otherwise you might
         # try to import non-existent modules.
-        rm -f ${cfg.runtimeDir}/app.php
+        rm -f ${cfg.runtimeDir}/{app,providers}.php
         rm -rf ${cfg.runtimeDir}/cache/*
 
         # Concatenate non-secret .env and secret .env
@@ -397,9 +449,10 @@ in {
         chmod g+x ${cfg.dataDir}/storage ${cfg.dataDir}/storage/app
         chmod -R g+rX ${cfg.dataDir}/storage/app/public
 
-        # Link the app.php in the runtime folder.
+        # Link the bootstrap files in the runtime folder.
         # We cannot link the cache folder only because bootstrap folder needs to be writeable.
         ln -sf ${pixelfed}/bootstrap-static/app.php ${cfg.runtimeDir}/app.php
+        ln -sf ${pixelfed}/bootstrap-static/providers.php ${cfg.runtimeDir}/providers.php
 
         # https://laravel.com/docs/10.x/filesystem#the-public-disk
         # Creating the public/storage → storage/app/public link
@@ -466,7 +519,6 @@ in {
           '';
           extraConfig = ''
             add_header X-Frame-Options "SAMEORIGIN";
-            add_header X-XSS-Protection "1; mode=block";
             add_header X-Content-Type-Options "nosniff";
             index index.html index.htm index.php;
             error_page 404 /index.php;

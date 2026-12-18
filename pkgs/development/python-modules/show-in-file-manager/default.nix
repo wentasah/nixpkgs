@@ -6,27 +6,32 @@
   argparse-manpage,
   setuptools,
   packaging,
+  hatchling,
+  hatch-argparse-manpage,
   pyxdg,
 }:
 
 buildPythonPackage rec {
   pname = "show-in-file-manager";
-  version = "1.1.5";
+  version = "1.1.8";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-7ROhgKHUj9iP3UxYv7yzhgJoZBo4gFGSyBTUE4cZLYQ=";
+    pname = "show_in_file_manager";
+    inherit version;
+    hash = "sha256-tdaUZGsuWTNy3ilVZQ3/9WZZIYy/CwrfXAIe9SWH36c=";
   };
 
   nativeBuildInputs = [
     argparse-manpage
+    hatchling
+    hatch-argparse-manpage
     setuptools
   ];
 
   propagatedBuildInputs = [ packaging ] ++ lib.optional (stdenv.hostPlatform.isLinux) pyxdg;
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/damonlynch/showinfilemanager";
     description = "Open the system file manager and select files in it";
     mainProgram = "showinfilemanager";
@@ -37,7 +42,7 @@ buildPythonPackage rec {
       highlighting the files and allowing the user to quickly do
       something with them.
     '';
-    license = licenses.mit;
+    license = lib.licenses.mit;
     maintainers = [ ];
   };
 }

@@ -1,14 +1,13 @@
 {
   stdenv,
-  config,
   lib,
   fetchFromGitLab,
   fetchgit,
-  fetchpatch,
+  gitUpdater,
 
   cmake,
+  pkg-config,
   ninja,
-  extra-cmake-modules,
   flex,
   bison,
   wrapGAppsHook3,
@@ -26,7 +25,6 @@
   exiv2,
   libxml2,
   libxslt,
-  ffmpeg,
   jasper,
   eigen,
   lensfun,
@@ -37,8 +35,7 @@
   x265,
   libGLX,
   libGLU,
-  cudaPackages,
-  enableCuda ? config.cudaSupport,
+  llama-cpp,
 
   kdePackages,
 
@@ -64,26 +61,23 @@ in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "digikam";
-  version = "8.5.0";
+  version = "9.2.0";
 
   src = fetchFromGitLab {
     domain = "invent.kde.org";
     owner = "graphics";
     repo = "digikam";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-KO6kq0SlYzu7sh6+7JQWhIeHNowy3fx03OFTdDwyR10=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-fTngfAOLJdI1RUXXRTsemxKzmScdydUIMlqi7IcLp9g=";
   };
-
-  patches = [
-    ./disable-tests-download.patch
-  ];
 
   strictDeps = true;
 
   nativeBuildInputs = [
     cmake
+    pkg-config
     ninja
-    extra-cmake-modules
+    kdePackages.extra-cmake-modules
     flex
     bison
     kdePackages.wrapQtAppsHook
@@ -98,7 +92,7 @@ stdenv.mkDerivation (finalAttrs: {
   # build inputs.
 
   buildInputs = [
-    opencv
+    opencv.cxxdev
     libtiff
     libpng
     # TODO: Figure out how on earth to get it to pick up libjpeg8 for
@@ -125,6 +119,7 @@ stdenv.mkDerivation (finalAttrs: {
     x265
     libGLX
     libGLU
+    llama-cpp
 
     kdePackages.qtbase
     kdePackages.qtnetworkauth
@@ -156,24 +151,24 @@ stdenv.mkDerivation (finalAttrs: {
 
   checkInputs = [ kdePackages.qtdeclarative ];
 
-  postConfigure = lib.optionalString finalAttrs.finalPackage.doCheck ''
-    ln -s ${testData} $cmakeDir/test-data
+  preConfigure = lib.optionalString finalAttrs.finalPackage.doCheck ''
+    ln -s ${testData} ./test-data
   '';
 
   postPatch = ''
     substituteInPlace \
       core/dplugins/bqm/custom/userscript/userscript.cpp \
-      core/utilities/import/backend/cameracontroller.cpp \
+      core/utilities/import/backend/cameracontroller_execute.cpp \
       --replace-fail '"/bin/bash"' ${lib.escapeShellArg "\"${runtimeShell}\""}
   '';
 
   cmakeFlags = [
-    (lib.cmakeBool "BUILD_WITH_QT6" true)
+    (lib.cmakeBool "BUILD_TESTING" finalAttrs.finalPackage.doCheck)
     (lib.cmakeBool "ENABLE_KFILEMETADATASUPPORT" true)
     #(lib.cmakeBool "ENABLE_AKONADICONTACTSUPPORT" true)
     (lib.cmakeBool "ENABLE_MEDIAPLAYER" true)
     (lib.cmakeBool "ENABLE_APPSTYLES" true)
-    (lib.optionals enableCuda "-DCUDA_TOOLKIT_ROOT_DIR=${cudaPackages.cudatoolkit}")
+    (lib.cmakeBool "ENABLE_NLSEARCH_LLAMACPP" true)
   ];
 
   # Tests segfault for some reason…
@@ -198,13 +193,20 @@ stdenv.mkDerivation (finalAttrs: {
       --replace "/usr/bin/sqlite3" "${lib.getExe sqlite}"
   '';
 
+  # over 3h in a normal build slot (2 cores
+  requiredSystemFeatures = [ "big-parallel" ];
+
+  passthru.updateScript = gitUpdater {
+    rev-prefix = "v";
+  };
+
   meta = {
     description = "Photo management application";
     homepage = "https://www.digikam.org/";
     changelog = "${finalAttrs.src.meta.homepage}-/blob/master/project/NEWS.${finalAttrs.version}";
     sourceProvenance = [ lib.sourceTypes.fromSource ];
     license = lib.licenses.gpl2Plus;
-    maintainers = [ ];
+    maintainers = with lib.maintainers; [ philipdb ];
     platforms = lib.platforms.linux;
     mainProgram = "digikam";
   };

@@ -2,10 +2,11 @@
   stdenv,
   lib,
   fetchurl,
+  bashNonInteractive,
   unzip,
   makeWrapper,
   jre8,
-  libXtst,
+  libxtst,
   gdal,
 }:
 let
@@ -17,23 +18,19 @@ let
       url = "http://udig.refractions.net/files/downloads/udig-${version}.linux.gtk.x86_64.zip";
       hash = "sha256-ijuSWq1jSsB8K653bjcUdNwVGZscDaTuegBr01oNEg4=";
     };
-    x86_64-darwin = fetchurl {
-      url = "http://udig.refractions.net/files/downloads/udig-${version}.macosx.cocoa.x86_64.zip";
-      hash = "sha256-Ihk3InHB3/tEYRqH2ozhokz2GN8Gfig5DJkO/8P1LJs=";
-    };
   };
   src =
     srcs.${stdenv.hostPlatform.system} or (throw "unsupported system ${stdenv.hostPlatform.system}");
 
-  meta = with lib; {
+  meta = {
     description = "User-friendly Desktop Internet GIS";
     homepage = "http://udig.refractions.net/";
-    sourceProvenance = with sourceTypes; [ binaryNativeCode ];
-    license = with licenses; [
+    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    license = with lib.licenses; [
       epl10
       bsd3
     ];
-    maintainers = with maintainers; [ sikmir ];
+    maintainers = with lib.maintainers; [ sikmir ];
     platforms = builtins.attrNames srcs;
     mainProgram = "udig";
   };
@@ -46,10 +43,16 @@ let
       meta
       ;
 
+    strictDeps = true;
+    __structuredAttrs = true;
+
     nativeBuildInputs = [
       unzip
       makeWrapper
     ];
+
+    # Shebangs of udig.sh, udig-clean.sh and udig-debug.sh
+    buildInputs = [ bashNonInteractive ];
 
     installPhase = ''
       install -dm755 $out/bin $out/opt/udig
@@ -57,10 +60,10 @@ let
       makeWrapper $out/opt/udig/udig.sh $out/bin/udig \
         --prefix PATH : ${jre8}/bin \
         --prefix LD_LIBRARY_PATH : ${
-          lib.makeLibraryPath ([
-            libXtst
+          lib.makeLibraryPath [
+            libxtst
             gdal
-          ])
+          ]
         }
     '';
 
@@ -93,7 +96,7 @@ let
       mkdir -p $out/Applications/udig
       cp -R . $out/Applications/udig
       wrapProgram $out/Applications/udig/udig.app/Contents/MacOS/udig_internal \
-        --prefix DYLD_LIBRARY_PATH : ${lib.makeLibraryPath ([ gdal ])}
+        --prefix DYLD_LIBRARY_PATH : ${lib.makeLibraryPath [ gdal ]}
     '';
   };
 in

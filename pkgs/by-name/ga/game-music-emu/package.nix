@@ -1,40 +1,55 @@
 {
   lib,
   stdenv,
-  fetchurl,
+  fetchFromGitHub,
+  fetchpatch,
   cmake,
   removeReferencesTo,
   zlib,
 }:
 
-stdenv.mkDerivation rec {
-  version = "0.6.3";
+stdenv.mkDerivation (finalAttrs: {
+  version = "0.6.5";
   pname = "game-music-emu";
 
-  src = fetchurl {
-    url = "https://bitbucket.org/mpyne/game-music-emu/downloads/${pname}-${version}.tar.xz";
-    sha256 = "07857vdkak306d9s5g6fhmjyxk7vijzjhkmqb15s7ihfxx9lx8xb";
+  src = fetchFromGitHub {
+    owner = "libgme";
+    repo = "game-music-emu";
+    tag = finalAttrs.version;
+    hash = "sha256-zn1t0oDj8hz/sfbG7lrstkv2Kf6cL7zAEMpIu9X4dyQ=";
   };
-  cmakeFlags = [ "-DENABLE_UBSAN=OFF" ];
+
+  patches = [
+    (fetchpatch {
+      name = "CVE-2026-111152.patch";
+      url = "https://github.com/libgme/game-music-emu/commit/ae10a8f05479e3c8f80429e7a59759fed06f8c13.patch";
+      hash = "sha256-/cOKzqhUrKMXcwxRKwdUf7wthrfYkiHy/IQGy9lK0ZM=";
+    })
+  ];
+
   nativeBuildInputs = [
     cmake
     removeReferencesTo
   ];
   buildInputs = [ zlib ];
 
+  strictDeps = true;
+
   # It used to reference it, in the past, but thanks to the postFixup hook, now
   # it doesn't.
-  disallowedReferences = [ stdenv.cc.cc ];
+  outputChecks.out.disallowedReferences = [ stdenv.cc.cc ];
 
   postFixup = lib.optionalString stdenv.hostPlatform.isLinux ''
     remove-references-to -t ${stdenv.cc.cc} "$(readlink -f $out/lib/libgme.so)"
   '';
 
-  meta = with lib; {
-    homepage = "https://bitbucket.org/mpyne/game-music-emu/wiki/Home";
+  __structuredAttrs = true;
+
+  meta = {
+    homepage = "https://github.com/libgme/game-music-emu/";
     description = "Collection of video game music file emulators";
-    license = licenses.lgpl21Plus;
-    platforms = platforms.all;
-    maintainers = with maintainers; [ ];
+    license = lib.licenses.lgpl21Plus;
+    platforms = lib.platforms.all;
+    maintainers = [ ];
   };
-}
+})

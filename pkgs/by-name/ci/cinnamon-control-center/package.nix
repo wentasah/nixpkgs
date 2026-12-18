@@ -12,19 +12,15 @@
   libxml2,
   colord,
   polkit,
-  libxkbfile,
   cinnamon-menus,
-  libgnomekbd,
-  libxklavier,
   networkmanager,
   libgudev,
   libwacom,
   wrapGAppsHook3,
-  glibc,
   libnma,
+  libxi,
   modemmanager,
-  xorg,
-  gdk-pixbuf,
+  xorgproto,
   meson,
   ninja,
   cinnamon-translations,
@@ -32,15 +28,15 @@
   upower,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cinnamon-control-center";
-  version = "6.4.1";
+  version = "6.8.1";
 
   src = fetchFromGitHub {
     owner = "linuxmint";
-    repo = pname;
-    rev = version;
-    hash = "sha256-1Z+kXvBmENNXIqdZgPDx7ZSwJMFAm2oMih6eFFAsA/A=";
+    repo = "cinnamon-control-center";
+    tag = finalAttrs.version;
+    hash = "sha256-8GnvwU1XLA8EA14QHdjb6DA0KDSUaGJv728HIVdGVSU=";
   };
 
   buildInputs = [
@@ -50,19 +46,15 @@ stdenv.mkDerivation rec {
     cinnamon-desktop
     libnotify
     cinnamon-menus
-    libxml2
     polkit
-    libgnomekbd
-    libxklavier
     colord
     libgudev
     libwacom
     networkmanager
     libnma
+    libxi
     modemmanager
-    xorg.libXxf86misc
-    xorg.libxkbfile
-    gdk-pixbuf
+    xorgproto
     upower
   ];
 
@@ -76,6 +68,7 @@ stdenv.mkDerivation rec {
   ];
 
   nativeBuildInputs = [
+    libxml2 # xmllint
     pkg-config
     meson
     ninja
@@ -84,12 +77,12 @@ stdenv.mkDerivation rec {
     python3
   ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/linuxmint/cinnamon-control-center";
     description = "Collection of configuration plugins used in cinnamon-settings";
     mainProgram = "cinnamon-control-center";
-    license = licenses.gpl2;
-    platforms = platforms.linux;
-    maintainers = teams.cinnamon.members;
+    license = lib.licenses.gpl2;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.cinnamon ];
   };
-}
+})

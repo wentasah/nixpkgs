@@ -5,25 +5,25 @@
   buildPythonPackage,
   fetchPypi,
   oscrypto,
-  pythonOlder,
+  setuptools,
   six,
   tqdm,
   unicrypto,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "minikerberos";
-  version = "0.4.4";
-  format = "setuptools";
-
-  disabled = pythonOlder "3.7";
+  version = "0.4.13";
+  pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-GweGHGxAOLZqOnVdzOtw0xuvsrKsaB1gf1xZ/WuFR7w=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-BbmmuKeqrYw2Vdz/TZ9zHqLvH67uJ5xaOXhxg6Dz6X8=";
   };
 
-  propagatedBuildInputs = [
+  build-system = [ setuptools ];
+
+  dependencies = [
     asn1crypto
     asysocks
     oscrypto
@@ -37,11 +37,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "minikerberos" ];
 
-  meta = with lib; {
+  meta = {
     description = "Kerberos manipulation library in Python";
     homepage = "https://github.com/skelsec/minikerberos";
-    changelog = "https://github.com/skelsec/minikerberos/releases/tag/${version}";
-    license = with licenses; [ mit ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/skelsec/minikerberos/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

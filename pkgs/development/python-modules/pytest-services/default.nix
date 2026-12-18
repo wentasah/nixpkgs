@@ -2,75 +2,69 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  fetchpatch,
+  memcached,
   psutil,
   pylibmc,
   pytest,
   pytestCheckHook,
-  pythonOlder,
   requests,
   setuptools-scm,
   toml,
-  mysqlclient,
+  xvfb,
   zc-lockfile,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pytest-services";
-  version = "2.2.1";
+  version = "2.3.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "pytest-dev";
     repo = "pytest-services";
-    tag = version;
-    hash = "sha256-E/VcKcAb1ekypm5jP4lsSz1LYJTcTSed6i5OY5ihP30=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-6FyyotxVkGijtxt9//6iivWfdcU0xOMmbuyTlbgflgo=";
   };
 
-  patches = [
-    # Replace distutils.spawn.find_executable with shutil.which, https://github.com/pytest-dev/pytest-services/pull/46
-    (fetchpatch {
-      name = "replace-distutils.patch";
-      url = "https://github.com/pytest-dev/pytest-services/commit/e0e2a85434a2dcbcc0584299c5b2b751efe0b6db.patch";
-      hash = "sha256-hvr7EedfjfonHDn6v2slwUBqz1xQoF7Ez/kqAhZRXEc=";
-    })
-  ];
-
-  nativeBuildInputs = [
+  build-system = [
     setuptools-scm
     toml
   ];
 
   buildInputs = [ pytest ];
 
-  propagatedBuildInputs = [
+  dependencies = [
     requests
     psutil
     zc-lockfile
   ];
 
+  optional-dependencies = {
+    memcached = [ pylibmc ];
+  };
+
   nativeCheckInputs = [
-    mysqlclient
-    pylibmc
+    memcached
     pytestCheckHook
-  ];
+    xvfb
+  ]
+  ++ lib.concatAttrValues finalAttrs.passthru.optional-dependencies;
 
   pythonImportsCheck = [ "pytest_services" ];
 
   disabledTests = [
     # Tests require binaries and additional parts
-    "test_memcached"
     "test_mysql"
-    "test_xvfb"
   ];
 
-  meta = with lib; {
+  # Tests use sockets
+  __darwinAllowLocalNetworking = true;
+
+  meta = {
     description = "Services plugin for pytest testing framework";
     homepage = "https://github.com/pytest-dev/pytest-services";
-    changelog = "https://github.com/pytest-dev/pytest-services/blob/${version}/CHANGES.rst";
-    license = licenses.mit;
-    maintainers = with maintainers; [ dotlambda ];
+    changelog = "https://github.com/pytest-dev/pytest-services/blob/${finalAttrs.src.tag}/CHANGES.rst";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ dotlambda ];
   };
-}
+})

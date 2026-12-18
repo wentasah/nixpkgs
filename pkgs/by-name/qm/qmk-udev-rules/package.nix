@@ -2,35 +2,45 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  udevCheckHook,
 }:
 
 ## Usage
 # In NixOS, set hardware.keyboard.qmk.enable = true;
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "qmk-udev-rules";
-  version = "0.23.3";
+  version = "0.1.23";
 
   src = fetchFromGitHub {
     owner = "qmk";
-    repo = "qmk_firmware";
-    rev = version;
-    hash = "sha256-dFc6S9x7sBYZAQn0coZJpmGz66Fx0l4rrexjyB4k0zA=";
+    repo = "qmk_udev";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-LpyYjngahl4ws0e8l3cSYiPc23Okiq1uhff/oAj9uMo=";
   };
 
-  dontBuild = true;
+  nativeBuildInputs = [
+    udevCheckHook
+  ];
 
-  installPhase = ''
-    runHook preInstall
-    install -D util/udev/50-qmk.rules $out/lib/udev/rules.d/50-qmk.rules
-    runHook postInstall
+  makeFlags = [ "PREFIX=${placeholder "out"}" ];
+
+  postInstall = ''
+    substituteInPlace $out/lib/udev/rules.d/50-qmk.rules \
+    --replace-fail 'qmk_id %S%p' "$out/lib/udev/qmk_id %S%p"
   '';
 
-  meta = with lib; {
-    homepage = "https://github.com/qmk/qmk_firmware";
-    description = "Official QMK udev rules list";
-    platforms = platforms.linux;
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [ ekleog ];
+  doInstallCheck = true;
+
+  meta = {
+    homepage = "https://github.com/qmk/qmk_udev";
+    description = "Official QMK udev rules and udev helper program";
+    platforms = lib.platforms.linux;
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [
+      miniharinn
+      mrdev023
+      telometto
+    ];
   };
-}
+})

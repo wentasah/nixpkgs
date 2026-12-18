@@ -8,11 +8,11 @@
 
 stdenv.mkDerivation rec {
   pname = "snappymail";
-  version = "2.38.2";
+  version = "3.2.1";
 
   src = fetchurl {
     url = "https://github.com/the-djmaze/snappymail/releases/download/v${version}/snappymail-${version}.tar.gz";
-    sha256 = "sha256-cfHYqQZcyc993QZPXEfMeyVctw5qVnE2R/xz1LeeM+w=";
+    sha256 = "sha256-P5UCeCJpeftyzAGETNmKJk5+xg9yyMiJaVM71gosdu4=";
   };
 
   sourceRoot = "snappymail";
@@ -31,13 +31,13 @@ stdenv.mkDerivation rec {
     cp ${includeScript} $out/include.php
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Simple, modern & fast web-based email client";
     homepage = "https://snappymail.eu";
     changelog = "https://github.com/the-djmaze/snappymail/blob/v${version}/CHANGELOG.md";
     downloadPage = "https://github.com/the-djmaze/snappymail/releases";
-    license = licenses.agpl3Only;
-    platforms = platforms.all;
-    maintainers = with maintainers; [ mic92 ];
+    license = lib.licenses.agpl3Only;
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [ mic92 ];
   };
 }

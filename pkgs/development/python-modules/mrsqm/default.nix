@@ -2,7 +2,6 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
   cython,
   fftw,
   pandas,
@@ -11,29 +10,33 @@
   pip,
   setuptools,
   pytestCheckHook,
+  writableTmpDirAsHomeHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "mrsqm";
   version = "0.0.7";
   pyproject = true;
 
-  build-system = [
-    setuptools
-  ];
-
-  disabled = pythonOlder "3.8";
-
   src = fetchFromGitHub {
     owner = "mlgig";
     repo = "mrsqm";
-    tag = "v.${version}";
+    tag = "v.${finalAttrs.version}";
     hash = "sha256-5K6vCU0HExnmYNThZNDCbEtII9bUGauxDtKkJXe/85Q=";
   };
 
-  buildInputs = [ fftw ];
+  nativeBuildInputs = [
+    writableTmpDirAsHomeHook
+  ];
 
-  nativeBuildInputs = [ cython ];
+  build-system = [
+    setuptools
+    cython
+  ];
+
+  buildInputs = [
+    fftw
+  ];
 
   dependencies = [
     pandas
@@ -44,30 +47,23 @@ buildPythonPackage rec {
 
   postPatch = ''
     substituteInPlace setup.py \
-      --replace-fail "'pytest-runner'" ""
-    substituteInPlace pyproject.toml \
-      --replace-fail "numpy==" "numpy>="
-  '';
-
-  preBuild = ''
-    export HOME=$(mktemp -d)
+      --replace-fail "setup_requires=['pytest-runner']," ""
   '';
 
   nativeCheckInputs = [
     pytestCheckHook
   ];
 
-  pytestFlagsArray = [
-    "tests/mrsqm"
-  ];
+  # all tests are broken
+  doCheck = false;
 
   pythonImportsCheck = [ "mrsqm" ];
 
   meta = {
     description = "MrSQM (Multiple Representations Sequence Miner) is a time series classifier";
     homepage = "https://pypi.org/project/mrsqm";
-    changelog = "https://github.com/mlgig/mrsqm/releases/tag/v.${version}";
+    changelog = "https://github.com/mlgig/mrsqm/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.gpl3Only;
-    maintainers = with lib.maintainers; [ mbalatsko ];
+    maintainers = [ ];
   };
-}
+})

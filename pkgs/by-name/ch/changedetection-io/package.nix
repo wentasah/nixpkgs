@@ -1,82 +1,150 @@
 {
   lib,
   fetchFromGitHub,
-  python3,
+  python3Packages,
+  nix-update-script,
+  nixosTests,
+  versionCheckHook,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "changedetection-io";
-  version = "0.48.05";
-  format = "setuptools";
+  version = "0.70.4";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "dgtlmoon";
     repo = "changedetection.io";
-    tag = version;
-    hash = "sha256-oOuHPOvs3qcQcibKyChe2AK1OB3JK/xRKUp1cj5p5PU=";
+    tag = finalAttrs.version;
+    hash = "sha256-qz7fnFE2Hj7EAbX5pArkEvb1FDJg3g/U/DXNHXZKVjc=";
   };
+
+  build-system = with python3Packages; [ setuptools ];
 
   pythonRelaxDeps = true;
 
-  propagatedBuildInputs =
-    with python3.pkgs;
+  pythonRemoveDeps = [
+    # Optional, upstream skips it when missing; not packaged
+    "pyppeteerstealth"
+    # Listed in requirements.txt so users can run the test suite
+    "pytest"
+    "pytest-flask"
+    "pytest-mock"
+    "pytest-xdist"
+  ];
+
+  dependencies =
+    with python3Packages;
     [
       apprise
-      beautifulsoup4
-      brotli
+      arrow
+      authlib
       babel
+      beautifulsoup4
+      blinker
+      brotli
       chardet
       cryptography
-      dnspython
+      diff-match-patch
       elementpath
-      eventlet
+      extruct
       feedgen
+      feedparser
       flask
+      flask-babel
       flask-compress
       flask-cors
-      flask-expects-json
       flask-login
       flask-paginate
       flask-restful
+      flask-socketio
       flask-wtf
+      gevent
       greenlet
       inscriptis
       jinja2
-      jinja2-time
-      jsonpath-ng
       jq
+      jsonpath-ng
+      jsonschema
+      linkify-it-py
+      litellm
       loguru
       lxml
+      mcp-types
+      openapi-core
+      openpyxl
+      orjson
       paho-mqtt
+      panzi-json-logic
+      # Not in requirements.txt, but the Playwright fetcher imports it
       playwright
-      pyee
-      pyppeteer
+      pluggy
+      price-parser
+      psutil
+      puremagic
+      pydantic
+      pyppeteer-ng
+      python-engineio
+      python-socketio
       pytz
+      rank-bm25
+      rapidfuzz
+      referencing
+      regex
       requests
+      requests-file
+      segno
       selenium
-      setuptools
       timeago
-      urllib3
+      tzdata
       validators
       werkzeug
       wtforms
     ]
-    ++ requests.optional-dependencies.socks;
+    ++ requests.optional-dependencies.socks
+    ++ openapi-core.optional-dependencies.flask;
 
-  # tests can currently not be run in one pytest invocation and without docker
-  doCheck = false;
-
-  nativeCheckInputs = with python3.pkgs; [
+  nativeCheckInputs = [
+    versionCheckHook
+  ]
+  ++ (with python3Packages; [
     pytest-flask
+    pytest-mock
+    pytest-xdist
     pytestCheckHook
+  ]);
+
+  # Upstream's unit test stage; the rest of the suite needs a live server
+  # per test file and network access.
+  enabledTestPaths = [
+    "changedetectionio/tests/unit"
+    "changedetectionio/tests/llm"
   ];
 
-  meta = with lib; {
+  # The autouse live_server fixture binds a socket for every test.
+  __darwinAllowLocalNetworking = true;
+
+  versionCheckProgramArg = "--version";
+
+  pythonImportsCheck = [
+    "changedetectionio"
+    "changedetectionio.flask_app"
+  ];
+
+  passthru = {
+    updateScript = nix-update-script { };
+    tests = { inherit (nixosTests) changedetection-io; };
+  };
+
+  meta = {
     description = "Self-hosted free open source website change detection tracking, monitoring and notification service";
     homepage = "https://github.com/dgtlmoon/changedetection.io";
-    changelog = "https://github.com/dgtlmoon/changedetection.io/releases/tag/${version}";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ mikaelfangel ];
+    changelog = "https://github.com/dgtlmoon/changedetection.io/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [
+      mikaelfangel
+      thanegill
+    ];
     mainProgram = "changedetection.io";
   };
-}
+})

@@ -2,37 +2,36 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
-  bitarray,
   setuptools,
+  tibs,
   pytest-benchmark,
   pytestCheckHook,
 }:
 
 buildPythonPackage rec {
   pname = "bitstring";
-  version = "4.2.3";
+  version = "5.0.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "scott-griffiths";
-    repo = pname;
-    tag = "bitstring-${version}";
-    hash = "sha256-m2LZdUWOMxzr/biZhD1nWagab8PohHTcr+U1di0nkrU=";
+    repo = "bitstring";
+    tag = version;
+    hash = "sha256-JDHoUmDlRlTJI2Dd3M6QKFjR0LgC5yroRi9QbhSHm7U=";
   };
+
+  pythonRelaxDeps = [ "bitarray" ];
 
   build-system = [ setuptools ];
 
-  dependencies = [ bitarray ];
+  dependencies = [ tibs ];
 
   nativeCheckInputs = [
     pytest-benchmark
     pytestCheckHook
   ];
 
-  pytestFlagsArray = [
+  pytestFlags = [
     "--benchmark-disable"
   ];
 
@@ -44,11 +43,12 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "bitstring" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module for binary data manipulation";
     homepage = "https://github.com/scott-griffiths/bitstring";
-    license = licenses.mit;
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ bjornfor ];
+    changelog = "https://github.com/scott-griffiths/bitstring/releases/tag/${src.tag}";
+    license = lib.licenses.mit;
+    platforms = lib.platforms.unix;
+    maintainers = with lib.maintainers; [ bjornfor ];
   };
 }

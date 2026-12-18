@@ -6,18 +6,18 @@
   nix-update-script,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "exercism";
-  version = "3.5.4";
+  version = "3.5.9";
 
   src = fetchFromGitHub {
     owner = "exercism";
     repo = "cli";
-    tag = "v${version}";
-    hash = "sha256-7euitdo/rdeopnP7hHHxQ5lPh8wJVDaTneckeR5BEGo=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-sXKE9FpiziRz1O5mMGhdXwqUxKwo082C7PImSorDNjA=";
   };
 
-  vendorHash = "sha256-xY3C3emqtPIKyxIN9aEkrLXhTxWNmo0EJXNZVtbtIvs=";
+  vendorHash = "sha256-XkntjTcfESKB8La/GuWRUZoB9FIcawqrVxSZQ8SYbKA=";
 
   doCheck = false;
 
@@ -34,14 +34,11 @@ buildGoModule rec {
       --zsh shell/exercism_completion.zsh
   '';
 
-  meta = with lib; {
-    inherit (src.meta) homepage;
+  meta = {
+    inherit (finalAttrs.src.meta) homepage;
     description = "Go based command line tool for exercism.io";
-    license = licenses.mit;
-    maintainers = [
-      maintainers.rbasso
-      maintainers.nobbz
-    ];
+    license = lib.licenses.mit;
+    maintainers = [ lib.maintainers.nobbz ];
     mainProgram = "exercism";
   };
-}
+})

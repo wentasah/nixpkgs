@@ -6,8 +6,8 @@
   fetchFromGitHub,
   powershell,
   pytestCheckHook,
-  pythonOlder,
   setuptools,
+  writableTmpDirAsHomeHook,
   xmldiff,
 }:
 
@@ -15,8 +15,6 @@ buildPythonPackage rec {
   pname = "psrpcore";
   version = "0.3.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "jborean93";
@@ -32,17 +30,23 @@ buildPythonPackage rec {
   nativeCheckInputs = [
     powershell
     pytestCheckHook
+    writableTmpDirAsHomeHook
     xmldiff
+  ];
+
+  disabledTests = [
+    # PowerShell 7.7 converts `[Decimal]1291921.101291` with full double precision
+    "test_runspace_with_pipeline_output"
   ];
 
   pythonImportsCheck = [ "psrpcore" ];
 
-  meta = with lib; {
+  meta = {
     description = "Library for the PowerShell Remoting Protocol (PSRP)";
     homepage = "https://github.com/jborean93/psrpcore";
     changelog = "https://github.com/jborean93/psrpcore/blob/v${version}/CHANGELOG.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
     broken = stdenv.hostPlatform.isDarwin;
   };
 }

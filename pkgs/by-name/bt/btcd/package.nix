@@ -4,18 +4,18 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "btcd";
-  version = "0.24.2";
+  version = "0.27.0";
 
   src = fetchFromGitHub {
     owner = "btcsuite";
-    repo = pname;
-    rev = "v${version}";
-    hash = "sha256-83eiVYXpyiGgLmYxj3rFk4CHG7F9UQ3vk1ZHm64Cm4A=";
+    repo = "btcd";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-RgoUbHpIujBM6AkqBsR406V/20OUrXYelyqfTPXI0j4=";
   };
 
-  vendorHash = "sha256-ek+gaolwpwoEEWHKYpK2OxCpk/0vywF784J3CC0UCZ4=";
+  vendorHash = "sha256-p99OSye1UowSY3v+SUUyKv8NHGciWcd5sHYAwlDc2WI=";
 
   subPackages = [
     "."
@@ -29,11 +29,11 @@ buildGoModule rec {
     cp sample-btcd.conf $DIR
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Alternative full node bitcoin implementation written in Go (golang)";
     homepage = "https://github.com/btcsuite/btcd";
-    changelog = "https://github.com/btcsuite/btcd/releases/tag/v${version}";
-    license = licenses.isc;
-    maintainers = with maintainers; [ _0xB10C ];
+    changelog = "https://github.com/btcsuite/btcd/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.isc;
+    maintainers = with lib.maintainers; [ _0xB10C ];
   };
-}
+})

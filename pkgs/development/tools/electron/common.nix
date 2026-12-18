@@ -2,250 +2,264 @@
   lib,
   stdenv,
   chromium,
-  nodejs,
-  python3,
-  fetchpatch,
-  fetchYarnDeps,
   fetchNpmDeps,
-  fixup-yarn-lock,
-  npmHooks,
-  yarn,
-  libnotify,
-  unzip,
-  pkgs,
+  fetchpatch,
+
   pkgsBuildHost,
-  pipewire,
-  libsecret,
+  gclient2nix,
+  nodejs,
+  npmHooks,
+  yarn-berry_4,
+  unzip,
+  writers,
+
+  libnotify,
   libpulseaudio,
+  libsecret,
+  pipewire,
   speechd-minimal,
+
   info,
 }:
 
 let
-  fetchdep =
-    dep:
-    let
-      opts = removeAttrs dep [ "fetcher" ];
-    in
-    pkgs.${dep.fetcher} opts;
-
-  fetchedDeps = lib.mapAttrs (name: fetchdep) info.deps;
-
+  gclientDeps = gclient2nix.importGclientDeps info.deps;
+  yarn-berry = yarn-berry_4;
+  upstream-info = info.chromium // {
+    inherit gclientDeps;
+  };
 in
-((chromium.override { upstream-info = info.chromium; }).mkDerivation (base: {
+
+((chromium.override { inherit upstream-info; }).mkDerivation (base: {
   packageName = "electron";
   inherit (info) version;
-  buildTargets = [ "electron:electron_dist_zip" ];
+
+  buildTargets = [
+    "electron:copy_node_headers"
+    "electron:electron_dist_zip"
+  ];
+
+  outputs = [
+    "out"
+    "headers"
+  ];
+
+  # don't automatically move the include directory from $headers back into $out
+  moveToDev = false;
 
   nativeBuildInputs = base.nativeBuildInputs ++ [
+    gclient2nix.gclientUnpackHook
     nodejs
-    yarn
-    fixup-yarn-lock
-    unzip
     npmHooks.npmConfigHook
+    yarn-berry
+    yarn-berry.yarnBerryConfigHook
+    unzip
   ];
+
   buildInputs = base.buildInputs ++ [ libnotify ];
 
-  electronOfflineCache = fetchYarnDeps {
-    yarnLock = fetchedDeps."src/electron" + "/yarn.lock";
-    sha256 = info.electron_yarn_hash;
-  };
   npmDeps = fetchNpmDeps rec {
-    src = fetchedDeps."src";
+    src = gclientDeps."src".path;
     # Assume that the fetcher always unpack the source,
     # based on update.py
     sourceRoot = "${src.name}/third_party/node";
     hash = info.chromium_npm_hash;
   };
 
+  npmRoot = "third_party/node";
+
+  missingHashes =
+    if (info.electron_yarn_data ? "missing_hashes") then
+      writers.writeJSON "missing-hashes.json" info.electron_yarn_data.missing_hashes
+    else
+      null;
+  yarnOfflineCache = yarn-berry.fetchYarnBerryDeps {
+    src = gclientDeps."src/electron".path;
+    hash = info.electron_yarn_data.hash;
+    missingHashes =
+      if (info.electron_yarn_data ? "missing_hashes") then
+        writers.writeJSON "missing-hashes.json" info.electron_yarn_data.missing_hashes
+      else
+        null;
+  };
+
+  dontYarnBerryInstallDeps = true; # we'll run the hook manually
+
+  inherit gclientDeps;
+  unpackPhase = null; # prevent chromium's unpackPhase from being used
+  sourceRoot = "src";
+
+  env = base.env // {
+    # Hydra can fail to build electron due to clang spamming deprecation
+    # warnings mid-build, causing the build log to grow beyond the limit
+    # of 64mb and then getting killed by Hydra.
+    # For some reason, the log size limit appears to only be enforced on
+    # aarch64-linux. x86_64-linux happily succeeds to build with ~180mb. To
+    # unbreak the build on h.n.o, we simply disable those warnings for now.
+    # https://hydra.nixos.org/build/283952243
+    NIX_CFLAGS_COMPILE = base.env.NIX_CFLAGS_COMPILE + " -Wno-deprecated";
+    # Needed for header generation in electron 35 and above
+    ELECTRON_OUT_DIR = "Release";
+  };
+
   src = null;
 
   patches =
     base.patches
-    ++ lib.optionals (lib.versionOlder info.version "32") [
-      # Backport a few fixes for -Wmissing-template-arg-list-after-template-kw
-      # which only effects the soon-to-be-EOLed electron 31 (chromium M126).
-      # https://issues.chromium.org/issues/344680447
+    ++
+      # Restore fake libGLESv2.so which is patchelf'd by the chromium derivation
+      lib.optional (
+        lib.versions.major info.version == "44"
+      ) ./0001-Revert-build-stop-shipping-dummy-ANGLE-libs-in-Linux.patch
+    ++
+      # Restore fake libGLESv2.so which is patchelf'd by the chromium derivation
+      lib.optional (lib.versionAtLeast info.version "45")
+        ./0002-electron-45-Revert-build-stop-shipping-dummy-ANGLE-libs-in-Linux.patch;
 
-      # https://chromium-review.googlesource.com/c/chromium/src/+/5604664
-      (fetchpatch {
-        url = "https://github.com/chromium/chromium/commit/b0088fa60970412160535c367e2ff53b25b8538e.patch";
-        hash = "sha256-eEYO+IN1062iCqVr6eO3UZlGLN376lMXc6UQunJGpdQ=";
-      })
+  postPatch = ''
+    mkdir -p third_party/jdk/current/bin
 
-      # https://android-review.googlesource.com/c/platform/external/perfetto/+/3114454
-      (fetchpatch {
-        name = "perfetto-e2f661907a717551235563389977b7468da6d45e.patch";
-        url = "https://android.googlesource.com/platform/external/perfetto/+/e2f661907a717551235563389977b7468da6d45e^!?format=TEXT";
-        decode = "base64 -d";
-        stripLen = 1;
-        extraPrefix = "third_party/perfetto/";
-        hash = "sha256-5zSAZZI1tR7O4Aui22T/6uyk0RpuIy7XqDD0nwlDySQ=";
-      })
+    echo 'build_with_chromium = true' >> build/config/gclient_args.gni
+    echo 'checkout_google_benchmark = false' >> build/config/gclient_args.gni
+    echo 'checkout_android = false' >> build/config/gclient_args.gni
+    echo 'checkout_android_prebuilts_build_tools = false' >> build/config/gclient_args.gni
+    echo 'checkout_android_native_support = false' >> build/config/gclient_args.gni
+    echo 'checkout_ios_webkit = false' >> build/config/gclient_args.gni
+    echo 'checkout_nacl = false' >> build/config/gclient_args.gni
+    echo 'checkout_openxr = false' >> build/config/gclient_args.gni
+    echo 'checkout_rts_model = false' >> build/config/gclient_args.gni
+    echo 'checkout_src_internal = false' >> build/config/gclient_args.gni
+    echo 'cros_boards = ""' >> build/config/gclient_args.gni
+    echo 'cros_boards_with_qemu_images = ""' >> build/config/gclient_args.gni
+    echo 'generate_location_tags = true' >> build/config/gclient_args.gni
 
-      ./electron-31-perfetto-missing-template-arg-list.patch
+    echo 'LASTCHANGE=${info.deps."src".args.tag}-refs/heads/master@{#0}' > build/util/LASTCHANGE
+    echo "$SOURCE_DATE_EPOCH" > build/util/LASTCHANGE.committime
 
-      # And a finally fix for -Winvalid-constexpr that is happening within the electron patchset.
-      # https://github.com/electron/electron/pull/42413/commits/394a26f94a3fbce91e15e80e8e73b9a3ec1f04d1
-      (fetchpatch {
-        url = "https://github.com/electron/electron/commit/394a26f94a3fbce91e15e80e8e73b9a3ec1f04d1.patch";
-        stripLen = 1;
-        extraPrefix = "electron/";
-        hash = "sha256-lllUUDm1thnC+rH8hBtPBVLRx6Pis5TPEUeQli9z1Mk=";
-      })
-    ];
+    cat << EOF > gpu/config/gpu_lists_version.h
+    /* Generated by lastchange.py, do not edit.*/
+    #ifndef GPU_CONFIG_GPU_LISTS_VERSION_H_
+    #define GPU_CONFIG_GPU_LISTS_VERSION_H_
+    #define GPU_LISTS_VERSION "${info.deps."src".args.tag}"
+    #endif  // GPU_CONFIG_GPU_LISTS_VERSION_H_
+    EOF
 
-  unpackPhase =
-    ''
-      runHook preUnpack
-    ''
-    + (lib.concatStrings (
-      lib.mapAttrsToList (path: dep: ''
-        mkdir -p ${builtins.dirOf path}
-        cp -r ${dep}/. ${path}
-        chmod u+w -R ${path}
-      '') fetchedDeps
-    ))
-    + ''
-      sourceRoot=src
-      runHook postUnpack
-    '';
+    cat << EOF > skia/ext/skia_commit_hash.h
+    /* Generated by lastchange.py, do not edit.*/
+    #ifndef SKIA_EXT_SKIA_COMMIT_HASH_H_
+    #define SKIA_EXT_SKIA_COMMIT_HASH_H_
+    #define SKIA_COMMIT_HASH "${info.deps."src/third_party/skia".args.rev}-"
+    #endif  // SKIA_EXT_SKIA_COMMIT_HASH_H_
+    EOF
 
-  npmRoot = "third_party/node";
-
-  postPatch =
-    ''
-      mkdir -p third_party/jdk/current/bin
-
-      echo 'build_with_chromium = true' >> build/config/gclient_args.gni
-      echo 'checkout_google_benchmark = false' >> build/config/gclient_args.gni
-      echo 'checkout_android = false' >> build/config/gclient_args.gni
-      echo 'checkout_android_prebuilts_build_tools = false' >> build/config/gclient_args.gni
-      echo 'checkout_android_native_support = false' >> build/config/gclient_args.gni
-      echo 'checkout_ios_webkit = false' >> build/config/gclient_args.gni
-      echo 'checkout_nacl = false' >> build/config/gclient_args.gni
-      echo 'checkout_openxr = false' >> build/config/gclient_args.gni
-      echo 'checkout_rts_model = false' >> build/config/gclient_args.gni
-      echo 'checkout_src_internal = false' >> build/config/gclient_args.gni
-      echo 'cros_boards = ""' >> build/config/gclient_args.gni
-      echo 'cros_boards_with_qemu_images = ""' >> build/config/gclient_args.gni
-      echo 'generate_location_tags = true' >> build/config/gclient_args.gni
-
-      echo 'LASTCHANGE=${info.deps."src".rev}-refs/heads/master@{#0}'        > build/util/LASTCHANGE
-      echo "$SOURCE_DATE_EPOCH"                                              > build/util/LASTCHANGE.committime
-
-      cat << EOF > gpu/config/gpu_lists_version.h
-      /* Generated by lastchange.py, do not edit.*/
-      #ifndef GPU_CONFIG_GPU_LISTS_VERSION_H_
-      #define GPU_CONFIG_GPU_LISTS_VERSION_H_
-      #define GPU_LISTS_VERSION "${info.deps."src".rev}"
-      #endif  // GPU_CONFIG_GPU_LISTS_VERSION_H_
-      EOF
-
-      cat << EOF > skia/ext/skia_commit_hash.h
-      /* Generated by lastchange.py, do not edit.*/
-      #ifndef SKIA_EXT_SKIA_COMMIT_HASH_H_
-      #define SKIA_EXT_SKIA_COMMIT_HASH_H_
-      #define SKIA_COMMIT_HASH "${info.deps."src/third_party/skia".rev}-"
-      #endif  // SKIA_EXT_SKIA_COMMIT_HASH_H_
-      EOF
-
-      echo -n '${info.deps."src/third_party/dawn".rev}'                     > gpu/webgpu/DAWN_VERSION
-
-      (
-        cd electron
-        export HOME=$TMPDIR/fake_home
-        yarn config --offline set yarn-offline-mirror $electronOfflineCache
-        fixup-yarn-lock yarn.lock
-        yarn install --offline --frozen-lockfile --ignore-scripts --no-progress --non-interactive
-      )
-
-      (
-        cd ..
-        PATH=$PATH:${
-          lib.makeBinPath (
-            with pkgsBuildHost;
-            [
-              jq
-              git
-            ]
-          )
-        }
-        config=src/electron/patches/config.json
-        for entry in $(cat $config | jq -c ".[]")
+    echo -n '${info.deps."src/third_party/dawn".args.rev}' > gpu/webgpu/DAWN_VERSION
+    cat << EOF > gpu/webgpu/dawn_commit_hash.h
+    /* Generated by lastchange.py, do not edit.*/
+    #ifndef GPU_WEBGPU_DAWN_COMMIT_HASH_H_
+    #define GPU_WEBGPU_DAWN_COMMIT_HASH_H_
+    #define DAWN_COMMIT_HASH "${info.deps."src/third_party/dawn".args.rev}"
+    #endif  // GPU_WEBGPU_DAWN_COMMIT_HASH_H_
+    EOF
+    (
+      cd electron
+      YARN_ENABLE_SCRIPTS=0 yarnBerryConfigHook
+    )
+    (
+      cd ..
+      PATH=$PATH:${
+        lib.makeBinPath (
+          with pkgsBuildHost;
+          [
+            jq
+            git
+          ]
+        )
+      }
+      config=src/electron/patches/config.json
+      for entry in $(cat $config | jq -c ".[]")
+      do
+        patch_dir=$(echo $entry | jq -r ".patch_dir")
+        repo=$(echo $entry | jq -r ".repo")
+        for patch in $(cat $patch_dir/.patches)
         do
-          patch_dir=$(echo $entry | jq -r ".patch_dir")
-          repo=$(echo $entry | jq -r ".repo")
-          for patch in $(cat $patch_dir/.patches)
-          do
-            echo applying in $repo: $patch
-            git apply -p1 --directory=$repo --exclude='src/third_party/blink/web_tests/*' --exclude='src/content/test/data/*' $patch_dir/$patch
-          done
+          echo applying in $repo: $patch
+          git apply -p1 --directory=$repo --exclude='src/third_party/blink/web_tests/*' --exclude='src/content/test/data/*' $patch_dir/$patch
         done
-      )
-    ''
-    + base.postPatch;
+      done
+    )
+    echo 'checkout_glic_e2e_tests = false' >> build/config/gclient_args.gni
+    echo 'checkout_mutter = false' >> build/config/gclient_args.gni
+    echo 'checkout_clusterfuzz_data = false' >> build/config/gclient_args.gni
+  ''
+  + base.postPatch;
 
-  preConfigure =
-    ''
-      (
-        cd third_party/node
-        grep patch update_npm_deps | sh
-      )
-    ''
-    + (base.preConfigure or "");
+  preConfigure = ''
+    (
+      cd third_party/node
+      grep patch update_npm_deps | sh
+    )
 
-  gnFlags =
-    rec {
-      # build/args/release.gn
-      is_component_build = false;
-      is_official_build = true;
-      rtc_use_h264 = proprietary_codecs;
-      is_component_ffmpeg = true;
+    gnFlags+=' v8_version_hash_salt_files=["//electron/patches/v8/.patches"'
+    for patch in $(cat electron/patches/v8/.patches); do
+      gnFlags+=",\"//electron/patches/v8/$patch\""
+    done
+    gnFlags+=']'
+  ''
+  + (base.preConfigure or "");
 
-      # build/args/all.gn
-      is_electron_build = true;
-      root_extra_deps = [ "//electron" ];
-      node_module_version = info.modules;
-      v8_promise_internal_field_count = 1;
-      v8_embedder_string = "-electron.0";
-      v8_enable_snapshot_native_code_counters = false;
-      v8_enable_javascript_promise_hooks = true;
-      enable_cdm_host_verification = false;
-      proprietary_codecs = true;
-      ffmpeg_branding = "Chrome";
-      enable_printing = true;
-      angle_enable_vulkan_validation_layers = false;
-      dawn_enable_vulkan_validation_layers = false;
-      enable_pseudolocales = false;
-      allow_runtime_configurable_key_storage = true;
-      enable_cet_shadow_stack = false;
-      is_cfi = false;
-      use_qt = false;
-      v8_builtins_profiling_log_file = "";
-      enable_dangling_raw_ptr_checks = false;
-      dawn_use_built_dxc = false;
-      v8_enable_private_mapping_fork_optimization = true;
-      v8_expose_public_symbols = true;
-      enable_dangling_raw_ptr_feature_flag = false;
-      clang_unsafe_buffers_paths = "";
-      enterprise_cloud_content_analysis = false;
-    }
-    // lib.optionalAttrs (lib.versionAtLeast info.version "33") {
-      content_enable_legacy_ipc = true;
-    }
-    // {
+  gnFlags = rec {
+    # build/args/release.gn
+    is_component_build = false;
+    is_official_build = true;
+    rtc_use_h264 = proprietary_codecs;
+    is_component_ffmpeg = true;
 
-      # other
-      enable_widevine = false;
-      override_electron_version = info.version;
-    };
+    # build/args/all.gn
+    is_electron_build = true;
+    root_extra_deps = [ "//electron" ];
+    node_module_version = lib.toInt info.modules;
+    v8_promise_internal_field_count = 1;
+    v8_embedder_string = "-electron.0";
+    v8_enable_snapshot_native_code_counters = false;
+    v8_enable_javascript_promise_hooks = true;
+    enable_cdm_host_verification = false;
+    proprietary_codecs = true;
+    ffmpeg_branding = "Chrome";
+    enable_printing = true;
+    angle_enable_vulkan_validation_layers = false;
+    dawn_enable_vulkan_validation_layers = false;
+    enable_pseudolocales = false;
+    allow_runtime_configurable_key_storage = true;
+    enable_cet_shadow_stack = false;
+    is_cfi = false;
+    enable_dangling_raw_ptr_checks = false;
+    enable_dangling_raw_ptr_feature_flag = false;
+    v8_enable_private_mapping_fork_optimization = true;
+    v8_expose_public_symbols = true;
+    enable_linux_installer = false;
+    enable_pdf_save_to_drive = false;
+    node_openssl_path = "//third_party/boringssl";
+    node_v8_path = "//v8";
+    node_use_v8_platform = false;
+  }
+  // lib.optionalAttrs (lib.versionOlder info.version "43") {
+    enterprise_cloud_content_analysis = false;
+  }
+  // {
+
+    # other
+    enable_widevine = false;
+    override_electron_version = info.version;
+  };
 
   installPhase = ''
     runHook preInstall
 
     mkdir -p $libExecPath
     unzip -d $libExecPath out/Release/dist.zip
+
+    mkdir -p $headers
+    cp -r out/Release/gen/node_headers/* $headers/
 
     runHook postInstall
   '';
@@ -271,36 +285,18 @@ in
   requiredSystemFeatures = [ "big-parallel" ];
 
   passthru = {
-    inherit info fetchedDeps;
-    headers = stdenv.mkDerivation rec {
-      name = "node-v${info.node}-headers.tar.gz";
-      nativeBuildInputs = [ python3 ];
-      src = fetchedDeps."src/third_party/electron_node";
-      buildPhase = ''
-        runHook preBuild
-        make tar-headers
-        runHook postBuild
-      '';
-      installPhase = ''
-        runHook preInstall
-        mv ${name} $out
-        runHook postInstall
-      '';
-    };
+    inherit info;
   };
 
-  meta = with lib; {
+  meta = {
     description = "Cross platform desktop application shell";
     homepage = "https://github.com/electron/electron";
     platforms = lib.platforms.linux;
-    license = licenses.mit;
-    maintainers = with maintainers; [
-      yayayayaka
-      teutat3s
-    ];
+    license = lib.licenses.mit;
+    teams = [ lib.teams.electron ];
     mainProgram = "electron";
     hydraPlatforms =
-      lib.optionals (!(hasInfix "alpha" info.version) && !(hasInfix "beta" info.version))
+      lib.optionals (!(lib.hasInfix "alpha" info.version) && !(lib.hasInfix "beta" info.version))
         [
           "aarch64-linux"
           "x86_64-linux"

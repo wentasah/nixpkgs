@@ -1,13 +1,11 @@
 { grafanaPlugin, lib }:
 
-grafanaPlugin rec {
+grafanaPlugin {
   pname = "grafana-polystat-panel";
-  version = "2.1.13";
-  zipHash = "sha256-O8YOSVLhJ1hDNbBHKwkikNBOjQTrGofGklVTalgDH4I=";
-  meta = with lib; {
+  inherit (lib.importTOML ./sources.toml) version packages;
+  meta = {
     description = "Hexagonal multi-stat panel for Grafana";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ lukegb ];
-    platforms = platforms.unix;
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ lukegb ];
   };
 }

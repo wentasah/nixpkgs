@@ -1,8 +1,8 @@
 {
   lib,
   rustPlatform,
-  fetchFromGitLab,
-  systemd,
+  fetchFromGitHub,
+  systemdLibs,
   coreutils,
   gnugrep,
   pkg-config,
@@ -13,54 +13,59 @@
   libgbm,
   seatd,
   wayland,
+  glibc,
+  udevCheckHook,
+  gettext,
+  addDriverRunpath,
 }:
-
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "asusctl";
-  version = "6.0.12";
+  version = "6.5.0";
 
-  src = fetchFromGitLab {
-    owner = "asus-linux";
+  src = fetchFromGitHub {
+    owner = "OpenGamingCollective";
     repo = "asusctl";
-    rev = version;
-    hash = "sha256-fod3ZkJktmJGHF8nSSp9lVMg/qYKQd4EiauFGTSvbsg=";
+    tag = finalAttrs.version;
+    hash = "sha256-UTs9LF2EKUj5vxG0hc9V4DvCFMbyYgvA645ClxnE3WM=";
   };
 
-  cargoLock = {
-    lockFile = ./Cargo.lock;
-    outputHashes = {
-      "const-field-offset-0.1.5" = "sha256-QtlvLwe27tLLdWhqiKzXoUvBsBcZbfwY84jXUduzCKw=";
-      "supergfxctl-5.2.4" = "sha256-MQJJaTajPQ45BU6zyMx0Wwf7tAPcT4EURWWbZxrbGzE=";
-    };
-  };
+  cargoHash = "sha256-Kujj8gQ5qsEv2iLO3T1JoK0E2q0ByOhxpuN942EvB7Q=";
 
   postPatch = ''
     files="
       asusd-user/src/config.rs
       asusd-user/src/daemon.rs
-      asusd/src/ctrl_anime/config.rs
+      asusd/src/aura_anime/config.rs
       rog-aura/src/aura_detection.rs
       rog-control-center/src/lib.rs
       rog-control-center/src/main.rs
       rog-control-center/src/tray.rs
     "
     for file in $files; do
-      substituteInPlace $file --replace /usr/share $out/share
+      substituteInPlace $file --replace-fail /usr/share $out/share
     done
 
-    substituteInPlace data/asusd.rules --replace systemctl ${systemd}/bin/systemctl
+    substituteInPlace rog-control-center/src/main.rs \
+      --replace-fail 'std::env::var("RUST_TRANSLATIONS").is_ok()' 'true'
+
     substituteInPlace data/asusd.service \
-      --replace /usr/bin/asusd $out/bin/asusd \
-      --replace /bin/sleep ${coreutils}/bin/sleep
-    substituteInPlace data/asusd-user.service \
-      --replace /usr/bin/asusd-user $out/bin/asusd-user \
-      --replace /usr/bin/sleep ${coreutils}/bin/sleep
+      --replace-fail /usr/bin/asusd $out/bin/asusd \
+      --replace-fail /bin/sleep ${lib.getExe' coreutils "sleep"}
+
+    substituteInPlace data/asus-shutdown.service \
+      --replace-fail /usr/bin/asus-shutdown $out/bin/asus-shutdown
 
     substituteInPlace Makefile \
-      --replace /usr/bin/grep ${lib.getExe gnugrep}
+      --replace-fail /usr/bin/grep ${lib.getExe gnugrep}
   '';
 
-  nativeBuildInputs = [ pkg-config ];
+  nativeBuildInputs = [
+    pkg-config
+    rustPlatform.bindgenHook
+    udevCheckHook
+    gettext
+    addDriverRunpath
+  ];
 
   buildInputs = [
     fontconfig
@@ -69,34 +74,50 @@ rustPlatform.buildRustPackage rec {
     libxkbcommon
     libgbm
     seatd
-    systemd
+    systemdLibs
     wayland
   ];
 
-  # force linking to all the dlopen()ed dependencies
-  RUSTFLAGS = map (a: "-C link-arg=${a}") [
-    "-Wl,--push-state,--no-as-needed"
-    "-lEGL"
-    "-lfontconfig"
-    "-lwayland-client"
-    "-Wl,--pop-state"
-  ];
+  env = {
+    # force linking to all the dlopen()ed dependencies
+    RUSTFLAGS = toString (
+      map (a: "-C link-arg=${a}") [
+        "-Wl,--push-state,--no-as-needed"
+        "-lEGL"
+        "-lfontconfig"
+        "-lwayland-client"
+        "-Wl,--pop-state"
+      ]
+    );
+  };
 
   # upstream has minimal tests, so don't rebuild twice
   doCheck = false;
+  doInstallCheck = true;
 
   postInstall = ''
     make prefix=$out install-data
+
+    patchelf $out/bin/rog-control-center \
+      --add-needed ${lib.getLib libxkbcommon}/lib/libxkbcommon.so.0
   '';
 
-  meta = with lib; {
+  # NVIDIA's kernel modules register no hwmon device, so rog-control-center
+  # dlopen()s libnvidia-ml.so.1 to read the dGPU temperature and usage
+  postFixup = ''
+    addDriverRunpath $out/bin/rog-control-center
+  '';
+
+  meta = {
     description = "Control daemon, CLI tools, and a collection of crates for interacting with ASUS ROG laptops";
-    homepage = "https://gitlab.com/asus-linux/asusctl";
-    license = licenses.mpl20;
+    homepage = "https://github.com/OpenGamingCollective/asusctl";
+    license = lib.licenses.mpl20;
     platforms = [ "x86_64-linux" ];
-    maintainers = with maintainers; [
+    maintainers = with lib.maintainers; [
       k900
       aacebedo
+      yuannan
+      luytan
     ];
   };
-}
+})

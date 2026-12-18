@@ -7,13 +7,13 @@
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "qspeakers";
-  version = "1.6.10";
+  version = "1.8.7";
 
   src = fetchFromGitHub {
     owner = "be1";
     repo = "qspeakers";
     tag = finalAttrs.version;
-    hash = "sha256-ab3+lw3F0CU8OLa7V4itPZsWKCV+6DoUvmFEqhAdklw=";
+    hash = "sha256-8epI2psmXhG8oiXKV6S0F+6B8s5zV2wmL39d4say6+U=";
   };
 
   nativeBuildInputs = [

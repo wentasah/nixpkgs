@@ -6,15 +6,15 @@
   gawk,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "goawk";
-  version = "1.29.1";
+  version = "1.33.0";
 
   src = fetchFromGitHub {
     owner = "benhoyt";
     repo = "goawk";
-    rev = "v${version}";
-    hash = "sha256-PQtayS2403ldNiE/xMQ/Oy+BsZB1ixDALuZcjhRyxLY=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-3vBijQE2ZxJyUYnbmk0h/qn0NVN0+p5QUj9KreLrIq8=";
   };
 
   vendorHash = null;
@@ -39,11 +39,11 @@ buildGoModule rec {
 
   doCheck = (stdenv.system != "aarch64-darwin");
 
-  meta = with lib; {
+  meta = {
     description = "POSIX-compliant AWK interpreter written in Go";
     homepage = "https://benhoyt.com/writings/goawk/";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     mainProgram = "goawk";
-    maintainers = with maintainers; [ abbe ];
+    maintainers = with lib.maintainers; [ abbe ];
   };
-}
+})

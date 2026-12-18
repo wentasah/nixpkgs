@@ -16,23 +16,31 @@
   iniparser,
   libmemcached,
   mapnik,
+  ps,
+  jq,
+  memcached,
+  iana-etc,
   nix-update-script,
 }:
-
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "mod_tile";
-  version = "0.7.2";
+  version = "0.9.1";
 
   src = fetchFromGitHub {
     owner = "openstreetmap";
     repo = "mod_tile";
-    tag = "v${version}";
-    hash = "sha256-JC275LKsCeEo5DcIX0X7kcLoijQJqfJvBvw8xi2gwpk=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-SXYEIAUhjOUeMb2Zadx13e1AFVht7sG7RNVPIBbMfWM=";
   };
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   nativeBuildInputs = [
     cmake
     pkg-config
+    apacheHttpd
+    curl
   ];
 
   buildInputs = [
@@ -58,7 +66,7 @@ stdenv.mkDerivation rec {
     (lib.cmakeFeature "CMAKE_INSTALL_MANDIR" "share/man")
     (lib.cmakeFeature "CMAKE_INSTALL_MODULESDIR" "modules")
     (lib.cmakeFeature "CMAKE_INSTALL_PREFIX" "")
-    (lib.cmakeBool "ENABLE_TESTS" doCheck)
+    (lib.cmakeBool "ENABLE_TESTS" finalAttrs.finalPackage.doCheck)
   ];
 
   # And use DESTDIR to define the install destination
@@ -68,13 +76,25 @@ stdenv.mkDerivation rec {
   # Do not run tests in parallel
   enableParallelChecking = false;
 
+  nativeCheckInputs = [
+    iana-etc
+    ps
+  ]
+  ++ lib.filter (pkg: !pkg.meta.broken) [
+    jq
+    memcached
+  ];
+
   passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/openstreetmap/mod_tile";
     description = "Efficiently render and serve OpenStreetMap tiles using Apache and Mapnik";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [ jglukasik ];
-    platforms = platforms.linux;
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [
+      jglukasik
+      nivalux
+    ];
+    platforms = lib.platforms.linux;
   };
-}
+})

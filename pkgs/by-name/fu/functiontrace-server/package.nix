@@ -2,29 +2,26 @@
   lib,
   rustPlatform,
   fetchCrate,
-  stdenv,
-  darwin,
+  nix-update-script,
 }:
 
 rustPlatform.buildRustPackage rec {
   pname = "functiontrace-server";
-  version = "0.5.2";
+  version = "0.8.7";
 
   src = fetchCrate {
     inherit pname version;
-    hash = "sha256-p6ypMfg99ohQCyPB2O0wXbGmPvD2K9V3EnFDd5dC6js=";
+    hash = "sha256-ejwYax2L4737JjLrnPLIw7OhTft0lhJ9egRBYDhM53E=";
   };
 
-  cargoHash = "sha256-3tLjW7yiS1dNsV81KUZbfN2pvYT9kqiC62nWFid2NH8=";
+  cargoHash = "sha256-YSZ2jRKsdi5DVnVQs7/XAp1BJpLEQ7o/2q9iH1ErT3s=";
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isDarwin [
-    darwin.apple_sdk.frameworks.CoreFoundation
-  ];
+  passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     description = "Server for FunctionTrace, a graphical Python profiler";
     homepage = "https://functiontrace.com";
-    license = with licenses; [ prosperity30 ];
-    maintainers = with maintainers; [ tehmatt ];
+    license = lib.licenses.prosperity30;
+    maintainers = with lib.maintainers; [ tehmatt ];
   };
 }

@@ -4,26 +4,28 @@
   fetchFromGitHub,
   installShellFiles,
   stdenv,
-  darwin,
+  pkg-config,
+  libgit2,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "joshuto";
-  version = "0.9.8-unstable-2024-07-20";
+  version = "0.9.9-unstable-2026-10-26";
 
   src = fetchFromGitHub {
     owner = "kamiyaa";
     repo = "joshuto";
-    rev = "d10ca32f8a2fea1afb6a5466b7dd29513066c996";
-    hash = "sha256-T5NfPPl8bAp3pcY1A7Dm37wC3+xrtYdoGEe4QOYgwUw=";
+    rev = "7de543e4dfb84dbdeccd7b66bd563022f87d3f39";
+    hash = "sha256-Ff+P2yWGEL82oRdj0npol7wvHUpxtSs42LUUHR9Xa9I=";
   };
 
-  cargoHash = "sha256-YNdO4b4MegG3JVRFBt71RDXmPXYyksDtI0P740zxLso=";
+  cargoHash = "sha256-TBFx2l/MliQYsntyaMwA/C0eyQwCqOJqw90hK5J8j+4=";
 
-  nativeBuildInputs = [ installShellFiles ];
+  buildInputs = [ libgit2 ];
 
-  buildInputs = lib.optionals stdenv.hostPlatform.isDarwin [
-    darwin.apple_sdk.frameworks.Foundation
+  nativeBuildInputs = [
+    installShellFiles
+    pkg-config
   ];
 
   postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
@@ -33,16 +35,15 @@ rustPlatform.buildRustPackage rec {
       --fish <($out/bin/joshuto completions fish)
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Ranger-like terminal file manager written in Rust";
     homepage = "https://github.com/kamiyaa/joshuto";
-    changelog = "https://github.com/kamiyaa/joshuto/releases/tag/${src.rev}";
-    license = licenses.lgpl3Only;
-    maintainers = with maintainers; [
-      figsoda
+    changelog = "https://github.com/kamiyaa/joshuto/releases/tag/${finalAttrs.src.rev}";
+    license = lib.licenses.lgpl3Only;
+    maintainers = with lib.maintainers; [
       totoroot
       xrelkd
     ];
     mainProgram = "joshuto";
   };
-}
+})

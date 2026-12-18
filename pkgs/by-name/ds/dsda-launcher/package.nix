@@ -3,19 +3,24 @@
   stdenv,
   fetchFromGitHub,
   qt6,
+  wrapGAppsHook3,
+  nix-update-script,
 }:
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "dsda-launcher";
-  version = "1.3.1-hotfix";
+  version = "1.5.3";
 
   src = fetchFromGitHub {
-    owner = "Pedro-Beirao";
+    owner = "dsda-org";
     repo = "dsda-launcher";
-    rev = "v${version}";
-    hash = "sha256-V6VLUl148L47LjKnPe5MZCuhZSMtI0wd18i8b+7jCvk=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-ixegGYI+KY6asqKDo2T1VbNrhFutlwnhI+dm0geQGDY=";
   };
 
-  nativeBuildInputs = [ qt6.wrapQtAppsHook ];
+  nativeBuildInputs = [
+    qt6.wrapQtAppsHook
+    wrapGAppsHook3
+  ];
 
   buildInputs = [
     qt6.qtbase
@@ -24,8 +29,8 @@ stdenv.mkDerivation rec {
 
   buildPhase = ''
     runHook preBuild
-    mkdir -p "./dsda-launcher/build"
-    cd "./dsda-launcher/build"
+    mkdir -p "./src/build"
+    cd "./src/build"
     qmake6 ..
     make
     runHook postBuild
@@ -35,18 +40,25 @@ stdenv.mkDerivation rec {
     runHook preInstall
     mkdir -p $out/bin
     cp ./dsda-launcher $out/bin
-
-    install -Dm444 ../icons/dsda-Launcher.desktop $out/share/applications/dsda-Launcher.desktop
-    install -Dm444 ../icons/dsda-launcher.png $out/share/pixmaps/dsda-launcher.png
+    install -Dm444 ../../dist/linux/eu.pedro_beirao.dsda-launcher.desktop $out/share/applications/dsda-launcher.desktop
+    install -Dm444 ../../dist/icons/eu.pedro_beirao.dsda-launcher.svg $out/share/icons/hicolor/scalable/apps/eu.pedro_beirao.dsda-launcher.svg
     runHook postInstall
   '';
 
-  meta = with lib; {
-    homepage = "https://github.com/Pedro-Beirao/dsda-launcher";
-    description = "This is a launcher GUI for the dsda-doom source port";
+  dontWrapGApps = true;
+
+  preFixup = ''
+    qtWrapperArgs+=(''${gappsWrapperArgs[@]})
+  '';
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
+    homepage = "https://github.com/dsda-org/dsda-launcher";
+    description = "Launcher GUI for the dsda-doom source port";
     mainProgram = "dsda-launcher";
-    license = licenses.gpl3;
-    platforms = platforms.linux;
-    maintainers = [ maintainers.Gliczy ];
+    license = lib.licenses.gpl3;
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [ Gliczy ];
   };
-}
+})

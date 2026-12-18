@@ -1,21 +1,22 @@
-{ stdenv
-, lib
-, fetchFromGitHub
-, gnat
-# use gprbuild-boot since gprbuild proper depends
-# on this xmlada derivation.
-, gprbuild-boot
+{
+  stdenv,
+  lib,
+  fetchFromGitHub,
+  gnat,
+  # use gprbuild-boot since gprbuild proper depends
+  # on this xmlada derivation.
+  gprbuild-boot,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "xmlada";
   version = "25.0.0";
 
   src = fetchFromGitHub {
-    name = "xmlada-${version}-src";
+    name = "xmlada-${finalAttrs.version}-src";
     owner = "AdaCore";
     repo = "xmlada";
-    rev = "v${version}";
+    rev = "v${finalAttrs.version}";
     sha256 = "sha256-UMJiXSHMS8+X5gyV1nmC29gF71BFnz7LNPQnwUMD3Yg=";
   };
 
@@ -24,12 +25,11 @@ stdenv.mkDerivation rec {
     gprbuild-boot
   ];
 
-  meta = with lib; {
+  meta = {
     description = "XML/Ada: An XML parser for Ada";
     homepage = "https://github.com/AdaCore/xmlada";
-    maintainers = [ maintainers.sternenseemann ];
-    license = licenses.gpl3Plus;
-    platforms = platforms.all;
+    maintainers = [ lib.maintainers.sternenseemann ];
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.all;
   };
-}
-
+})

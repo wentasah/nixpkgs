@@ -8,51 +8,55 @@
   libsodium,
   libcap,
   zeromq,
-  systemd,
+  systemdLibs,
+  nixosTests,
 }:
 
 stdenv.mkDerivation {
   pname = "toxvpn";
-  version = "unstable-2024-08-21";
+  version = "0-unstable-2026-11-01";
 
   src = fetchFromGitHub {
     owner = "cleverca22";
     repo = "toxvpn";
-    rev = "c727451eb871b43855b825ff93dc48fa0d3320b6";
-    sha256 = "sha256-UncU0cpoyy9Z0TCChGmaHpyhW9ctz32gU7n3hgpOEwU=";
+    rev = "300991571421d6bbcbc9786c8e7a479b7b24d82b";
+    sha256 = "sha256-7kJ/vLJ+xYD2A4DaDGrW0NScByU/etINhPhZRRnS6Yw=";
   };
 
-  buildInputs =
-    [
-      libtoxcore
-      nlohmann_json
-      libsodium
-      zeromq
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      libcap
-      systemd
-    ];
+  buildInputs = [
+    libtoxcore
+    nlohmann_json
+    libsodium
+    zeromq
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    libcap
+    systemdLibs
+  ];
 
   nativeBuildInputs = [ cmake ];
 
   cmakeFlags = lib.optionals stdenv.hostPlatform.isLinux [ "-DSYSTEMD=1" ];
 
-  postInstall = "cp ${./bootstrap.json} $out/share/toxvpn/";
+  # https://nodes.tox.chat/json
+  postInstall = "cp ${./bootstrap.json} $out/share/toxvpn/bootstrap.json";
 
   installCheckPhase = "$out/bin/toxvpn -h";
   doInstallCheck = true;
 
-  meta = with lib; {
+  passthru.tests.nixos = nixosTests.toxvpn;
+
+  meta = {
     description = "Powerful tool that allows one to make tunneled point to point connections over Tox";
     homepage = "https://github.com/cleverca22/toxvpn";
-    license = licenses.gpl3;
-    maintainers = with maintainers; [
+    license = lib.licenses.gpl3;
+    mainProgram = "toxvpn";
+    maintainers = with lib.maintainers; [
       cleverca22
       craigem
       obadz
       toonn
     ];
-    platforms = platforms.unix;
+    platforms = lib.platforms.unix;
   };
 }

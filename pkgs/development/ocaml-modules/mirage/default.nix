@@ -1,50 +1,41 @@
 {
   buildDunePackage,
-  ocaml,
-  alcotest,
-  functoria,
   mirage-runtime,
-  bos,
-  ipaddr,
   astring,
+  bos,
+  cmdliner,
+  emile,
+  fmt,
+  fpath,
+  ipaddr,
   logs,
-  stdlib-shims,
+  rresult,
+  uri,
 }:
 
-buildDunePackage rec {
+buildDunePackage (finalAttrs: {
   pname = "mirage";
   inherit (mirage-runtime) version src;
 
-  minimalOCamlVersion = "4.08";
-
-  outputs = [
-    "out"
-    "dev"
-  ];
+  minimalOCamlVersion = "4.13";
 
   propagatedBuildInputs = [
-    ipaddr
-    functoria
-    mirage-runtime
-    bos
     astring
+    bos
+    cmdliner
+    emile
+    fmt
+    fpath
+    ipaddr
     logs
-    stdlib-shims
+    rresult
+    uri
   ];
 
   # Tests need opam-monorepo
   doCheck = false;
-  checkInputs = [
-    alcotest
-  ];
-
-  installPhase = ''
-    runHook preInstall
-    dune install --prefix=$out --libdir=$dev/lib/ocaml/${ocaml.version}/site-lib/ ${pname}
-    runHook postInstall
-  '';
 
   meta = mirage-runtime.meta // {
     description = "MirageOS library operating system";
   };
-}
+})

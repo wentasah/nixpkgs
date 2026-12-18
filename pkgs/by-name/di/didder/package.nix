@@ -5,14 +5,14 @@
   pandoc,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "didder";
   version = "1.3.0";
 
   src = fetchFromGitHub {
     owner = "makew0rld";
-    repo = pname;
-    rev = "v${version}";
+    repo = "didder";
+    rev = "v${finalAttrs.version}";
     hash = "sha256-wYAudEyOLxbNfk4M720absGkuWXcaBPyBAcmBNBaaWU=";
   };
 
@@ -21,7 +21,7 @@ buildGoModule rec {
   nativeBuildInputs = [ pandoc ];
 
   postBuild = ''
-    make man
+    make man DATE="January 01, 1970"
   '';
 
   postInstall = ''
@@ -29,10 +29,11 @@ buildGoModule rec {
     gzip -c didder.1 > $out/share/man/man1/didder.1.gz
   '';
 
-  meta = src.meta // {
-    description = "An extensive, fast, and accurate command-line image dithering tool";
+  __structuredAttrs = true;
+
+  meta = finalAttrs.src.meta // {
+    description = "Extensive, fast, and accurate command-line image dithering tool";
     license = lib.licenses.gpl3;
-    maintainers = with lib.maintainers; [ ehmry ];
     mainProgram = "didder";
   };
-}
+})

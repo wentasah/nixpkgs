@@ -2,41 +2,46 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  pkg-config,
   autoreconfHook,
   c-ares,
-  openssl ? null,
+  openssl,
+  unstableGitUpdater,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "sipsak";
-  version = "4.1.2.1";
+  version = "0.9.8.1-unstable-2023-06-02";
 
-  nativeBuildInputs = [ autoreconfHook ];
+  src = fetchFromGitHub {
+    owner = "nils-ohlmeier";
+    repo = "sipsak";
+    rev = "ed6a911f07012c9fdf7f5a27970bb5fc0ee541fb";
+    hash = "sha256-YoiBg6hvuUbo7VnnP4JJJCkmSjxBhtlNpWq/5XzYK7E=";
+  };
+
+  nativeBuildInputs = [
+    pkg-config
+    autoreconfHook
+  ];
+
   buildInputs = [
     openssl
     c-ares
   ];
 
-  # -fcommon: workaround build failure on -fno-common toolchains like upstream
-  # gcc-10. Otherwise build fails as:
-  #   ld: transport.o:/build/source/sipsak.h:323: multiple definition of
-  #     `address'; auth.o:/build/source/sipsak.h:323: first defined here
-  env.NIX_CFLAGS_COMPILE = "-std=gnu89 -fcommon";
+  env.NIX_CFLAGS_COMPILE = "-std=gnu89";
 
-  src = fetchFromGitHub {
-    owner = "sipwise";
-    repo = "sipsak";
-    rev = "mr${version}";
-    hash = "sha256-y9P6t3xjazRNT6lDZAx+CttdyXruC6Q14b8XF9loeU4=";
+  passthru = {
+    updateScript = unstableGitUpdater { };
   };
 
-  meta = with lib; {
-    homepage = "https://github.com/sipwise/sipsak";
+  meta = {
+    homepage = "https://github.com/nils-ohlmeier/sipsak";
     description = "SIP Swiss army knife";
     license = lib.licenses.gpl2Plus;
-    maintainers = with maintainers; [ sheenobu ];
-    platforms = with platforms; unix;
+    maintainers = [ ];
+    platforms = with lib.platforms; unix;
     mainProgram = "sipsak";
   };
-
-}
+})

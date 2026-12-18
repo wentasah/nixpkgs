@@ -1,32 +1,49 @@
-{ lib, stdenv, fetchurl, unzip, sqlite, tcl, Foundation }:
+{
+  lib,
+  stdenv,
+  fetchurl,
+  unzip,
+  sqlite,
+  tcl,
+}:
 
 let
   archiveVersion = import ./archive-version.nix lib;
-  mkTool = { pname, makeTarget, description, homepage, mainProgram }: stdenv.mkDerivation rec {
-    inherit pname;
-    version = "3.47.0";
+  mkTool =
+    {
+      pname,
+      makeTarget,
+      description,
+      homepage,
+      mainProgram,
+    }:
+    stdenv.mkDerivation rec {
+      inherit pname;
+      version = "3.54.1";
 
-    # nixpkgs-update: no auto update
-    src = assert version == sqlite.version; fetchurl {
-      url = "https://sqlite.org/2024/sqlite-src-${archiveVersion version}.zip";
-      hash = "sha256-9Zw0m+20cCA1hqa20QrbNfKv76SfkeVaZyo2oJqP7fc=";
+      # nixpkgs-update: no auto update
+      src =
+        assert version == sqlite.version;
+        fetchurl {
+          url = "https://sqlite.org/2026/sqlite-src-${archiveVersion version}.zip";
+          hash = "sha256-OH5/bK1Hl7F4SMB9RT3GYGkXuzVqbP5aOrr9OMJAxxs=";
+        };
+
+      nativeBuildInputs = [ unzip ];
+      buildInputs = [ tcl ];
+
+      makeFlags = [ makeTarget ];
+
+      installPhase = "install -Dt $out/bin ${makeTarget}";
+
+      meta = {
+        inherit description homepage mainProgram;
+        downloadPage = "http://sqlite.org/download.html";
+        license = lib.licenses.blessing;
+        maintainers = with lib.maintainers; [ johnazoidberg ];
+        platforms = lib.platforms.unix;
+      };
     };
-
-    nativeBuildInputs = [ unzip ];
-    buildInputs = [ tcl ] ++ lib.optional stdenv.hostPlatform.isDarwin Foundation;
-
-    makeFlags = [ makeTarget ];
-
-    installPhase = "install -Dt $out/bin ${makeTarget}";
-
-    meta = with lib; {
-      inherit description homepage mainProgram;
-      downloadPage = "http://sqlite.org/download.html";
-      license = licenses.publicDomain;
-      maintainers = with maintainers; [ johnazoidberg ];
-      platforms = platforms.unix;
-    };
-  };
 in
 {
   sqldiff = mkTool {

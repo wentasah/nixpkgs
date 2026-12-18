@@ -10,7 +10,7 @@
 let
   version = "4.13.0";
   platform =
-    with stdenv;
+    with stdenv.hostPlatform;
     if isDarwin then
       "macosx"
     else if isCygwin then
@@ -45,17 +45,16 @@ stdenv.mkDerivation {
   # -fno-strict-overflow is not a supported argument in clang on darwin
   hardeningDisable = lib.optionals stdenv.hostPlatform.isDarwin [ "strictoverflow" ];
 
-  makeFlags =
-    [
-      "PLATFORM=${platform}"
-      "PREFIX=$(out)"
-      "VARDIR=$(out)/var/lib"
-    ]
-    ++ (lib.optionals stdenv.hostPlatform.isDarwin [
-      "XCODE_TOOL_PATH=${darwin.binutils.bintools}/bin"
-      "C_COMPILER=$(CC)"
-      "POSTINSTALL_PROGRAM=${stdenv.cc.targetPrefix}install_name_tool"
-    ]);
+  makeFlags = [
+    "PLATFORM=${platform}"
+    "PREFIX=$(out)"
+    "VARDIR=$(out)/var/lib"
+  ]
+  ++ (lib.optionals stdenv.hostPlatform.isDarwin [
+    "XCODE_TOOL_PATH=${darwin.binutils.bintools}/bin"
+    "C_COMPILER=$(CC)"
+    "POSTINSTALL_PROGRAM=${stdenv.cc.targetPrefix}install_name_tool"
+  ]);
 
   # We need a bootstrap-chicken to regenerate the c-files after
   # applying a patch to add support for CHICKEN_REPOSITORY_EXTRA
@@ -63,13 +62,12 @@ stdenv.mkDerivation {
     ./0001-Introduce-CHICKEN_REPOSITORY_EXTRA.patch
   ];
 
-  nativeBuildInputs =
-    [
-      makeWrapper
-    ]
-    ++ lib.optionals (stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64) [
-      darwin.autoSignDarwinBinariesHook
-    ];
+  nativeBuildInputs = [
+    makeWrapper
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    darwin.autoSignDarwinBinariesHook
+  ];
 
   buildInputs = lib.optionals (bootstrap-chicken != null) [
     bootstrap-chicken
@@ -100,6 +98,12 @@ stdenv.mkDerivation {
   meta = {
     homepage = "http://www.call-cc.org/";
     license = lib.licenses.bsd3;
+    problems.removal = {
+      message = "CHICKEN 4 is an outdated release which upstream no longer supports; use chickenPackages_5 or chickenPackages_6 instead. This set will be removed once ugarit, its only remaining user in Nixpkgs, has been ported to a supported release.";
+      urls = [
+        "https://wiki.call-cc.org/man/4/The%20User's%20Manual#outdated-chicken-release"
+      ];
+    };
     maintainers = with lib.maintainers; [ corngood ];
     platforms = lib.platforms.linux ++ lib.platforms.darwin; # Maybe other Unix
     description = "Portable compiler for the Scheme programming language";

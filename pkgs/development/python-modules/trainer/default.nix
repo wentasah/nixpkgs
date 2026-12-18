@@ -2,8 +2,6 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  fetchpatch,
-
   hatchling,
 
   coqpit,
@@ -20,17 +18,17 @@
 
 let
   pname = "coqui-tts-trainer";
-  version = "0.2.0";
+  version = "0.5.0";
 in
 buildPythonPackage {
   inherit pname version;
-  format = "pyproject";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "idiap";
     repo = "coqui-ai-Trainer";
     tag = "v${version}";
-    hash = "sha256-zm8BTfXvfwuWpmHFcSxuu+/V4bKanSBU2dniQboVdLY=";
+    hash = "sha256-OzE4OqDgOzjRXjgI2AByxc+9pYvyUv7lBLJF/WBB05U=";
   };
 
   nativeBuildInputs = [
@@ -57,11 +55,11 @@ buildPythonPackage {
 
   pythonImportsCheck = [ "trainer" ];
 
-  meta = with lib; {
+  meta = {
     description = "General purpose model trainer, as flexible as it gets";
     homepage = "https://github.com/idiap/coqui-ai-Trainer";
     changelog = "https://github.com/idiap/coqui-ai-Trainer/releases/tag/v${version}";
-    license = licenses.asl20;
-    maintainers = teams.tts.members;
+    license = lib.licenses.asl20;
+    teams = [ lib.teams.tts ];
   };
 }

@@ -2,23 +2,28 @@
   fetchFromGitHub,
   lib,
   nixosTests,
+  openssl,
   python3,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "radicale";
-  version = "3.3.3";
+  version = "3.9.3";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Kozea";
     repo = "Radicale";
-    tag = "v${version}";
-    hash = "sha256-KRVByUXiTx5sX7LDgtOlVky8UH5HThaaldvOpeeHd7k=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-wqnumb/i25CWFYi2LA7YE2phosOzESHzZge7+RAQk84=";
   };
 
   build-system = with python3.pkgs; [
     setuptools
+  ];
+
+  pythonRelaxDeps = [
+    "passlib"
   ];
 
   dependencies =
@@ -28,18 +33,29 @@ python3.pkgs.buildPythonApplication rec {
       passlib
       vobject
       pika
-      python-dateutil
-      pytz # https://github.com/Kozea/Radicale/issues/816
+      requests
       ldap3
+      python-pam
     ]
+    ++ passlib.optional-dependencies.argon2
     ++ passlib.optional-dependencies.bcrypt;
+
+  optional-dependencies = {
+    h2 = [ python3.pkgs.hypercorn ];
+  };
 
   __darwinAllowLocalNetworking = true;
 
-  nativeCheckInputs = with python3.pkgs; [
+  nativeCheckInputs = [
+    openssl
+  ]
+  ++ (with python3.pkgs; [
     pytestCheckHook
     waitress
-  ];
+  ]);
+
+  # skip tests which try to measure how long something takes; makes the build fail sometimes
+  disabledTests = [ "delay" ];
 
   passthru.tests = {
     inherit (nixosTests) radicale;
@@ -47,7 +63,7 @@ python3.pkgs.buildPythonApplication rec {
 
   meta = {
     homepage = "https://radicale.org/v3.html";
-    changelog = "https://github.com/Kozea/Radicale/blob/${src.rev}/CHANGELOG.md";
+    changelog = "https://github.com/Kozea/Radicale/releases/tag/${finalAttrs.src.tag}";
     description = "CalDAV and CardDAV server";
     license = lib.licenses.gpl3Plus;
     maintainers = with lib.maintainers; [
@@ -55,4 +71,4 @@ python3.pkgs.buildPythonApplication rec {
       erictapen
     ];
   };
-}
+})

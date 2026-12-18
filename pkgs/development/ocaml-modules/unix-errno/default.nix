@@ -15,7 +15,7 @@ buildDunePackage rec {
 
   src = fetchurl {
     url = "https://github.com/xapi-project/ocaml-unix-errno/releases/download/${version}/unix-errno-${version}.tbz";
-    sha256 = "sha256-LWqbyGcxs6f/FcOPo3JYR3U+AL0JHeWCiGjuYhxxrWU=";
+    hash = "sha256-LWqbyGcxs6f/FcOPo3JYR3U+AL0JHeWCiGjuYhxxrWU=";
   };
 
   propagatedBuildInputs = [
@@ -24,13 +24,13 @@ buildDunePackage rec {
     result
   ];
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/xapi-project/ocaml-unix-errno"; # This is the repo used in the opam package
     description = "Unix errno types, maps, and support for OCaml";
-    license = with licenses; [
+    license = with lib.licenses; [
       isc
       lgpl21Only
     ]; # All the files indicate ISC, but there's an LGPL LICENSE file
-    maintainers = with maintainers; [ dandellion ];
+    maintainers = with lib.maintainers; [ dandellion ];
   };
 }

@@ -4,13 +4,13 @@
   fetchurl,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "libmspack";
-  version = "0.11alpha";
+  version = "0.12alpha";
 
   src = fetchurl {
-    url = "https://www.cabextract.org.uk/libmspack/${pname}-${version}.tar.gz";
-    hash = "sha256-cN0fsvCuzDZ5G3Gh4YQOYhcweeraoIEZLRwyOg7uohs=";
+    url = "https://www.cabextract.org.uk/libmspack/libmspack-${finalAttrs.version}.tar.gz";
+    hash = "sha256-GDTRB5pujblUb6ldOh/Cz2dhJKimC73X8wsttOtK1oM=";
   };
 
   meta = {
@@ -19,4 +19,4 @@ stdenv.mkDerivation rec {
     license = lib.licenses.lgpl2Only;
     platforms = lib.platforms.unix;
   };
-}
+})

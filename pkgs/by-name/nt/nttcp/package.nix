@@ -18,14 +18,16 @@ stdenv.mkDerivation rec {
     ./format-security.patch
   ];
 
+  env.NIX_CFLAGS_COMPILE = "-std=gnu17";
+
   makeFlags = [
     "prefix=${placeholder "out"}"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "New test TCP program";
-    license = licenses.unfree;
-    maintainers = with maintainers; [ emilytrau ];
-    platforms = platforms.all;
+    license = lib.licenses.unfree;
+    maintainers = with lib.maintainers; [ emilytrau ];
+    platforms = lib.platforms.all;
   };
 }

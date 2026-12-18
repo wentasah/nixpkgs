@@ -6,25 +6,25 @@
   installShellFiles,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "qrcp";
-  version = "0.11.3";
+  version = "0.12.0";
 
   src = fetchFromGitHub {
     owner = "claudiodangelis";
     repo = "qrcp";
-    rev = version;
-    hash = "sha256-MmWBcDtZUDX5IV7XXifBp7KfeRh+0qU4vdfCoMv/UNk=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-2NbLv5bDg4jiMSM7z3kPcVeHZqOmgfvJ2kJPAMXgn3U=";
   };
 
-  vendorHash = "sha256-lqGPPyoSO12MyeYIuYcqDVHukj7oR3zmHgsS6SxY3yo=";
+  vendorHash = "sha256-owEM11NgWLtP4hqHlaxtWtwDCxCgPkTccq+rKGIN9X4=";
 
   subPackages = [ "." ];
 
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/claudiodangelis/qrcp/version.version=${version}"
+    "-X github.com/claudiodangelis/qrcp/version.version=${finalAttrs.version}"
   ];
 
   nativeBuildInputs = [
@@ -51,4 +51,4 @@ buildGoModule rec {
     maintainers = with lib.maintainers; [ fgaz ];
     mainProgram = "qrcp";
   };
-}
+})

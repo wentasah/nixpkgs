@@ -10,31 +10,37 @@ let
       coreutils,
       linuxPackages,
       perl,
+      udevCheckHook,
       configFile ? "all",
 
       # Userspace dependencies
+      bashNonInteractive,
       zlib,
       libuuid,
-      python3,
+      python3Packages,
       attr,
       openssl,
       libtirpc,
       nfs-utils,
-      samba,
       gawk,
       gnugrep,
       gnused,
-      systemd,
+      systemdMinimal,
       smartmontools,
       enableMail ? false,
       sysstat,
       pkg-config,
       curl,
       pam,
+      nix-update-script,
 
       # Kernel dependencies
       kernel ? null,
+      kernelModuleMakeFlags ? [ ],
       enablePython ? true,
+      # Build and install the pyzfs Python bindings for libzfs_core.
+      # Exposed as python3Packages.pyzfs_*.
+      enablePyzfs ? false,
       ...
     }@outerArgs:
 
@@ -46,32 +52,37 @@ let
       extraLongDescription ? "",
       extraPatches ? [ ],
       rev ? "zfs-${version}",
-      kernelCompatible ? null,
+      kernelMinSupportedMajorMinor,
+      kernelMaxSupportedMajorMinor,
+      enableUnsupportedExperimentalKernel ? false, # allows building against unsupported Kernel versions
       maintainers ? (with lib.maintainers; [ amarshall ]),
       tests,
     }@innerArgs:
 
     let
       inherit (lib)
-        any
+        elem
         optionalString
         optionals
         optional
         makeBinPath
-        versionAtLeast
         ;
 
       smartmon = smartmontools.override { inherit enableMail; };
 
-      buildKernel = any (n: n == configFile) [
+      buildKernel = elem configFile [
         "kernel"
         "all"
       ];
-      buildUser = any (n: n == configFile) [
+      buildUser = elem configFile [
         "user"
         "all"
       ];
-      isAtLeast22Series = versionAtLeast version "2.2.0";
+      buildPyzfs = buildUser && enablePython && enablePyzfs;
+      kernelIsCompatible =
+        kernel:
+        (lib.versionAtLeast kernel.version kernelMinSupportedMajorMinor)
+        && (lib.versionAtLeast kernelMaxSupportedMajorMinor (lib.versions.majorMinor kernel.version));
 
       # XXX: You always want to build kernel modules with the same stdenv as the
       # kernel was built with. However, since zfs can also be built for userspace we
@@ -93,7 +104,7 @@ let
         inherit rev hash;
       };
 
-      patches = extraPatches;
+      patches = extraPatches ++ optionals buildPyzfs [ ./pyzfs-dlopen-absolute-path.patch ];
 
       postPatch =
         optionalString buildKernel ''
@@ -105,6 +116,8 @@ let
             --replace-fail '"/usr/bin/env", "mount"'  '"${util-linux}/bin/mount", "-n"'
         ''
         + optionalString buildUser ''
+          # zfs-tests.sh runs during the build; postFixup re-patches the installed copies for the host
+          patchShebangs --build scripts
           substituteInPlace ./lib/libshare/os/linux/nfs.c --replace-fail "/usr/sbin/exportfs" "${
             # We don't *need* python support, but we set it like this to minimize closure size:
             # If it's disabled by default, no need to enable it, even if we have python enabled
@@ -113,16 +126,16 @@ let
               enablePython = old.enablePython or true && enablePython;
             })
           }/bin/exportfs"
-          substituteInPlace ./lib/libshare/smb.h        --replace-fail "/usr/bin/net"            "${samba}/bin/net"
-          # Disable dynamic loading of libcurl
-          substituteInPlace ./config/user-libfetch.m4   --replace-fail "curl-config --built-shared" "true"
+          substituteInPlace ./lib/libshare/smb.h        --replace-fail "/usr/bin/net"            "/run/current-system/sw/bin/net"
+          # Disable dynamic loading of libcurl and run the host curl-config, which is not on PATH
+          substituteInPlace ./config/user-libfetch.m4   --replace-fail "curl-config --built-shared" "true" \
+                                                        --replace-fail "curl-config --" "${lib.getDev curl}/bin/curl-config --"
           substituteInPlace ./config/user-systemd.m4    --replace-fail "/usr/lib/modules-load.d" "$out/etc/modules-load.d"
           substituteInPlace ./config/zfs-build.m4       --replace-fail "\$sysconfdir/init.d"     "$out/etc/init.d" \
                                                         --replace-fail "/etc/default"            "$out/etc/default"
           substituteInPlace ./contrib/initramfs/Makefile.am \
             --replace-fail "/usr/share/initramfs-tools" "$out/usr/share/initramfs-tools"
-        ''
-        + optionalString isAtLeast22Series ''
+
           substituteInPlace ./udev/vdev_id \
             --replace-fail "PATH=/bin:/sbin:/usr/bin:/usr/sbin" \
              "PATH=${
@@ -131,42 +144,50 @@ let
                  gawk
                  gnused
                  gnugrep
-                 systemd
+                 systemdMinimal
                ]
              }"
+
+          # substitute path that ZFS will pass on when calling external helper scripts (/etc/zfs/zpool.d/*, zfs_prepare_disk)
+          substituteInPlace ./lib/libzfs/libzfs_util.c \
+            --replace-fail \"PATH=/bin:/sbin:/usr/bin:/usr/sbin\" \
+            \"PATH=/run/wrappers/bin:/run/current-system/sw/bin:/run/current-system/sw/sbin\"
 
           substituteInPlace ./config/zfs-build.m4 \
             --replace-fail "bashcompletiondir=/etc/bash_completion.d" \
               "bashcompletiondir=$out/share/bash-completion/completions"
-
+        ''
+        + optionalString buildPyzfs ''
+          substituteInPlace ./contrib/pyzfs/libzfs_core/bindings/__init__.py --subst-var out
+        ''
+        + lib.optionalString (lib.versionOlder version "2.4.0") ''
           substituteInPlace ./cmd/arc_summary --replace-fail "/sbin/modinfo" "modinfo"
         ''
-        + optionalString (!isAtLeast22Series) ''
-          substituteInPlace ./etc/zfs/Makefile.am --replace-fail "\$(sysconfdir)/zfs" "$out/etc/zfs"
-
-          find ./contrib/initramfs -name Makefile.am -exec sed -i -e 's|/usr/share/initramfs-tools|'$out'/share/initramfs-tools|g' {} \;
-
-          substituteInPlace ./cmd/arc_summary/arc_summary3 --replace-fail "/sbin/modinfo" "modinfo"
-          substituteInPlace ./cmd/vdev_id/vdev_id \
-            --replace-fail "PATH=/bin:/sbin:/usr/bin:/usr/sbin" \
-            "PATH=${
-              makeBinPath [
-                coreutils
-                gawk
-                gnused
-                gnugrep
-                systemd
-              ]
-            }"
+        + lib.optionalString (lib.versionAtLeast version "2.4.0") ''
+          substituteInPlace ./cmd/zarcsummary --replace-fail "/sbin/modinfo" "modinfo"
+        ''
+        + ''
+          echo 'Supported Kernel versions:'
+          grep '^Linux-' META
+          echo 'Checking kernelMinSupportedMajorMinor is correct...'
+          grep --quiet '^Linux-Minimum: *${lib.escapeRegex kernelMinSupportedMajorMinor}$' META
+          echo 'Checking kernelMaxSupportedMajorMinor is correct...'
+          grep --quiet '^Linux-Maximum: *${lib.escapeRegex kernelMaxSupportedMajorMinor}$' META
         '';
 
-      nativeBuildInputs =
-        [
-          autoreconfHook269
-          nukeReferences
-        ]
-        ++ optionals buildKernel (kernel.moduleBuildDependencies ++ [ perl ])
-        ++ optional buildUser pkg-config;
+      strictDeps = true;
+      __structuredAttrs = true;
+
+      nativeBuildInputs = [
+        autoreconfHook269
+        nukeReferences
+      ]
+      ++ optionals buildKernel (kernel.moduleBuildDependencies ++ [ perl ])
+      ++ optionals buildUser [
+        pkg-config
+        udevCheckHook
+      ]
+      ++ optionals buildPyzfs [ python3Packages.pythonImportsCheckHook ];
       buildInputs =
         optionals buildUser [
           zlib
@@ -174,13 +195,19 @@ let
           attr
           libtirpc
           pam
+          bashNonInteractive
+          openssl
+          curl
         ]
-        ++ optional buildUser openssl
-        ++ optional buildUser curl
-        ++ optional (buildUser && enablePython) python3;
+        ++ optionals (buildUser && enablePython) [ python3Packages.python ]
+        ++ optionals buildPyzfs [
+          python3Packages.packaging
+          python3Packages.setuptools
+        ];
+      propagatedBuildInputs = optionals buildPyzfs [ python3Packages.cffi ];
 
       # for zdb to get the rpath to libgcc_s, needed for pthread_cancel to work
-      NIX_CFLAGS_LINK = "-lgcc_s";
+      env.NIX_CFLAGS_LINK = "-lgcc_s";
 
       hardeningDisable = [
         "fortify"
@@ -188,36 +215,43 @@ let
         "pic"
       ];
 
-      configureFlags =
+      configureFlags = [
+        "--with-config=${configFile}"
+        "--with-tirpc=1"
+        (lib.withFeatureAs (buildUser && enablePython) "python" python3Packages.python.interpreter)
+      ]
+      ++ optional enableUnsupportedExperimentalKernel "--enable-linux-experimental"
+      ++ optionals buildUser [
+        "--with-dracutdir=$(out)/lib/dracut"
+        "--with-udevdir=$(out)/lib/udev"
+        "--with-systemdunitdir=$(out)/etc/systemd/system"
+        "--with-systemdpresetdir=$(out)/etc/systemd/system-preset"
+        "--with-systemdgeneratordir=$(out)/lib/systemd/system-generators"
+        "--with-mounthelperdir=$(out)/bin"
+        "--libexecdir=$(out)/libexec"
+        "--sysconfdir=/etc"
+        "--localstatedir=/var"
+        "--enable-systemd"
+        "--enable-pam"
+      ]
+      ++ optionals buildPyzfs [ "--enable-pyzfs" ]
+      ++ optionals buildKernel (
         [
-          "--with-config=${configFile}"
-          "--with-tirpc=1"
-          (lib.withFeatureAs (buildUser && enablePython) "python" python3.interpreter)
+          "--with-linux=${kernel.dev}/lib/modules/${kernel.modDirVersion}/source"
+          "--with-linux-obj=${kernel.dev}/lib/modules/${kernel.modDirVersion}/build"
         ]
-        ++ optionals buildUser [
-          "--with-dracutdir=$(out)/lib/dracut"
-          "--with-udevdir=$(out)/lib/udev"
-          "--with-systemdunitdir=$(out)/etc/systemd/system"
-          "--with-systemdpresetdir=$(out)/etc/systemd/system-preset"
-          "--with-systemdgeneratordir=$(out)/lib/systemd/system-generator"
-          "--with-mounthelperdir=$(out)/bin"
-          "--libexecdir=$(out)/libexec"
-          "--sysconfdir=/etc"
-          "--localstatedir=/var"
-          "--enable-systemd"
-          "--enable-pam"
-        ]
-        ++ optionals buildKernel (
-          [
-            "--with-linux=${kernel.dev}/lib/modules/${kernel.modDirVersion}/source"
-            "--with-linux-obj=${kernel.dev}/lib/modules/${kernel.modDirVersion}/build"
-          ]
-          ++ kernel.makeFlags
-        );
+        ++ map (f: "KERNEL_${f}") kernelModuleMakeFlags
+      );
 
-      makeFlags = optionals buildKernel kernel.makeFlags;
+      # Ensure that all of the kernel module Make flags propagate
+      # through to the recursive Make kernel module build.
+      makeFlags = optionals buildKernel kernelModuleMakeFlags;
 
       enableParallelBuilding = true;
+
+      doInstallCheck = true;
+
+      ${if buildPyzfs then "pythonImportsCheck" else null} = [ "libzfs_core" ];
 
       installFlags = [
         "sysconfdir=\${out}/etc"
@@ -231,6 +265,11 @@ let
         if [ -z "$enableParallelBuilding" ]; then
           export TEST_JOBS=1
         fi
+      ''
+      + optionalString buildPyzfs ''
+        # Otherwise, the contrib/pyzfs Makefile will attempt to install into the
+        # site-packages in the Python interpreter's derivation:
+        export PYTHON_SITE_PKG="$out/${python3Packages.python.sitePackages}"
       '';
 
       # Enabling BTF causes zfs to be build with debug symbols.
@@ -260,12 +299,6 @@ let
 
           # Remove tests because they add a runtime dependency on gcc
           rm -rf $out/share/zfs/zfs-tests
-
-          ${optionalString (lib.versionOlder version "2.2") ''
-            # Add Bash completions.
-            install -v -m444 -D -t $out/share/bash-completion/completions contrib/bash_completion.d/zfs
-            (cd $out/share/bash-completion/completions; ln -s zfs zpool)
-          ''}
         '';
 
       postFixup =
@@ -286,11 +319,23 @@ let
           for i in $out/libexec/zfs/zpool.d/*; do
             sed -i '2i${path}' $i
           done
+        ''
+        + optionalString buildUser ''
+          patchShebangs --update --host $out/share/zfs $out/libexec/zfs
         '';
 
-      outputs = [ "out" ] ++ optionals buildUser [ "dev" ];
+      outputs = [
+        "out"
+      ]
+      ++ optionals buildUser [
+        "dev"
+      ]
+      ++ optionals (!buildKernel) [
+        "man"
+      ];
 
       passthru = {
+        inherit kernel;
         inherit enableMail kernelModuleAttribute;
         latestCompatibleLinuxPackages = lib.warn "zfs.latestCompatibleLinuxPackages is deprecated and is now pointing at the default kernel. If using the stable LTS kernel (default `linuxPackages` is not possible then you must explicitly pin a specific kernel release. For example, `boot.kernelPackages = pkgs.linuxPackages_6_6`. Please be aware that non-LTS kernels are likely to go EOL before ZFS supports the latest supported non-LTS release, requiring manual intervention." linuxPackages;
 
@@ -304,21 +349,28 @@ let
         ) innerArgs;
 
         inherit tests;
+      }
+      // lib.optionalAttrs (kernelModuleAttribute != "zfs_unstable") {
+        updateScript = nix-update-script {
+          extraArgs = [
+            "--version-regex=^zfs-(${lib.versions.major version}\\.${lib.versions.minor version}\\.[0-9]+)"
+            "--override-filename=pkgs/os-specific/linux/zfs/${lib.versions.major version}_${lib.versions.minor version}.nix"
+          ];
+        };
       };
 
       meta = {
         description = "ZFS Filesystem Linux" + (if buildUser then " Userspace Tools" else " Kernel Module");
-        longDescription =
-          ''
-            ZFS is a filesystem that combines a logical volume manager with a
-            Copy-On-Write filesystem with data integrity detection and repair,
-            snapshotting, cloning, block devices, deduplication, and more.
+        longDescription = ''
+          ZFS is a filesystem that combines a logical volume manager with a
+          Copy-On-Write filesystem with data integrity detection and repair,
+          snapshotting, cloning, block devices, deduplication, and more.
 
-            ${
-              if buildUser then "This is the userspace tools package." else "This is the kernel module package."
-            }
-          ''
-          + extraLongDescription;
+          ${
+            if buildUser then "This is the userspace tools package." else "This is the kernel module package."
+          }
+        ''
+        + extraLongDescription;
         homepage = "https://github.com/openzfs/zfs";
         changelog = "https://github.com/openzfs/zfs/releases/tag/zfs-${version}";
         license = lib.licenses.cddl;
@@ -328,23 +380,23 @@ let
         # `boot.zfs.enabled` property is `readOnly`, excluding platforms where ZFS
         # does not build is the only way to produce a NixOS installer on such
         # platforms.
-        # https://github.com/openzfs/zfs/blob/6723d1110f6daf93be93db74d5ea9f6b64c9bce5/config/always-arch.m4#L12
+        # https://github.com/openzfs/zfs/blob/077269bfeddf2d35eb20f98289ac9d017b4a32ff/lib/libspl/include/sys/isa_defs.h#L267-L270
         platforms =
           with lib.systems.inspect.patterns;
-          map (p: p // isLinux) (
-            [
-              isx86_32
-              isx86_64
-              isPower
-              isAarch64
-              isSparc
-            ]
-            ++ isArmv7
-          );
+          map (p: p // isLinux) [
+            isx86
+            isAarch
+            isPower
+            isS390
+            isSparc
+            isMips
+            isRiscV64
+            isLoongArch64
+          ];
 
         inherit maintainers;
         mainProgram = "zfs";
-        broken = buildKernel && (kernelCompatible != null) && !(kernelCompatible kernel);
+        broken = buildKernel && !((kernelIsCompatible kernel) || enableUnsupportedExperimentalKernel);
       };
     };
 in

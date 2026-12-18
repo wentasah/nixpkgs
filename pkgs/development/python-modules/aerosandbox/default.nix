@@ -12,20 +12,22 @@
   sortedcontainers,
   dill,
   casadi,
+  neuralfoil,
+  writableTmpDirAsHomeHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "aerosandbox";
-  version = "4.2.6";
+  version = "4.2.10";
   format = "wheel";
 
   src = fetchPypi {
-    pname = "AeroSandbox";
-    inherit version format;
+    inherit (finalAttrs) pname version;
+    format = "wheel";
 
     python = "py3";
     dist = "py3";
-    hash = "sha256-jS1Eh/+2WXZkQC4pt1Rwvw7plJC1NFFC08gqzEyGir4=";
+    hash = "sha256-QvS1tKZ/go+LiTAzuqkJOEw9e8O+cA1bPFWrahjB810=";
   };
 
   build-system = [ setuptools ];
@@ -41,7 +43,19 @@ buildPythonPackage rec {
     casadi
   ];
 
+  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
+
   pythonImportsCheck = [ "aerosandbox" ];
+
+  optional-dependencies.neuralfoil = [ neuralfoil ];
+
+  pythonRemoveDeps = [
+    # NeuralFoil depends on AeroSandbox; select both in the Python environment.
+    "neuralfoil"
+    # not pypa-installed, so no metadata
+    # good candidate for https://github.com/NixOS/nixpkgs/pull/518530
+    "casadi"
+  ];
 
   meta = {
     description = "Aircraft design optimization made fast through modern automatic differentiation";
@@ -49,4 +63,4 @@ buildPythonPackage rec {
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ sigmanificient ];
   };
-}
+})

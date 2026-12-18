@@ -1,50 +1,50 @@
 {
   lib,
+  stdenv,
   buildPythonPackage,
   fetchFromGitHub,
-  pythonOlder,
-  stdenv,
-  bidict,
-  packaging,
   setuptools,
+  bidict,
+  immutabledict,
+  packaging,
+  typing-extensions,
   dbus-fast,
   rubicon-objc,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "desktop-notifier";
-  version = "6.0.0";
+  version = "6.3.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.7";
 
   src = fetchFromGitHub {
     owner = "SamSchott";
     repo = "desktop-notifier";
-    tag = "v${version}";
-    hash = "sha256-HynREkiPxv/1y1/ICVwqANIe9tAkIvdpDy4oXxQarec=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-b4y3o49eWqynhf3+dyWOzsBkg0ukJf1BQZ+bVRigCkk=";
   };
 
   build-system = [ setuptools ];
 
-  dependencies =
-    [
-      bidict
-      packaging
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [ dbus-fast ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin [ rubicon-objc ];
+  dependencies = [
+    bidict
+    immutabledict
+    packaging
+    typing-extensions
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ dbus-fast ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ rubicon-objc ];
 
   # no tests available, do the imports check instead
   doCheck = false;
 
   pythonImportsCheck = [ "desktop_notifier" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python library for cross-platform desktop notifications";
     homepage = "https://github.com/samschott/desktop-notifier";
-    changelog = "https://github.com/samschott/desktop-notifier/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ sfrijters ];
+    changelog = "https://github.com/samschott/desktop-notifier/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ sfrijters ];
   };
-}
+})

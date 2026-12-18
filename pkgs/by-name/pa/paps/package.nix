@@ -2,42 +2,48 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  autoconf,
-  automake,
+  meson,
+  ninja,
   pkg-config,
-  intltool,
+  fmt_11,
+  glib,
+  libpaper,
   pango,
+  versionCheckHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "paps";
-  version = "0.7.1";
+  version = "0.8.1";
 
   src = fetchFromGitHub {
     owner = "dov";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "129wpm2ayxs6qfh2761d4x9c034ivb2bcmmcnl56qs4448qb9495";
+    repo = "paps";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-4SZOIV5Lp1qqC1RH+jYYfgOMmh7uBELIB1o1Bhrtzbw=";
   };
 
   nativeBuildInputs = [
-    autoconf
-    automake
+    meson
+    ninja
     pkg-config
-    intltool
   ];
-  buildInputs = [ pango ];
+  buildInputs = [
+    fmt_11
+    glib
+    libpaper
+    pango
+  ];
 
-  preConfigure = ''
-    ./autogen.sh
-  '';
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
 
-  meta = with lib; {
+  meta = {
     description = "Pango to PostScript converter";
     homepage = "https://github.com/dov/paps";
-    license = licenses.lgpl2;
-    maintainers = [ ];
-    platforms = platforms.linux;
+    license = lib.licenses.lgpl2;
+    maintainers = with lib.maintainers; [ kamadorueda ];
+    platforms = lib.platforms.linux;
     mainProgram = "paps";
   };
-}
+})

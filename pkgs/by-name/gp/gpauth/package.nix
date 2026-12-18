@@ -1,41 +1,70 @@
 {
   rustPlatform,
   lib,
-  fetchFromGitHub,
-  libsoup_2_4,
+  gpclient,
+  glib-networking,
+  gnutls,
+  makeBinaryWrapper,
   openssl,
   pkg-config,
   perl,
-  webkitgtk_4_0,
+  webkitgtk_4_1,
+  wrapGAppsHook3,
+  stdenv,
+  nixosTests,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "gpauth";
-  version = "2.3.9";
 
-  src = fetchFromGitHub {
-    owner = "yuezk";
-    repo = "GlobalProtect-openconnect";
-    rev = "v${version}";
-    hash = "sha256-s+uCpNrwQvdIINLSIbtcCCBg469J2xtlyiwDYqtXrQs=";
-  };
+  # Anchor automatic updates on gpclient so the bot builds both packages.
+  # nixpkgs-update: no auto update
+  inherit (gpclient)
+    cargoHash
+    src
+    version
+    ;
 
   buildAndTestSubdir = "apps/gpauth";
-  cargoHash = "sha256-QHqPVsMPKgAhhZwah3g1jqidl3UnvvKZnM4r1coUHSs=";
 
   nativeBuildInputs = [
+    makeBinaryWrapper
     perl
     pkg-config
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    wrapGAppsHook3
   ];
   buildInputs = [
-    libsoup_2_4
+    gnutls
     openssl
-    webkitgtk_4_0
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    glib-networking
+    webkitgtk_4_1
   ];
 
-  meta = with lib; {
-    changelog = "https://github.com/${src.owner}/${src.repo}/blob/${src.rev}/changelog.md";
-    description = "A CLI for GlobalProtect VPN, based on OpenConnect, supports the SSO authentication method";
+  checkFlags = lib.optionals stdenv.hostPlatform.isDarwin [
+    # Fail in sandbox because netdev tries to read SystemConfiguration
+    "--skip=cli::tests::host_id_arg_sets_profile_host_id_seed"
+    "--skip=cli::tests::client_version_arg_sets_profile_client_version"
+  ];
+
+  dontWrapGApps = true;
+
+  postFixup = ''
+    wrapProgram "$out/bin/gpauth" \
+      "''${gappsWrapperArgs[@]}" \
+      --prefix PATH : "${lib.makeBinPath [ openssl ]}"
+  '';
+
+  passthru = {
+    tests.runtime-tls = nixosTests.gpauth-tls;
+  };
+
+  meta = {
+    changelog = "https://github.com/${finalAttrs.src.owner}/${finalAttrs.src.repo}/blob/${finalAttrs.src.rev}/changelog.md";
+    description = "CLI for GlobalProtect VPN, based on OpenConnect, supports the SSO authentication method";
     longDescription = ''
       A CLI for GlobalProtect VPN, based on OpenConnect, supports the SSO
       authentication method. Inspired by gp-saml-gui.
@@ -43,15 +72,12 @@ rustPlatform.buildRustPackage rec {
       The CLI version is always free and open source in this repo. It has almost
       the same features as the GUI version.
     '';
-    homepage = "https://github.com/${src.owner}/${src.repo}";
-    license = with licenses; [ gpl3Only ];
-    maintainers = with maintainers; [
-      binary-eater
+    homepage = "https://github.com/${finalAttrs.src.owner}/${finalAttrs.src.repo}";
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [
+      booxter
       m1dugh
     ];
-    platforms = [
-      "aarch64-linux"
-      "x86_64-linux"
-    ];
+    platforms = with lib.platforms; linux ++ darwin;
   };
-}
+})

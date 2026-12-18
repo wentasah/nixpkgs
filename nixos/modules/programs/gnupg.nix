@@ -17,6 +17,12 @@ let
 
   cfg = config.programs.gnupg;
 
+  supervisedFlag =
+    if lib.versionAtLeast cfg.package.version "2.5.3" then
+      "--deprecated-supervised"
+    else
+      "--supervised";
+
   agentSettingsFormat = pkgs.formats.keyValue {
     mkKeyValue = lib.generators.mkKeyValueDefault { } " ";
   };
@@ -77,7 +83,7 @@ in
         Which pinentry package to use. The path to the mainProgram as defined in
         the package's meta attributes will be set in /etc/gnupg/gpg-agent.conf.
         If not set by the user, it'll pick an appropriate flavor depending on the
-        system configuration (qt flavor for lxqt and plasma5, gtk2 for xfce,
+        system configuration (qt flavor for lxqt and plasma, gtk2 for xfce,
         gnome3 on all other systems with X enabled, curses otherwise).
       '';
     };
@@ -119,7 +125,7 @@ in
         Requires = [ "sockets.target" ];
       };
       serviceConfig = {
-        ExecStart = "${cfg.package}/bin/gpg-agent --supervised";
+        ExecStart = "${cfg.package}/bin/gpg-agent ${supervisedFlag}";
         ExecReload = "${cfg.package}/bin/gpgconf --reload gpg-agent";
       };
     };
@@ -190,7 +196,7 @@ in
         Requires = "dirmngr.socket";
       };
       serviceConfig = {
-        ExecStart = "${cfg.package}/bin/dirmngr --supervised";
+        ExecStart = "${cfg.package}/bin/dirmngr ${supervisedFlag}";
         ExecReload = "${cfg.package}/bin/gpgconf --reload dirmngr";
       };
     };
@@ -209,7 +215,7 @@ in
     };
 
     services.dbus.packages = mkIf (lib.elem "gnome3" (cfg.agent.pinentryPackage.flavors or [ ])) [
-      pkgs.gcr
+      pkgs.gcr_3
     ];
 
     environment.systemPackages = [ cfg.package ];

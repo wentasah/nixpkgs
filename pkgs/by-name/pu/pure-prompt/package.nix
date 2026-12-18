@@ -4,15 +4,15 @@
   fetchFromGitHub,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "pure-prompt";
-  version = "1.23.0";
+  version = "1.28.5";
 
   src = fetchFromGitHub {
     owner = "sindresorhus";
     repo = "pure";
-    rev = "v${version}";
-    sha256 = "sha256-BmQO4xqd/3QnpLUitD2obVxL0UulpboT8jGNEh4ri8k=";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-DSLXTEkAIoxYjd6HeHkjwmgdV4Ml8c4k+wmwPRaTcX8=";
   };
 
   strictDeps = true;
@@ -23,14 +23,13 @@ stdenv.mkDerivation rec {
     cp async.zsh "$OUTDIR/async"
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Pretty, minimal and fast ZSH prompt";
     homepage = "https://github.com/sindresorhus/pure";
-    license = licenses.mit;
-    platforms = platforms.all;
-    maintainers = with maintainers; [
-      euxane
+    license = lib.licenses.mit;
+    platforms = lib.platforms.all;
+    maintainers = with lib.maintainers; [
       pablovsky
     ];
   };
-}
+})

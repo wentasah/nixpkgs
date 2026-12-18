@@ -13,16 +13,16 @@
 
 let
   pname = "nwg-drawer";
-  version = "0.5.2";
+  version = "0.7.6";
 
   src = fetchFromGitHub {
     owner = "nwg-piotr";
     repo = "nwg-drawer";
     rev = "v${version}";
-    hash = "sha256-A/Rg7iUk8qpJ5lxumv4JNNJG1vN8wJIabJupp2c+nsw=";
+    hash = "sha256-BOd2tsIYzsvM1f5DM/UX6PQoI0+7xvJhb37D6W2pW9o=";
   };
 
-  vendorHash = "sha256-r4DtY06z0ZcPoHba4pqpCWqxYo7RbwCKi2g4jdoN1kg=";
+  vendorHash = "sha256-Kj8WuNk40TQ1PlF6YMdbw5nSbmVy+s7hUF5mRXIRBDM=";
 in
 buildGoModule {
   inherit
@@ -59,13 +59,13 @@ buildGoModule {
     )
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Application drawer for sway Wayland compositor";
     homepage = "https://github.com/nwg-piotr/nwg-drawer";
     changelog = "https://github.com/nwg-piotr/nwg-drawer/releases/tag/${src.rev}";
-    license = with lib.licenses; [ mit ];
+    license = lib.licenses.agpl3Plus;
     mainProgram = "nwg-drawer";
-    maintainers = with lib.maintainers; [ ];
+    maintainers = [ ];
     platforms = with lib.platforms; linux;
   };
 }

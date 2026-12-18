@@ -6,15 +6,15 @@
   bzip2,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "sysstat";
-  version = "12.7.4";
+  version = "12.8.1";
 
   src = fetchFromGitHub {
-    owner = pname;
-    repo = pname;
-    tag = "v${version}";
-    hash = "sha256-ELmSzWnJ8vGwGPwY/5MFp/2gQhMXMjNG4bHtCplfQSc=";
+    owner = "sysstat";
+    repo = "sysstat";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-5OTsYpN3uKqdr45cDkabPzt/3RnGCMElKodff3sgFEQ=";
   };
 
   buildInputs = [ gettext ];
@@ -38,14 +38,20 @@ stdenv.mkDerivation rec {
     "install_man"
   ];
 
+  outputs = [
+    "out"
+    "man"
+    "doc"
+  ];
+
   patches = [ ./install.patch ];
 
   meta = {
     mainProgram = "iostat";
-    homepage = "http://sebastien.godard.pagesperso-orange.fr/";
+    homepage = "https://sysstat.github.io/";
     description = "Collection of performance monitoring tools for Linux (such as sar, iostat and pidstat)";
     license = lib.licenses.gpl2Plus;
     platforms = lib.platforms.linux;
     maintainers = [ lib.maintainers.hensoko ];
   };
-}
+})

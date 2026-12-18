@@ -6,33 +6,41 @@
   nixel,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "nixel";
-  version = "4.1.0";
+  version = "5.1.1";
 
   src = fetchFromGitHub {
     owner = "kamadorueda";
-    repo = pname;
-    rev = version;
-    sha256 = "sha256-dQ3wzBTjteqk9rju+FMAO+ydimnGu24Y2DEDLX/P+1A=";
+    repo = "nixel";
+    rev = finalAttrs.version;
+    hash = "sha256-wIXZd8iujLqbgbV+abWmIfjDgQ8i6nyE5jTAs3OczXM=";
   };
 
-  cargoHash = "sha256-1OsHs0W3ji9Kgpv7nGY9XyGxJ4c0faN2VuFLsdwkgKY=";
+  cargoHash = "sha256-y0xqMLvtYmmEArpCF1JN5RSaIV/udNKf1xSBM4XyV8M=";
 
-  # Package requires a non reproducible submodule
-  # https://github.com/kamadorueda/nixel/blob/2873bd84bf4fc540d0ae8af062e109cc9ad40454/.gitmodules#L7
-  doCheck = false;
-  #
+  nativeBuildInputs = [ rustPlatform.bindgenHook ];
+
+  # bindgen 0.63 (locked in Cargo.lock) does not emit functions declared
+  # inside `extern "C" {}` blocks in C++ mode, so `ffi::parse` is missing.
+  # The definition in src/utils.cc keeps `extern "C"`, so linking is unchanged.
+  postPatch = ''
+    substituteInPlace src/types.hh \
+      --replace-fail 'extern "C" {' "" \
+      --replace-fail 'size_t len);
+    }' 'size_t len);'
+  '';
+
   # Let's test it runs
   passthru.tests = {
     version = testers.testVersion { package = nixel; };
   };
 
-  meta = with lib; {
-    description = "Lexer, Parser, Abstract Syntax Tree and Concrete Syntax Tree for the Nix Expressions Language";
+  meta = {
+    description = "Parser for the Nix Expressions Language";
     mainProgram = "nixel";
     homepage = "https://github.com/kamadorueda/nixel";
-    license = licenses.agpl3Only;
-    maintainers = with maintainers; [ kamadorueda ];
+    license = lib.licenses.gpl3Only;
+    maintainers = with lib.maintainers; [ kamadorueda ];
   };
-}
+})

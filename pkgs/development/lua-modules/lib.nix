@@ -76,13 +76,16 @@ rec {
   */
   toLuaModule =
     drv:
-    drv.overrideAttrs (oldAttrs: {
-      # Use passthru in order to prevent rebuilds when possible.
-      passthru = (oldAttrs.passthru or { }) // {
-        luaModule = lua;
-        requiredLuaModules = requiredLuaModules drv.propagatedBuildInputs;
-      };
-    });
+    drv.overrideAttrs (
+      finalAttrs: oldAttrs: {
+        # Use passthru in order to prevent rebuilds when possible.
+        passthru = (oldAttrs.passthru or { }) // {
+          luaModule = lua;
+          # Use finalAttrs so dependencies added via overrideAttrs show up in Lua environments.
+          requiredLuaModules = requiredLuaModules (finalAttrs.propagatedBuildInputs or [ ]);
+        };
+      }
+    );
 
   /*
     generate a luarocks config conforming to:
@@ -134,7 +137,7 @@ rec {
       # example externalDeps': [ { name = "CRYPTO"; dep = pkgs.openssl; } ]
       externalDeps' = lib.filter (dep: !lib.isDerivation dep) externalDeps;
 
-      externalDepsDirs = map (x: builtins.toString x) (lib.filter (lib.isDerivation) externalDeps);
+      externalDepsDirs = map (x: toString x) (lib.filter (lib.isDerivation) externalDeps);
 
       generatedConfig = (
         {

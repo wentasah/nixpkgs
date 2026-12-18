@@ -16,22 +16,25 @@
   pipewire,
   scdoc,
   slurp,
-  systemd,
+  systemdLibs,
   wayland,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "xdg-desktop-portal-wlr";
-  version = "0.7.1";
+  version = "0.9.0";
 
   src = fetchFromGitHub {
     owner = "emersion";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-GIIDeZMIGUiZV0IUhcclRVThE5LKaqVc5VwnNT8beNU=";
+    repo = "xdg-desktop-portal-wlr";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-ZfqItKmh/z1LK8XdfdQxxV4FsKdyGGFZb33iuCLogPE=";
   };
 
   strictDeps = true;
+  __structuredAttrs = true;
+
   depsBuildBuild = [ pkg-config ];
   nativeBuildInputs = [
     meson
@@ -46,7 +49,7 @@ stdenv.mkDerivation rec {
     libdrm
     libgbm
     pipewire
-    systemd
+    systemdLibs
     wayland
     wayland-protocols
   ];
@@ -65,11 +68,13 @@ stdenv.mkDerivation rec {
     }
   '';
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     homepage = "https://github.com/emersion/xdg-desktop-portal-wlr";
     description = "xdg-desktop-portal backend for wlroots";
-    maintainers = with maintainers; [ minijackson ];
-    platforms = platforms.linux;
-    license = licenses.mit;
+    maintainers = [ lib.maintainers.quantenzitrone ];
+    platforms = lib.platforms.linux;
+    license = lib.licenses.mit;
   };
-}
+})

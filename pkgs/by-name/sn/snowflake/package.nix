@@ -4,29 +4,31 @@
   fetchFromGitLab,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "snowflake";
-  version = "2.10.1";
+  version = "2.15.4";
+
+  __structuredAttrs = true;
 
   src = fetchFromGitLab {
     domain = "gitlab.torproject.org";
     group = "tpo";
     owner = "anti-censorship/pluggable-transports";
     repo = "snowflake";
-    rev = "v${version}";
-    sha256 = "sha256-cpvLBC4mGz4iSP+d3qyKBtCkXNvC8YJ04nIbZuR/15M=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-5Q3zqNCpjaT4m+WKDhvNnhkEQEHHDsveA+RuIh6tvrI=";
   };
 
-  vendorHash = "sha256-wCgG6CzxBAvhMICcmDm9a+JdtWs+rf3VU1XAICsc170=";
+  vendorHash = "sha256-vjkXoYV1MsdggTySNy7qHIu467sZmFH9aA48fBCqg60=";
 
-  meta = with lib; {
+  meta = {
     description = "System to defeat internet censorship";
     homepage = "https://snowflake.torproject.org/";
-    changelog = "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/-/raw/v${version}/ChangeLog";
-    maintainers = with maintainers; [
+    changelog = "https://gitlab.torproject.org/tpo/anti-censorship/pluggable-transports/snowflake/-/raw/v${finalAttrs.version}/ChangeLog";
+    maintainers = with lib.maintainers; [
       bbjubjub
       yayayayaka
     ];
-    license = licenses.bsd3;
+    license = lib.licenses.bsd3;
   };
-}
+})

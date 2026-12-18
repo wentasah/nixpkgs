@@ -2,6 +2,7 @@
   lib,
   stdenv,
   fetchurl,
+  fetchpatch,
   pkg-config,
   autoreconfHook,
   makeWrapper,
@@ -11,8 +12,6 @@
   cpio,
   gperf,
   cdrkit,
-  flex,
-  bison,
   qemu,
   pcre2,
   augeas,
@@ -22,19 +21,19 @@
   libcap_ng,
   libconfig,
   systemdLibs,
-  fuse,
+  fuse3,
   yajl,
   libvirt,
   hivex,
   db,
   gmp,
   readline,
-  file,
   numactl,
   libapparmor,
-  jansson,
+  json_c,
   getopt,
   perlPackages,
+  python3,
   ocamlPackages,
   libtirpc,
   appliance ? null,
@@ -47,44 +46,42 @@ assert appliance == null || lib.isDerivation appliance;
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "libguestfs";
-
-  version = "1.54.0";
+  version = "1.56.2";
 
   src = fetchurl {
-    url = "https://libguestfs.org/download/${lib.versions.majorMinor finalAttrs.version}-stable/${finalAttrs.pname}-${finalAttrs.version}.tar.gz";
-    sha256 = "sha256-tK+g+P1YAgXqVUjUaLxuQ8O+y5leL2DmMmVSemMFQkY=";
+    url = "https://libguestfs.org/download/${lib.versions.majorMinor finalAttrs.version}-stable/libguestfs-${finalAttrs.version}.tar.gz";
+    hash = "sha256-u0SJGnleC3khPO4sSRSVpt1ksh9ydEVZFzDX94kBaJo=";
   };
 
   strictDeps = true;
-  nativeBuildInputs =
-    [
-      autoreconfHook
-      removeReferencesTo
-      bison
-      cdrkit
-      cpio
-      flex
-      getopt
-      gperf
-      makeWrapper
-      pkg-config
-      qemu
-      zstd
-    ]
-    ++ (with perlPackages; [
-      perl
-      libintl-perl
-      GetoptLong
-      ModuleBuild
-    ])
-    ++ (with ocamlPackages; [
-      ocaml
-      findlib
-    ]);
+  nativeBuildInputs = [
+    autoreconfHook
+    removeReferencesTo
+    cdrkit
+    cpio
+    getopt
+    gperf
+    makeWrapper
+    pkg-config
+    python3
+    python3.pkgs.pycodestyle
+    qemu
+    zstd
+  ]
+  ++ (with perlPackages; [
+    perl
+    libintl-perl
+    GetoptLong
+    ModuleBuild
+  ])
+  ++ (with ocamlPackages; [
+    ocaml
+    findlib
+  ]);
   buildInputs = [
     libxcrypt
     ncurses
-    jansson
+    json_c
     pcre2
     augeas
     libxml2
@@ -93,41 +90,54 @@ stdenv.mkDerivation (finalAttrs: {
     libcap_ng
     libconfig
     systemdLibs
-    fuse
+    fuse3
     yajl
     libvirt
     gmp
     readline
-    file
     hivex
     db
     numactl
     libapparmor
     perlPackages.ModuleBuild
+    python3
     libtirpc
     zstd
     ocamlPackages.ocamlbuild
     ocamlPackages.ocaml_libvirt
-    ocamlPackages.ounit
     ocamlPackages.augeas
     ocamlPackages.ocamlbuild
-  ] ++ lib.optional javaSupport jdk;
+  ]
+  ++ lib.optional javaSupport jdk;
 
   prePatch = ''
     patchShebangs .
   '';
+
+  postPatch = ''
+    # Use the FUSE 3 unmount helper instead of relying on FUSE 2 being installed.
+    substituteInPlace fuse/guestunmount.c --replace-fail fusermount fusermount3
+  '';
+
   configureFlags = [
     "--enable-daemon"
     "--enable-install-daemon"
     "--disable-appliance"
     "--with-distro=NixOS"
+    "--with-python-installdir=${placeholder "out"}/${python3.sitePackages}"
     "--with-readline"
     "CPPFLAGS=-I${lib.getDev libxml2}/include/libxml2"
     "INSTALL_OCAMLLIB=${placeholder "out"}/lib/ocaml"
     "--with-guestfs-path=${placeholder "out"}/lib/guestfs"
-  ] ++ lib.optionals (!javaSupport) [ "--without-java" ];
+  ]
+  ++ lib.optionals (!javaSupport) [ "--without-java" ];
 
   patches = [
+    (fetchpatch {
+      name = "libguestfs-fuse3.patch";
+      url = "https://salsa.debian.org/libvirt-team/libguestfs/-/raw/debian/1%251.56.2-5/debian/patches/Add-FUSE-3-support.patch";
+      hash = "sha256-kbOG80ewMgB03KmUxqBKZ0Ekz292zYD5qsa5n2ZuocE=";
+    })
     ./libguestfs-syms.patch
     # Fixes PERL Sys-Guestfs build failure
     ./Revert-perl-Pass-CFLAGS-through-extra_linker_flags.patch
@@ -190,8 +200,8 @@ stdenv.mkDerivation (finalAttrs: {
       lgpl21Plus
     ];
     homepage = "https://libguestfs.org/";
+    changelog = "https://libguestfs.org/guestfs-release-notes-${lib.versions.majorMinor finalAttrs.version}.1.html";
     maintainers = with lib.maintainers; [
-      offline
       lukts30
     ];
     platforms = lib.platforms.linux;

@@ -4,42 +4,46 @@
   python3Packages,
 }:
 
-python3Packages.buildPythonApplication rec {
+python3Packages.buildPythonApplication (finalAttrs: {
   pname = "mutmut";
-  version = "3.2.0";
+  version = "3.10.0";
+  pyproject = true;
 
   src = fetchFromGitHub {
-    repo = pname;
+    repo = "mutmut";
     owner = "boxed";
-    tag = version;
-    hash = "sha256-+e2FmfpGtK401IW8LNqeHk0v8Hh5rF3LbZJkSOJ3yPY=";
+    tag = finalAttrs.version;
+    hash = "sha256-D+0lsjtao9Sq/LbXykfvOxs0ppscyJczPaIYlcMRQBI=";
   };
 
   postPatch = ''
-    substituteInPlace requirements.txt --replace-fail 'junit-xml==1.8' 'junit-xml==1.9'
+    substituteInPlace pyproject.toml --replace-fail \
+      'uv_build>=0.12.3,<1' 'uv_build'
   '';
 
-  disabled = python3Packages.pythonOlder "3.7";
+  build-system = [ python3Packages.uv-build ];
 
-  doCheck = false;
-
-  propagatedBuildInputs = with python3Packages; [
-    click
-    parso
-    junit-xml
-    setproctitle
-    textual
+  dependencies = [
+    python3Packages.click
+    python3Packages.parso
+    python3Packages.junit-xml
+    python3Packages.setproctitle
+    python3Packages.textual
+    python3Packages.coverage
+    python3Packages.libcst
+    python3Packages.pytest
   ];
 
-  meta = with lib; {
-    description = "mutation testing system for Python, with a strong focus on ease of use";
+  pythonImportsCheck = [ "mutmut" ];
+
+  meta = {
+    description = "Mutation testing system for Python, with a strong focus on ease of use";
     mainProgram = "mutmut";
     homepage = "https://github.com/boxed/mutmut";
-    changelog = "https://github.com/boxed/mutmut/blob/${version}/HISTORY.rst";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [
-      l0b0
-      synthetica
+    changelog = "https://github.com/boxed/mutmut/blob/${finalAttrs.version}/HISTORY.rst";
+    license = lib.licenses.bsd3;
+    maintainers = [
+      lib.maintainers.l0b0
     ];
   };
-}
+})

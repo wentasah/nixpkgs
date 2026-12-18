@@ -3,26 +3,37 @@
   beautifulsoup4,
   buildPythonPackage,
   fetchPypi,
+  hatchling,
+  pathvalidate,
   pillow,
-  poetry-core,
   requests,
   rich,
+  uv-dynamic-versioning,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "getjump";
-  version = "2.6.1";
+  version = "2.10.2";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-WuAsTfOe38i90jWqOpIBYbizmb9gLtXD+ttZ1WAFDes=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-ui9H4gVpo90UQ/sm2h58um0ZFcXrDPe6kaw4S91rAhw=";
   };
 
-  nativeBuildInputs = [ poetry-core ];
+  pythonRelaxDeps = [
+    "pillow"
+    "rich"
+  ];
 
-  propagatedBuildInputs = [
+  build-system = [
+    hatchling
+    uv-dynamic-versioning
+  ];
+
+  dependencies = [
     beautifulsoup4
+    pathvalidate
     pillow
     requests
     rich
@@ -33,11 +44,12 @@ buildPythonPackage rec {
   # all the tests talk to the internet
   doCheck = false;
 
-  meta = with lib; {
+  meta = {
     description = "Get and save images from jump web viewer";
     homepage = "https://github.com/eggplants/getjump";
-    license = licenses.mit;
+    changelog = "https://github.com/eggplants/getjump/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.mit;
     maintainers = [ ];
     mainProgram = "jget";
   };
-}
+})

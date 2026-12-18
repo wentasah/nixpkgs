@@ -6,24 +6,19 @@
   pytestCheckHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pkginfo";
-  version = "1.12.0";
+  version = "1.13.3";
   pyproject = true;
 
   src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-itkaBEWgNngrk2bvi4wsUCkfg6VTR4uoWAxz0yFXAM8=";
+    inherit (finalAttrs) pname version;
+    hash = "sha256-rXTMgYSyi3ewbMzEk2H9D9xW/YfjB0Jc4cK3WW2+MYU=";
   };
 
   build-system = [ setuptools ];
 
   nativeCheckInputs = [ pytestCheckHook ];
-
-  disabledTests = [
-    # wheel metadata version mismatch 2.1 vs 2.3
-    "test_installed_ctor_w_dist_info"
-  ];
 
   pythonImportsCheck = [ "pkginfo" ];
 
@@ -34,7 +29,7 @@ buildPythonPackage rec {
     homepage = "https://code.launchpad.net/~tseaver/pkginfo";
     longDescription = ''
       This package provides an API for querying the distutils metadata
-      written in the PKG-INFO file inside a source distriubtion (an sdist)
+      written in the PKG-INFO file inside a source distribution (an sdist)
       or a binary distribution (e.g., created by running bdist_egg). It can
       also query the EGG-INFO directory of an installed distribution, and the
       *.egg-info stored in a “development checkout” (e.g, created by running
@@ -43,4 +38,4 @@ buildPythonPackage rec {
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ dotlambda ];
   };
-}
+})

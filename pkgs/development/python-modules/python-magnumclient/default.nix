@@ -6,8 +6,8 @@
   fetchFromGitHub,
   fixtures,
   keystoneauth1,
+  openstacksdk,
   openstackdocstheme,
-  os-client-config,
   osc-lib,
   oslo-i18n,
   oslo-log,
@@ -18,30 +18,29 @@
   pbr,
   prettytable,
   python-openstackclient,
-  pythonOlder,
   requests-mock,
   requests,
   setuptools,
   sphinxHook,
-  stestr,
+  stestrCheckHook,
+  stevedore,
   testtools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "python-magnumclient";
-  version = "4.7.0";
+  version = "5.0.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.8";
 
   src = fetchFromGitHub {
     owner = "openstack";
     repo = "python-magnumclient";
-    tag = version;
-    hash = "sha256-2JHI3CB/DSZZ4LXzL3PCUSmubTciUXtZkc5jpeEc4kk=";
+    tag = finalAttrs.version;
+    hash = "sha256-ZEDGXpXrTHcEzbRZF3cFVMVt8UN+x5jNCFHWJfL1M0o=";
   };
 
-  env.PBR_VERSION = version;
+  # Manually set version since pbr wants to get it from git (not in a tarball)
+  env.PBR_VERSION = finalAttrs.version;
 
   nativeBuildInputs = [
     openstackdocstheme
@@ -49,6 +48,11 @@ buildPythonPackage rec {
   ];
 
   sphinxBuilders = [ "man" ];
+
+  postPatch = ''
+    # pbr needs git to ship subpackages and package data
+    echo "recursive-include magnumclient *" > MANIFEST.in
+  '';
 
   build-system = [
     pbr
@@ -59,7 +63,7 @@ buildPythonPackage rec {
     cryptography
     decorator
     keystoneauth1
-    os-client-config
+    openstacksdk
     osc-lib
     oslo-i18n
     oslo-log
@@ -67,6 +71,7 @@ buildPythonPackage rec {
     oslo-utils
     prettytable
     requests
+    stevedore
   ];
 
   nativeCheckInputs = [
@@ -75,23 +80,21 @@ buildPythonPackage rec {
     osprofiler
     oslotest
     requests-mock
-    stestr
+    stestrCheckHook
     testtools
   ];
 
-  checkPhase = ''
-    runHook preCheck
-    stestr run
-    runHook postCheck
-  '';
-
-  pythonImportsCheck = [ "magnumclient" ];
+  pythonImportsCheck = [
+    "magnumclient"
+    "magnumclient.common"
+    "magnumclient.v1"
+  ];
 
   meta = {
     homepage = "https://github.com/openstack/python-magnumclient";
     description = "Client library for OpenStack Magnum API";
     license = lib.licenses.asl20;
     mainProgram = "magnum";
-    maintainers = lib.teams.openstack.members;
+    teams = [ lib.teams.openstack ];
   };
-}
+})

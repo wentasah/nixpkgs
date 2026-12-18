@@ -1,61 +1,61 @@
 {
   lib,
-  stdenv,
   fetchFromGitHub,
-  fetchYarnDeps,
-  yarnConfigHook,
-  yarnBuildHook,
-  yarnInstallHook,
-  nodejs,
-  gitUpdater,
+  buildNpmPackage,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation (finalAttrs: {
+buildNpmPackage (finalAttrs: {
   pname = "webpack-cli";
-  version = "5.1.4";
+  version = "7.3.3";
 
   src = fetchFromGitHub {
     owner = "webpack";
     repo = "webpack-cli";
     tag = "webpack-cli@${finalAttrs.version}";
-    hash = "sha256-OjehyUw54n7/CKbDTVFCtcUp88tJCLUlBCJBQRXoyZM=";
+    hash = "sha256-uSr1XGu7WTk32LYYMDnUnPIJwjUJ3xnXVe/amZFmX6w=";
   };
 
-  yarnKeepDevDeps = true;
+  npmWorkspace = "packages/webpack-cli";
 
-  yarnOfflineCache = fetchYarnDeps {
-    yarnLock = finalAttrs.src + "/yarn.lock";
-    hash = "sha256-+SntrxvFoReQXqyFqnCRCx3nftzcNioQCw6IHe8GztI=";
-  };
+  npmDepsFetcherVersion = 2;
+  npmDepsHash = "sha256-9NZI+3L2y3RDk/pdhwl/X+GX9ycIt4SLtck6UInCzqU=";
+  npmFlags = [ "--legacy-peer-deps" ];
 
-  nativeBuildInputs = [
-    yarnConfigHook
-    yarnBuildHook
-    yarnInstallHook
-    # Needed for executing package.json scripts
-    nodejs
-  ];
-
-  preInstall = ''
-    cp -r node_modules/* packages/webpack-cli/node_modules/
-    cp yarn.lock packages/webpack-cli/yarn.lock
-    cd packages/webpack-cli
+  # `npmBuildHook` runs the workspace's build script but we don't want that here since it doesn't have that
+  dontNpmBuild = true;
+  buildPhase = ''
+    runHook preBuild
+    npm run build
+    runHook postBuild
   '';
 
   postFixup = ''
-    mv $out/bin/webpack-cli $out/bin/webpack
+    ln -s $out/bin/webpack-cli $out/bin/webpack
   '';
 
-  passthru.updateScript = gitUpdater {
-    rev-prefix = "webpack-cli@";
+  # fix `noBrokenSymlinks` errors
+  postInstall = ''
+    cp -r ./packages $out/lib/node_modules/webpack-cli-monorepo/packages
+    pushd $out/lib/node_modules/webpack-cli-monorepo
+    rm -rf node_modules/.bin
+    ls -la
+    popd
+  '';
+
+  passthru.updateScript = nix-update-script {
+    extraArgs = [
+      "--version-regex"
+      "webpack-cli@(.*)"
+    ];
   };
 
   meta = {
-    changelog = "https://github.com/webpack/webpack-cli/blob/webpack-cli%2540${finalAttrs.version}/CHANGELOG.md";
+    changelog = "https://github.com/webpack/webpack-cli/blob/webpack-cli%40${finalAttrs.version}/CHANGELOG.md";
     description = "Webpack's Command Line Interface";
     homepage = "https://webpack.js.org/api/cli/";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ pyrox0 ];
+    maintainers = [ ];
     mainProgram = "webpack";
   };
 })

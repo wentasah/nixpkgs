@@ -8,7 +8,6 @@
   ninja,
   vala,
   gtk3,
-  libxml2,
   libhandy,
   libportal-gtk3,
   webkitgtk_4_1,
@@ -22,19 +21,18 @@
   libgee,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "elementary-mail";
-  version = "8.0.0";
+  version = "8.0.2";
 
   src = fetchFromGitHub {
     owner = "elementary";
     repo = "mail";
-    rev = version;
-    sha256 = "sha256-6T/OTiuDVAPBqp8BPawf/MVEuWTPrLa3/N1Blvt/7Q8=";
+    tag = finalAttrs.version;
+    hash = "sha256-aBkWfyTA/euI5Ywoj9AuBOH1LakU8gkHnh4tRiVQmkk=";
   };
 
   nativeBuildInputs = [
-    libxml2
     meson
     ninja
     pkg-config
@@ -64,16 +62,16 @@ stdenv.mkDerivation rec {
     )
   '';
 
-  passthru = {
-    updateScript = nix-update-script { };
-  };
+  passthru.updateScript = nix-update-script { };
 
-  meta = with lib; {
+  meta = {
     description = "Mail app designed for elementary OS";
     homepage = "https://github.com/elementary/mail";
-    license = licenses.gpl3Plus;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ ethancedwards8 ] ++ teams.pantheon.members;
+    changelog = "https://github.com/elementary/mail/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.gpl3Plus;
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [ ethancedwards8 ];
+    teams = [ lib.teams.pantheon ];
     mainProgram = "io.elementary.mail";
   };
-}
+})

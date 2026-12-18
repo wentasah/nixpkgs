@@ -3,36 +3,36 @@
   buildPythonPackage,
   fetchFromGitHub,
   setuptools,
+  setuptools-scm,
   ds-store,
-  importlib-resources,
   mac-alias,
 }:
 
 buildPythonPackage rec {
   pname = "dmgbuild";
-  version = "1.6.2";
+  version = "2.0.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "dmgbuild";
     repo = "dmgbuild";
-    rev = "refs/tags/v${version}";
-    hash = "sha256-PozYxmXumFnptIgb4FM4b/Q5tx0MIS2bVw2kCuGucA8=";
+    tag = "v${version}";
+    hash = "sha256-m73IUB9d5HWtj/EnzKrX15tnjFqgeO4cFmvaBvCuR5w=";
   };
 
   postPatch = ''
-    # relax all deps
     substituteInPlace pyproject.toml \
-      --replace-fail "==" ">="
+      --replace-fail "setuptools==84.0.0" "setuptools" \
+      --replace-fail "setuptools_scm==10.3.4" "setuptools_scm"
   '';
 
   build-system = [
     setuptools
+    setuptools-scm
   ];
 
   dependencies = [
     ds-store
-    importlib-resources
     mac-alias
   ];
 
@@ -40,14 +40,13 @@ buildPythonPackage rec {
     "dmgbuild"
   ];
 
-  # require permissions to access TextEditor.app
-  # https://github.com/dmgbuild/dmgbuild/blob/refs/tags/v1.6.2/tests/examples/settings.py#L17
+  # tests invoke /usr/sbin/diskutil which requires macOS system services unavailable in the sandbox
   doCheck = false;
 
   meta = {
     description = "MacOS command line utility to build disk images";
     homepage = "https://github.com/dmgbuild/dmgbuild";
-    changelog = "https://github.com/dmgbuild/dmgbuild/releases/tag/v${version}";
+    changelog = "https://github.com/dmgbuild/dmgbuild/releases/tag/${src.tag}";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ moraxyc ];
     mainProgram = "dmgbuild";

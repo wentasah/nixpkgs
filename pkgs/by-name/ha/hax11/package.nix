@@ -2,21 +2,21 @@
   lib,
   multiStdenv,
   fetchFromGitHub,
-  libX11,
-  libXxf86vm,
+  libx11,
+  libxxf86vm,
   xorgproto,
   unstableGitUpdater,
 }:
 
 multiStdenv.mkDerivation (finalAttrs: {
   pname = "hax11";
-  version = "0-unstable-2024-06-24";
+  version = "0-unstable-2026-11-12";
 
   src = fetchFromGitHub {
     owner = "CyberShadow";
     repo = "hax11";
-    rev = "ef955862d7221d7714eafb33e28299eb758f4462";
-    hash = "sha256-ND3N1oMUjmDkF7btcFucDxKxxANL9IKf08/6Kt6LX9o=";
+    rev = "ab1e1e07f19284b4999e0eaab638a0f2c7daccc9";
+    hash = "sha256-o4pMBzS/W7NI+P5ihIFHuClCZuHoa0+mmjxjTGa4m+g=";
   };
 
   outputs = [
@@ -25,8 +25,8 @@ multiStdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
-    libX11
-    libXxf86vm
+    libx11
+    libxxf86vm
     xorgproto
   ];
 
@@ -47,7 +47,7 @@ multiStdenv.mkDerivation (finalAttrs: {
   meta = {
     homepage = "https://github.com/CyberShadow/hax11";
     description = "Hackbrary to Hook and Augment X11 protocol calls";
-    license = with lib.licenses; [ mit ];
+    license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ cybershadow ];
     platforms = lib.platforms.linux;
   };

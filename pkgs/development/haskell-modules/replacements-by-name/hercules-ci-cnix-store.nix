@@ -24,8 +24,8 @@
 }:
 mkDerivation {
   pname = "hercules-ci-cnix-store";
-  version = "0.3.6.1";
-  sha256 = "35e3d21f9bbc1c83187af22a2532d227fc42a5cf3cf683a86be7bb7180f10d5e";
+  version = "0.4.2.0";
+  sha256 = "9d7a41dcc3a3dc3b32ebe58e25b4aa6a634f6002b80ebd70c074e389b3e8d317";
   setupHaskellDepends = [
     base
     Cabal
@@ -61,5 +61,5 @@ mkDerivation {
   testToolDepends = [ hspec-discover ];
   homepage = "https://docs.hercules-ci.com";
   description = "Haskell bindings for Nix's libstore";
-  license = lib.licenses.asl20;
+  license = lib.meta.getLicenseFromSpdxId "Apache-2.0";
 }

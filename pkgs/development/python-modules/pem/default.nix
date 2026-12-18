@@ -10,25 +10,22 @@
   pretend,
   pyopenssl,
   pytestCheckHook,
-  pythonOlder,
   twisted,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pem";
-  version = "23.1.0";
-  format = "pyproject";
-
-  disabled = pythonOlder "3.7";
+  version = "26.1.0";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "hynek";
-    repo = pname;
-    tag = version;
-    hash = "sha256-rVYlnvISGugh9qvf3mdrIyELmeOUU4g6291HeoMkoQc=";
+    repo = "pem";
+    tag = finalAttrs.version;
+    hash = "sha256-SdTfiRVmW2eVwiBdK5/fngws5AyWR2sTuRx7Xxy8Ba0=";
   };
 
-  nativeBuildInputs = [
+  build-system = [
     hatchling
     hatch-fancy-pypi-readme
     hatch-vcs
@@ -41,15 +38,16 @@ buildPythonPackage rec {
     pyopenssl
     pytestCheckHook
     twisted
-  ] ++ twisted.optional-dependencies.tls;
+  ]
+  ++ twisted.optional-dependencies.tls;
 
   pythonImportsCheck = [ "pem" ];
 
-  meta = with lib; {
+  meta = {
     description = "Easy PEM file parsing in Python";
     homepage = "https://pem.readthedocs.io/";
-    changelog = "https://github.com/hynek/pem/blob/${version}/CHANGELOG.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [ nyanotech ];
+    changelog = "https://github.com/hynek/pem/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ nyanotech ];
   };
-}
+})

@@ -1,27 +1,32 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchFromGitHub,
+  chardet,
+  colored,
   h5py,
   hdf5plugin,
+  lxml,
   numpy,
+  packaging,
+  pygments,
   pytestCheckHook,
-  pythonOlder,
+  python-dateutil,
   scipy,
   setuptools-scm,
   setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "nexusformat";
-  version = "1.0.7";
+  version = "2.2.1";
   pyproject = true;
 
-  disabled = pythonOlder "3.10";
-
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-SSS6LTOdqLTHNGpBRO7UELF9qJb/sG8EwrE/azxk7wM=";
+  src = fetchFromGitHub {
+    tag = "v${finalAttrs.version}";
+    owner = "nexpy";
+    repo = "nexusformat";
+    hash = "sha256-BSAtkX0rGWwzMVce0DVDelsgrGOy168rXGsgeij4DbA=";
   };
 
   build-system = [
@@ -30,9 +35,15 @@ buildPythonPackage rec {
   ];
 
   dependencies = [
+    chardet
+    colored
     h5py
     hdf5plugin
+    lxml
     numpy
+    packaging
+    pygments
+    python-dateutil
     scipy
   ];
 
@@ -40,11 +51,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "nexusformat.nexus" ];
 
-  meta = with lib; {
+  meta = {
     description = "Python API to open, create, and manipulate NeXus data written in the HDF5 format";
     homepage = "https://github.com/nexpy/nexusformat";
-    changelog = "https://github.com/nexpy/nexusformat/releases/tag/v${version}";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ oberth-effect ];
+    changelog = "https://github.com/nexpy/nexusformat/releases/tag/v${finalAttrs.version}";
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ oberth-effect ];
   };
-}
+})

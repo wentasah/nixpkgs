@@ -2,7 +2,6 @@
   lib,
   stdenv,
   fetchFromGitLab,
-  fetchpatch,
 
   # build time
   bison,
@@ -13,7 +12,7 @@
   meson,
   ninja,
   pkg-config,
-  utilmacros,
+  util-macros,
 
   # runtime
   alsa-lib,
@@ -22,18 +21,20 @@
   elfutils,
   glib,
   gsl,
+  jansson,
   json_c,
   kmod,
   libdrm,
   liboping,
   libpciaccess,
   libunwind,
-  libX11,
-  libXext,
-  libXrandr,
-  libXv,
+  libx11,
+  libxext,
+  libxrandr,
+  libxv,
   openssl,
   peg,
+  pciutils,
   procps,
   python3,
   udev,
@@ -42,16 +43,16 @@
   xorgproto,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "intel-gpu-tools";
-  version = "1.30";
+  version = "2.6";
 
   src = fetchFromGitLab {
     domain = "gitlab.freedesktop.org";
     owner = "drm";
     repo = "igt-gpu-tools";
-    rev = "refs/tags/v${version}";
-    hash = "sha256-lZNDDWfySz7etxzN/28bo9qDE8SxK2vPAAOR3hxSoWY=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-bm6CF8XsonQaWgNK+dN2hHJQ+xug7IM1SmQHybkizGQ=";
   };
 
   nativeBuildInputs = [
@@ -63,7 +64,7 @@ stdenv.mkDerivation rec {
     meson
     ninja
     pkg-config
-    utilmacros
+    util-macros
   ];
 
   buildInputs = [
@@ -73,18 +74,20 @@ stdenv.mkDerivation rec {
     elfutils
     glib
     gsl
+    jansson
     json_c
     kmod
     libdrm
     liboping
     libpciaccess
     libunwind
-    libX11
-    libXext
-    libXrandr
-    libXv
+    libx11
+    libxext
+    libxrandr
+    libxv
     openssl
     peg
+    pciutils
     procps
     python3
     udev
@@ -94,20 +97,23 @@ stdenv.mkDerivation rec {
   ];
 
   preConfigure = ''
-    patchShebangs lib man scripts tests
+    patchShebangs docs lib man scripts tests
   '';
 
   hardeningDisable = [ "bindnow" ];
 
-  meta = with lib; {
-    changelog = "https://gitlab.freedesktop.org/drm/igt-gpu-tools/-/blob/v${version}/NEWS";
+  meta = {
+    changelog = "https://gitlab.freedesktop.org/drm/igt-gpu-tools/-/blob/v${finalAttrs.version}/NEWS";
     homepage = "https://drm.pages.freedesktop.org/igt-gpu-tools/";
     description = "Tools for development and testing of the Intel DRM driver";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     platforms = [
       "x86_64-linux"
       "i686-linux"
     ];
-    maintainers = with maintainers; [ pSub ];
+    maintainers = with lib.maintainers; [
+      pSub
+      ilkecan
+    ];
   };
-}
+})

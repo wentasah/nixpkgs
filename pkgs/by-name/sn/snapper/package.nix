@@ -20,20 +20,23 @@
   pam,
   util-linux,
   json_c,
+  jq,
+  makeWrapper,
   nixosTests,
   ncurses,
+  openssl,
   zlib,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "snapper";
-  version = "0.12.0";
+  version = "0.13.2";
 
   src = fetchFromGitHub {
     owner = "openSUSE";
     repo = "snapper";
-    rev = "v${version}";
-    sha256 = "sha256-Hh5etDx7nLBYC6VLeZS4F52w2VpaA4aZRvGUQ0QGBJc=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-1IeNSWedh3s9ACAKmN5rUhVWorDCE5tGjHZifmBZzUM=";
   };
 
   strictDeps = true;
@@ -44,6 +47,7 @@ stdenv.mkDerivation rec {
     docbook_xsl
     libxslt
     docbook_xml_dtd_45
+    makeWrapper
   ];
   buildInputs = [
     acl
@@ -59,25 +63,23 @@ stdenv.mkDerivation rec {
     util-linux
     json_c
     ncurses
+    openssl
     zlib
   ];
 
-  passthru.tests.snapper = nixosTests.snapper;
-
+  # Hard-coded root paths, hard-coded root paths everywhere...
   postPatch = ''
-    # Hard-coded root paths, hard-coded root paths everywhere...
-    for file in {client,client/installation-helper,client/systemd-helper,data,pam,scripts,zypp-plugin}/Makefile.am; do
+    for file in {client/installation-helper,client/systemd-helper,data,scripts,zypp-plugin,scripts/completion}/Makefile.am; do
       substituteInPlace $file \
-        --replace '$(DESTDIR)/usr' "$out" \
-        --replace "DESTDIR" "out" \
-        --replace "/usr" "$out"
+        --replace-warn '$(DESTDIR)/usr' "$out" \
+        --replace-warn "DESTDIR" "out" \
+        --replace-warn "/usr" "$out"
     done
-    substituteInPlace pam/Makefile.am \
-      --replace '/`basename $(libdir)`' "$out/lib"
   '';
 
   configureFlags = [
     "--disable-ext4" # requires patched kernel & e2fsprogs
+    "BTRFS_BIN=${btrfs-progs}/bin/btrfs"
     "DIFFBIN=${diffutils}/bin/diff"
     "RMBIN=${coreutils}/bin/rm"
   ];
@@ -87,21 +89,31 @@ stdenv.mkDerivation rec {
   postInstall = ''
     rm -r $out/etc/cron.*
     patchShebangs $out/lib/zypp/plugins/commit/*
-    for file in \
-      $out/lib/pam_snapper/* \
-      $out/lib/systemd/system/* \
-      $out/share/dbus-1/system-services/* \
-    ; do
-      substituteInPlace $file --replace "/usr" "$out"
-    done
+    substituteInPlace \
+      "$out"/lib/pam_snapper/*.sh \
+      "$out"/lib/systemd/system/*.service \
+      "$out"/share/dbus-1/system-services/*.service \
+      --replace-fail "/usr" "$out"
   '';
+
+  postFixup = ''
+    wrapProgram $out/bin/snapper-sync \
+      --prefix PATH : "$out/bin:${
+        lib.makeBinPath [
+          coreutils
+          jq
+        ]
+      }"
+  '';
+
+  passthru.tests.snapper = nixosTests.snapper;
 
   meta = {
     description = "Tool for Linux filesystem snapshot management";
     homepage = "http://snapper.io";
     license = lib.licenses.gpl2Only;
     mainProgram = "snapper";
-    maintainers = with lib.maintainers; [ markuskowa ];
+    maintainers = [ lib.maintainers.booxter ];
     platforms = lib.platforms.linux;
   };
-}
+})

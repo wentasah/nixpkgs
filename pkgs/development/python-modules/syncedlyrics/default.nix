@@ -4,7 +4,6 @@
   buildPythonPackage,
   fetchFromGitHub,
   poetry-core,
-  pythonOlder,
   rapidfuzz,
   requests,
 }:
@@ -14,10 +13,8 @@ buildPythonPackage rec {
   version = "1.0.1";
   pyproject = true;
 
-  disabled = pythonOlder "3.8";
-
   src = fetchFromGitHub {
-    owner = "rtcq";
+    owner = "moehmeni";
     repo = "syncedlyrics";
     tag = "v${version}";
     hash = "sha256-rKYze8Z7F6cEkpex6UCFUW9+mf2UWT+T86C5COhYQHY=";
@@ -40,12 +37,12 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "syncedlyrics" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module to get LRC format (synchronized) lyrics";
-    homepage = "https://github.com/rtcq/syncedlyrics";
-    changelog = "https://github.com/rtcq/syncedlyrics/releases/tag/v${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    homepage = "https://github.com/moehmeni/syncedlyrics";
+    changelog = "https://github.com/moehmeni/syncedlyrics/releases/tag/v${version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
     mainProgram = "syncedlyrics";
   };
 }

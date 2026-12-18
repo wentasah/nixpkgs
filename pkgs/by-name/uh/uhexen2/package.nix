@@ -3,13 +3,15 @@
   fetchgit,
   SDL,
   stdenv,
+  alsa-lib,
+  libGL,
   libogg,
   libvorbis,
   libmad,
   xdelta,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation {
   pname = "uhexen2";
   version = "1.5.9";
 
@@ -19,27 +21,58 @@ stdenv.mkDerivation rec {
     rev = "4ef664bc41e3998b0d2a55ff1166dadf34c936be";
   };
 
+  nativeBuildInputs = [
+    SDL # for sdl-config
+  ];
+
   buildInputs = [
     SDL
+    libGL
     libogg
     libvorbis
     libmad
     xdelta
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    alsa-lib
   ];
 
-  preBuild = ''
-    makeFiles=(
-        "engine/hexen2 glh2"
-        "engine/hexen2 clean"
-        "engine/hexen2 h2"
-        "engine/hexen2/server"
-        "engine/hexenworld/client glhw"
-        "engine/hexenworld/client clean"
-        "engine/hexenworld/client hw"
-        "engine/hexenworld/server"
-        "h2patch"
+  strictDeps = true;
+
+  makeFiles = [
+    "engine/hexen2 glh2"
+    "engine/hexen2 clean"
+    "engine/hexen2 h2"
+    "engine/hexen2/server"
+    "engine/hexenworld/client glhw"
+    "engine/hexenworld/client clean"
+    "engine/hexenworld/client hw"
+    "engine/hexenworld/server"
+    "h2patch"
+  ];
+
+  # The darwin build uses prebuilt libraries from oslibs/macosx; use nixpkgs' instead
+  postPatch = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    rm -r oslibs/macosx
+
+    # error: format string is not a string literal
+    substituteInPlace engine/h2shared/sys_osx.m \
+      --replace-fail '@"Hexen II Error", msg, @"OK", nil, nil' '@"Hexen II Error", @"%@", @"OK", nil, nil, msg'
+  '';
+
+  preBuild = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    makeFlags+=(
+      "SDL_CFLAGS=$(sdl-config --cflags)"
+      "SDL_LIBS=$(sdl-config --libs)"
+      CODEC_INC=
+      CODEC_LINK=
+      USE_CODEC_FLAC=no
+      USE_CODEC_OPUS=no
+      USE_CODEC_MIKMOD=no
     )
   '';
+
+  env.NIX_CFLAGS_COMPILE = "-std=gnu17";
 
   buildPhase = ''
     runHook preBuild
@@ -47,11 +80,11 @@ stdenv.mkDerivation rec {
           local flagsArray=(
             -j$NIX_BUILD_CORES
             SHELL=$SHELL
-            $makeFlags "''${makeFlagsArray[@]}"
-            $buildFlags "''${buildFlagsArray[@]}"
+            "''${makeFlags[@]}"
+            "''${buildFlags[@]}"
           )
-          echoCmd 'build flags' ""''${flagsArray[@]}""
-          make  -C $makefile ""''${flagsArray[@]}""
+          echoCmd 'build flags' "''${flagsArray[@]}"
+          make -C $makefile "''${flagsArray[@]}"
           unset flagsArray
     done
     runHook postBuild
@@ -65,8 +98,9 @@ stdenv.mkDerivation rec {
     runHook postInstall
   '';
 
-  meta = with lib; {
-    broken = stdenv.hostPlatform.isDarwin;
+  __structuredAttrs = true;
+
+  meta = {
     description = "Cross-platform port of Hexen II game";
     longDescription = ''
       Hammer of Thyrion (uHexen2) is a cross-platform port of Raven Software's Hexen II source.
@@ -75,8 +109,11 @@ stdenv.mkDerivation rec {
       support for many operating systems and architectures, and documentation among many others.
     '';
     homepage = "https://uhexen2.sourceforge.net/";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [ xdhampus ];
-    platforms = platforms.all;
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [
+      iedame
+      xdhampus
+    ];
+    platforms = lib.platforms.all;
   };
 }

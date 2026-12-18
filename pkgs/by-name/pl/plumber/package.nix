@@ -2,39 +2,37 @@
   lib,
   buildGoModule,
   fetchFromGitHub,
+  writableTmpDirAsHomeHook,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "plumber";
   version = "2.9.0";
 
   src = fetchFromGitHub {
     owner = "streamdal";
-    repo = pname;
-    rev = "v${version}";
+    repo = "plumber";
+    rev = "v${finalAttrs.version}";
     hash = "sha256-0pyeCTkmS7gG51Xm4Gc62p+I5DRUA2F9tPHaZjO+/WE=";
   };
 
   vendorHash = null;
 
-  # connection tests create a config file in user home directory
-  preCheck = ''
-    export HOME="$(mktemp -d)"
-  '';
+  nativeCheckInputs = [ writableTmpDirAsHomeHook ];
 
   subPackages = [ "." ];
 
   ldflags = [
     "-s"
     "-w"
-    "-X github.com/streamdal/plumber/options.VERSION=${version}"
+    "-X github.com/streamdal/plumber/options.VERSION=${finalAttrs.version}"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "CLI devtool for interacting with data in message systems like Kafka, RabbitMQ, GCP PubSub and more";
     mainProgram = "plumber";
     homepage = "https://github.com/streamdal/plumber";
-    license = licenses.mit;
-    maintainers = with maintainers; [ svrana ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ svrana ];
   };
-}
+})

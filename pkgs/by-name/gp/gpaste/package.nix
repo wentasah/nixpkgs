@@ -2,41 +2,45 @@
   stdenv,
   lib,
   fetchurl,
-  gjs,
+  at-spi2-core,
+  gcr_4,
   glib,
   gobject-introspection,
-  gtk3,
+  graphene,
+  gsettings-desktop-schemas,
   gtk4,
-  gcr_4,
+  lcms2,
+  libGL,
   libadwaita,
+  libpwquality,
+  libsecret,
+  libsodium,
+  libx11,
+  libxfixes,
+  libxkbcommon,
+  libxi,
   meson,
+  mutter,
   ninja,
   pango,
+  pixman,
   pkg-config,
+  sqlite,
   vala,
+  wayland,
   desktop-file-utils,
+  directoryListingUpdater,
   wrapGAppsHook3,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
-  version = "45.2";
   pname = "gpaste";
+  version = "51.3";
 
   src = fetchurl {
     url = "https://www.imagination-land.org/files/gpaste/GPaste-${finalAttrs.version}.tar.xz";
-    hash = "sha256-2WC0FGPQisY3YH4EgJcR/Re69fJznUD1KlCGljivyEE=";
+    hash = "sha256-rHtmsbojSPCfgwPhA+5VvSa9nf9y7YJWTEXd+eGJI+U=";
   };
-
-  patches = [
-    ./fix-paths.patch
-  ];
-
-  # TODO: switch to substituteAll with placeholder
-  # https://github.com/NixOS/nix/issues/1846
-  postPatch = ''
-    substituteInPlace src/libgpaste/gpaste/gpaste-settings.c \
-      --subst-var-by gschemasCompiled ${glib.makeSchemaPath (placeholder "out") "${finalAttrs.pname}-${finalAttrs.version}"}
-  '';
 
   nativeBuildInputs = [
     gobject-introspection
@@ -49,19 +53,45 @@ stdenv.mkDerivation (finalAttrs: {
   ];
 
   buildInputs = [
-    gjs
-    glib
-    gtk3
-    gtk4
     gcr_4
+    glib
+    gtk4
     libadwaita
     pango
+
+    # Dependencies of the optional features enabled in mesonFlags below:
+    # history encryption, the SQLite storage backend, remembering the passphrase
+    # in the keyring and the password strength rating.
+    libpwquality
+    libsecret
+    libsodium
+    sqlite
+
+    # The GNOME Shell extension also builds the opt-in in-shell daemon, which
+    # links libmutter; these satisfy libmutter's pkg-config cflags.
+    at-spi2-core # atk
+    graphene
+    gsettings-desktop-schemas
+    lcms2 # required by mutter-clutter
+    libGL # for gl, egl and glesv2
+    libx11
+    libxfixes
+    libxkbcommon
+    libxi
+    mutter
+    pixman
+    wayland # wayland-server
   ];
 
   mesonFlags = [
-    "-Dcontrol-center-keybindings-dir=${placeholder "out"}/share/gnome-control-center/keybindings"
-    "-Ddbus-services-dir=${placeholder "out"}/share/dbus-1/services"
-    "-Dsystemd-user-unit-dir=${placeholder "out"}/etc/systemd/user"
+    (lib.mesonEnable "encryption" true)
+    (lib.mesonEnable "sqlite" true)
+    (lib.mesonEnable "libsecret" true)
+    (lib.mesonEnable "pwquality" true)
+    (lib.mesonOption "control-center-keybindings-dir" "${placeholder "out"}/share/gnome-control-center/keybindings")
+    (lib.mesonOption "dbus-services-dir" "${placeholder "out"}/share/dbus-1/services")
+    (lib.mesonOption "dbus-interfaces-dir" "${placeholder "out"}/share/dbus-1/interfaces")
+    (lib.mesonOption "systemd-user-unit-dir" "${placeholder "out"}/etc/systemd/user")
   ];
 
   postInstall = ''
@@ -78,13 +108,16 @@ stdenv.mkDerivation (finalAttrs: {
       --subst-var-by typelibDir "${placeholder "out"}/lib/girepository-1.0"
   '';
 
-  meta = with lib; {
+  passthru.updateScript = directoryListingUpdater { pname = "GPaste"; };
+
+  meta = {
     homepage = "https://github.com/Keruspe/GPaste";
     changelog = "https://github.com/Keruspe/GPaste/blob/v${finalAttrs.version}/NEWS";
     description = "Clipboard management system with GNOME integration";
     mainProgram = "gpaste-client";
-    license = licenses.bsd2;
-    platforms = platforms.linux;
-    maintainers = teams.gnome.members;
+    license = lib.licenses.bsd2;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.gnome ];
+    maintainers = with lib.maintainers; [ fabiob ];
   };
 })

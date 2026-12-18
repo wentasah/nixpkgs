@@ -1,20 +1,20 @@
 {
   lib,
   stdenv,
-  fetchFromGitHub,
+  fetchFromCodeberg,
   libbsd,
   pkg-config,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "signify";
-  version = "32";
+  version = "33";
 
-  src = fetchFromGitHub {
+  src = fetchFromCodeberg {
     owner = "aperezdc";
     repo = "signify";
-    rev = "v${version}";
-    sha256 = "sha256-y2A+Szt451CmaWOc2Y2vBSwSgziJsSnTjNClbdyxG2U=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-cBeCnhLwhRnIVa/naNl5AysSg5RncnOtQpmTHNicHAo=";
   };
 
   doCheck = true;
@@ -28,16 +28,17 @@ stdenv.mkDerivation rec {
 
   installFlags = [ "PREFIX=$(out)" ];
 
-  meta = with lib; {
+  meta = {
     description = "OpenBSD signing tool";
     mainProgram = "signify";
     longDescription = ''
       OpenBSDs signing tool, which uses the Ed25519 public key signature system
       for fast signing and verification of messages using small public keys.
     '';
-    homepage = "https://www.tedunangst.com/flak/post/signify";
-    license = licenses.isc;
-    maintainers = [ maintainers.rlupton20 ];
-    platforms = platforms.linux;
+    homepage = "https://codeberg.org/aperezdc/signify";
+    changelog = "https://codeberg.org/aperezdc/signify/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.isc;
+    maintainers = [ lib.maintainers.rlupton20 ];
+    platforms = lib.platforms.linux;
   };
-}
+})

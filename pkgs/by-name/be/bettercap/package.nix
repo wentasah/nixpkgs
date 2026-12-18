@@ -1,7 +1,7 @@
 {
   lib,
   stdenv,
-  buildGo122Module,
+  buildGoModule,
   fetchFromGitHub,
   pkg-config,
   libpcap,
@@ -10,33 +10,32 @@
   libusb1,
 }:
 
-buildGo122Module rec {
+buildGoModule (finalAttrs: {
   pname = "bettercap";
-  version = "2.32.0";
+  version = "2.42.0";
 
   src = fetchFromGitHub {
-    owner = pname;
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-OND8WPqU/95rKykqMAPWmDsJ+AjsjGjrncZ2/m3mpt0=";
+    owner = "bettercap";
+    repo = "bettercap";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-oNPa+QThiQ5vJwUa9pCQUYS/uYAwRzEmIgtfOTWToPs=";
   };
 
-  vendorHash = "sha256-QKv8F9QLRi+1Bqj9KywJsTErjs7o6gFM4tJLA8y52MY=";
-
-  doCheck = false;
+  vendorHash = "sha256-LVl105ItFXVLXdGLGtO3LaYl9mrMbIHd515Huv7gGHs=";
 
   nativeBuildInputs = [ pkg-config ];
-  buildInputs =
-    [
-      libpcap
-      libusb1
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      libnfnetlink
-      libnetfilter_queue
-    ];
+  buildInputs = [
+    libpcap
+    libusb1
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    libnfnetlink
+    libnetfilter_queue
+  ];
 
-  meta = with lib; {
+  __darwinAllowLocalNetworking = true;
+
+  meta = {
     description = "Man in the middle tool";
     longDescription = ''
       BetterCAP is a powerful, flexible and portable tool created to perform various
@@ -44,8 +43,7 @@ buildGo122Module rec {
       in realtime, sniff for credentials and much more.
     '';
     homepage = "https://www.bettercap.org/";
-    license = with licenses; [ gpl3Only ];
-    maintainers = with maintainers; [ y0no ];
+    license = lib.licenses.gpl3Only;
     mainProgram = "bettercap";
   };
-}
+})

@@ -4,25 +4,30 @@
   wrapGAppsHook3,
   gdk-pixbuf,
   librsvg,
-  xorg,
+  lndir,
   shared-mime-info,
+  xapp-symbolic-icons,
 }:
 
 timeshift-unwrapped: runtimeDeps:
 stdenvNoCC.mkDerivation {
-  inherit (timeshift-unwrapped) pname version;
+  inherit (timeshift-unwrapped) pname version outputs;
 
   dontUnpack = true;
 
   nativeBuildInputs = [
     wrapGAppsHook3
-    xorg.lndir
+    lndir
   ];
 
   installPhase = ''
     runHook preInstall
-    mkdir -p "$out"
-    lndir "${timeshift-unwrapped}" "$out"
+  ''
+  + lib.concatMapStrings (outputName: ''
+    mkdir -p "''$${outputName}"
+    lndir -silent "${timeshift-unwrapped.${outputName}}" "''$${outputName}"
+  '') timeshift-unwrapped.outputs
+  + ''
     runHook postInstall
   '';
 
@@ -30,7 +35,7 @@ stdenvNoCC.mkDerivation {
 
   preFixup = ''
     makeWrapperArgs=(
-      --prefix PATH : "${lib.makeBinPath runtimeDeps}"
+      ${lib.optionalString (runtimeDeps != [ ]) "--prefix PATH : ${lib.makeBinPath runtimeDeps}"}
     )
     gappsWrapperArgs+=(
       # Thumbnailers
@@ -39,12 +44,18 @@ stdenvNoCC.mkDerivation {
           gdk-pixbuf
           librsvg
           shared-mime-info
+          xapp-symbolic-icons
         ]
       }"
       "''${makeWrapperArgs[@]}"
     )
     wrapProgram "$out/bin/timeshift" "''${makeWrapperArgs[@]}"
     wrapProgram "$out/bin/timeshift-gtk" "''${gappsWrapperArgs[@]}"
+    # Substitute app_command to look for the `timeshift-gtk` in $out.
+    unlink "$out/bin/timeshift-launcher"
+    substitute ${lib.getExe' timeshift-unwrapped "timeshift-launcher"} "$out/bin/timeshift-launcher" \
+      --replace-fail "app_command=${lib.getExe' timeshift-unwrapped "timeshift-gtk"}" "app_command=$out/bin/timeshift-gtk"
+    chmod +x "$out/bin/timeshift-launcher"
   '';
 
   inherit (timeshift-unwrapped) meta;

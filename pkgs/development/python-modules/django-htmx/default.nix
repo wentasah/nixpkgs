@@ -1,32 +1,31 @@
 {
   lib,
-  buildPythonPackage,
-  fetchFromGitHub,
-  setuptools,
   asgiref,
+  buildPythonPackage,
   django,
-  pytestCheckHook,
+  fetchFromGitHub,
   pytest-django,
+  pytestCheckHook,
+  setuptools,
 }:
 
 buildPythonPackage rec {
   pname = "django-htmx";
-  version = "1.19.0";
+  version = "1.28.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "adamchainz";
     repo = "django-htmx";
-    rev = version;
-    hash = "sha256-nSutErUkFafKjBswhC+Lrn39MgCbCrzttAx1a+qt1so=";
+    tag = version;
+    hash = "sha256-24TVOaV0VKFq506XSJ9q86sYifKOjNHeAjSskyhcst0=";
   };
 
   build-system = [ setuptools ];
 
-  dependencies = [
-    asgiref
-    django
-  ];
+  buildInputs = [ django ];
+
+  dependencies = [ asgiref ];
 
   nativeCheckInputs = [
     pytestCheckHook
@@ -38,6 +37,7 @@ buildPythonPackage rec {
   meta = {
     description = "Extensions for using Django with htmx";
     homepage = "https://github.com/adamchainz/django-htmx";
+    changelog = "https://github.com/adamchainz/django-htmx/blob/${src.tag}/docs/changelog.rst";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ minijackson ];
   };

@@ -1,5 +1,6 @@
 {
   lib,
+  stdenv,
   buildGoModule,
   fetchFromGitHub,
   installShellFiles,
@@ -7,28 +8,28 @@
   helm-ls,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "helm-ls";
-  version = "0.1.0";
+  version = "0.5.5";
 
   src = fetchFromGitHub {
     owner = "mrjosh";
     repo = "helm-ls";
-    rev = "v${version}";
-    hash = "sha256-EuZbbeRssacrctIbxBbd2GOh8zgFi2OBRregfC88se0=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-XHXar1xLKqeYJ5rGBENmydLu58qkH7GXOvrUujn6TMo=";
   };
 
-  vendorHash = "sha256-AWKCE2BZGVYcr6Pe8URQo11Xnr3sfgWWkm9v7vvILOo=";
+  vendorHash = "sha256-wLHnY/vX4ARd3Tx03f/GNCnILrmMNOEUK8o4GItfTJM=";
 
   nativeBuildInputs = [ installShellFiles ];
 
   ldflags = [
     "-s"
     "-w"
-    "-X main.Version=${version}"
+    "-X main.Version=${finalAttrs.version}"
   ];
 
-  postInstall = ''
+  postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
     mv $out/bin/helm-ls $out/bin/helm_ls
     installShellCompletion --cmd helm_ls \
       --bash <($out/bin/helm_ls completion bash) \
@@ -41,12 +42,12 @@ buildGoModule rec {
     command = "helm_ls version";
   };
 
-  meta = with lib; {
+  meta = {
     description = "Language server for Helm";
-    changelog = "https://github.com/mrjosh/helm-ls/releases/tag/v${version}";
+    changelog = "https://github.com/mrjosh/helm-ls/releases/tag/v${finalAttrs.version}";
     homepage = "https://github.com/mrjosh/helm-ls";
-    license = licenses.mit;
-    maintainers = with maintainers; [ stehessel ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ stehessel ];
     mainProgram = "helm_ls";
   };
-}
+})

@@ -13,7 +13,8 @@ let
     tesseract = lib.getExe pkgs.tesseract;
     # it defaults to config/devices.json, but "config" dir doesn't exist by default and scanservjs doesn't create it
     devicesPath = "devices.json";
-  } // cfg.settings;
+  }
+  // cfg.settings;
   settingsFormat = pkgs.formats.json { };
 
   leafs =
@@ -28,15 +29,13 @@ let
     /* eslint-disable no-unused-vars */
     module.exports = {
       afterConfig(config) {
-        ${
-          builtins.concatStringsSep "" (
-            leafs (
-              lib.mapAttrsRecursive (path: val: ''
-                ${builtins.concatStringsSep "." path} = ${builtins.toJSON val};
-              '') { config = settings; }
-            )
+        ${builtins.concatStringsSep "" (
+          leafs (
+            lib.mapAttrsRecursive (path: val: ''
+              ${builtins.concatStringsSep "." path} = ${builtins.toJSON val};
+            '') { config = settings; }
           )
-        }
+        )}
         ${cfg.extraConfig}
       },
 
@@ -126,6 +125,12 @@ in
     };
     users.groups.scanservjs = { };
 
+    systemd.tmpfiles.rules = [
+      "d ${cfg.stateDir}/data 0755 scanservjs scanservjs - -"
+      "d ${cfg.stateDir}/data/preview 0755 scanservjs scanservjs - -"
+      "L+ ${cfg.stateDir}/data/preview/default.jpg - - - - ${package}/lib/data/preview/default.jpg"
+    ];
+
     systemd.services.scanservjs = {
       description = "scanservjs";
       after = [ "network.target" ];
@@ -138,11 +143,7 @@ in
         imagemagick
         tesseract
       ];
-      environment = {
-        NIX_SCANSERVJS_CONFIG_PATH = configFile;
-        SANE_CONFIG_DIR = "/etc/sane-config";
-        LD_LIBRARY_PATH = "/etc/sane-libs";
-      };
+      environment.NIX_SCANSERVJS_CONFIG_PATH = configFile;
       serviceConfig = {
         ExecStart = lib.getExe package;
         Restart = "always";

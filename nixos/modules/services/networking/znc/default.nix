@@ -1,4 +1,9 @@
-{ config, lib, pkgs, ...}:
+{
+  config,
+  lib,
+  pkgs,
+  ...
+}:
 
 with lib;
 
@@ -13,24 +18,32 @@ let
     paths = cfg.modulePackages;
   };
 
-  listenerPorts = concatMap (l: optional (l ? Port) l.Port)
-    (attrValues (cfg.config.Listener or {}));
+  listenerPorts = concatMap (l: optional (l ? Port) l.Port) (attrValues (cfg.config.Listener or { }));
 
   # Converts the config option to a string
-  semanticString = let
+  semanticString =
+    let
 
-      sortedAttrs = set: sort (l: r:
-        if l == "extraConfig" then false # Always put extraConfig last
-        else if isAttrs set.${l} == isAttrs set.${r} then l < r
-        else isAttrs set.${r} # Attrsets should be last, makes for a nice config
-        # This last case occurs when any side (but not both) is an attrset
-        # The order of these is correct when the attrset is on the right
-        # which we're just returning
-      ) (attrNames set);
+      sortedAttrs =
+        set:
+        sort (
+          l: r:
+          if l == "extraConfig" then
+            false # Always put extraConfig last
+          else if isAttrs set.${l} == isAttrs set.${r} then
+            l < r
+          else
+            isAttrs set.${r} # Attrsets should be last, makes for a nice config
+          # This last case occurs when any side (but not both) is an attrset
+          # The order of these is correct when the attrset is on the right
+          # which we're just returning
+        ) (attrNames set);
 
       # Specifies an attrset that encodes the value according to its type
-      encode = name: value: {
-          null = [];
+      encode =
+        name: value:
+        {
+          null = [ ];
           bool = [ "${name} = ${boolToString value}" ];
           int = [ "${name} = ${toString value}" ];
 
@@ -47,35 +60,58 @@ let
           #     Baz=baz
           #     Qux=qux
           #   </Foo>
-          set = concatMap (subname: optionals (value.${subname} != null) ([
-              "<${name} ${subname}>"
-            ] ++ map (line: "\t${line}") (toLines value.${subname}) ++ [
-              "</${name}>"
-            ])) (filter (v: v != null) (attrNames value));
+          set = concatMap (
+            subname:
+            optionals (value.${subname} != null) (
+              [
+                "<${name} ${subname}>"
+              ]
+              ++ map (line: "\t${line}") (toLines value.${subname})
+              ++ [
+                "</${name}>"
+              ]
+            )
+          ) (filter (v: v != null) (attrNames value));
 
-        }.${builtins.typeOf value};
+        }
+        .${builtins.typeOf value};
 
       # One level "above" encode, acts upon a set and uses encode on each name,value pair
       toLines = set: concatMap (name: encode name set.${name}) (sortedAttrs set);
 
     in
-      concatStringsSep "\n" (toLines cfg.config);
+    concatStringsSep "\n" (toLines cfg.config);
 
   semanticTypes = with types; rec {
-    zncAtom = nullOr (oneOf [ int bool str ]);
+    zncAtom = nullOr (oneOf [
+      int
+      bool
+      str
+    ]);
     zncAttr = attrsOf (nullOr zncConf);
-    zncAll = oneOf [ zncAtom (listOf zncAtom) zncAttr ];
-    zncConf = attrsOf (zncAll // {
-      # Since this is a recursive type and the description by default contains
-      # the description of its subtypes, infinite recursion would occur without
-      # explicitly breaking this cycle
-      description = "znc values (null, atoms (str, int, bool), list of atoms, or attrsets of znc values)";
-    });
+    zncAll = oneOf [
+      zncAtom
+      (listOf zncAtom)
+      zncAttr
+    ];
+    zncConf = attrsOf (
+      zncAll
+      // {
+        # Since this is a recursive type and the description by default contains
+        # the description of its subtypes, infinite recursion would occur without
+        # explicitly breaking this cycle
+        description = "znc values (null, atoms (str, int, bool), list of atoms, or attrsets of znc values)";
+      }
+    );
   };
 
 in
 
 {
+  meta.maintainers = with maintainers; [
+    infinisil
+    sorki
+  ];
 
   imports = [ ./options.nix ];
 
@@ -124,7 +160,7 @@ in
 
       config = mkOption {
         type = semanticTypes.zncConf;
-        default = {};
+        default = { };
         example = literalExpression ''
           {
             LoadModule = [ "webadmin" "adminlog" ];
@@ -141,6 +177,8 @@ in
                   "##linux" = { Disabled = true; };
                 };
               };
+              # generate password with
+              # nix-shell -p znc --run "znc --makepass"
               Pass.password = {
                 Method = "sha256";
                 Hash = "e2ce303c7ea75c571d80d8540a8699b46535be6a085be3414947d638e48d9e93";
@@ -224,7 +262,6 @@ in
     };
   };
 
-
   ###### Implementation
 
   config = mkIf cfg.enable {
@@ -249,7 +286,12 @@ in
         User = cfg.user;
         Group = cfg.group;
         Restart = "always";
-        ExecStart = "${pkgs.znc}/bin/znc --foreground --datadir ${cfg.dataDir} ${escapeShellArgs cfg.extraFlags}";
+        ExecStart = ''
+          ${lib.getExe' pkgs.znc "znc"} \
+            --foreground \
+            --datadir ${cfg.dataDir} \
+            ${escapeShellArgs cfg.extraFlags}
+        '';
         ExecReload = "${pkgs.coreutils}/bin/kill -HUP $MAINPID";
         ExecStop = "${pkgs.coreutils}/bin/kill -INT $MAINPID";
         # Hardening
@@ -273,12 +315,19 @@ in
         ProtectSystem = "strict";
         ReadWritePaths = [ cfg.dataDir ];
         RemoveIPC = true;
-        RestrictAddressFamilies = [ "AF_INET" "AF_INET6" ];
+        RestrictAddressFamilies = [
+          "AF_INET"
+          "AF_INET6"
+        ];
         RestrictNamespaces = true;
         RestrictRealtime = true;
         RestrictSUIDSGID = true;
         SystemCallArchitectures = "native";
-        SystemCallFilter = [ "@system-service" "~@privileged" "~@resources" ];
+        SystemCallFilter = [
+          "@system-service"
+          "~@privileged"
+          "~@resources"
+        ];
         UMask = "0027";
       };
       preStart = ''
@@ -309,20 +358,20 @@ in
     };
 
     users.users = optionalAttrs (cfg.user == defaultUser) {
-      ${defaultUser} =
-        { description = "ZNC server daemon owner";
-          group = defaultUser;
-          uid = config.ids.uids.znc;
-          home = cfg.dataDir;
-          createHome = true;
-        };
+      ${defaultUser} = {
+        description = "ZNC server daemon owner";
+        group = defaultUser;
+        uid = config.ids.uids.znc;
+        home = cfg.dataDir;
+        createHome = true;
       };
+    };
 
     users.groups = optionalAttrs (cfg.user == defaultUser) {
-      ${defaultUser} =
-        { gid = config.ids.gids.znc;
-          members = [ defaultUser ];
-        };
+      ${defaultUser} = {
+        gid = config.ids.gids.znc;
+        members = [ defaultUser ];
+      };
     };
 
   };

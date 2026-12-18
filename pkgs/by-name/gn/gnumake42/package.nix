@@ -9,12 +9,12 @@
 
 assert guileSupport -> (pkg-config != null && guile != null);
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "gnumake";
   version = "4.2.1";
 
   src = fetchurl {
-    url = "mirror://gnu/make/make-${version}.tar.bz2";
+    url = "mirror://gnu/make/make-${finalAttrs.version}.tar.bz2";
     sha256 = "12f5zzyq2w56g95nni65hc0g5p7154033y2f3qmjvd016szn5qnn";
   };
 
@@ -33,17 +33,7 @@ stdenv.mkDerivation rec {
   nativeBuildInputs = lib.optionals guileSupport [ pkg-config ];
   buildInputs = lib.optionals guileSupport [ guile ];
 
-  configureFlags =
-    lib.optional guileSupport "--with-guile"
-
-    # Make uses this test to decide whether it should keep track of
-    # subseconds. Apple made this possible with APFS and macOS 10.13.
-    # However, we still support macOS 10.11 and 10.12. Binaries built
-    # in Nixpkgs will be unable to use futimens to set mtime less than
-    # a second. So, tell Make to ignore nanoseconds in mtime here by
-    # overriding the autoconf test for the struct.
-    # See https://github.com/NixOS/nixpkgs/issues/51221 for discussion.
-    ++ lib.optional stdenv.hostPlatform.isDarwin "ac_cv_struct_st_mtim_nsec=no";
+  configureFlags = lib.optional guileSupport "--with-guile";
 
   outputs = [
     "out"
@@ -51,7 +41,7 @@ stdenv.mkDerivation rec {
     "info"
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Tool to control the generation of non-source files from sources";
     longDescription = ''
       Make is a tool which controls the generation of executables and
@@ -65,9 +55,9 @@ stdenv.mkDerivation rec {
     '';
     homepage = "https://www.gnu.org/software/make/";
 
-    license = licenses.gpl3Plus;
+    license = lib.licenses.gpl3Plus;
     maintainers = [ ];
     mainProgram = "make";
-    platforms = platforms.all;
+    platforms = lib.platforms.all;
   };
-}
+})

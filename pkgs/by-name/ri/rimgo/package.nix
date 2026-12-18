@@ -1,24 +1,24 @@
 {
   lib,
-  fetchFromGitea,
+  fetchFromCodeberg,
   buildGoModule,
-  tailwindcss,
+  tailwindcss_4,
+  nix-update-script,
 }:
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "rimgo";
-  version = "1.2.6";
+  version = "2.1.0";
 
-  src = fetchFromGitea {
-    domain = "codeberg.org";
+  src = fetchFromCodeberg {
     owner = "rimgo";
     repo = "rimgo";
-    rev = "v${version}";
-    hash = "sha256-PBzbCiRIDrtKH3j6jxmylPpwafR5qgRYDHgYP1m/+Ok=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-0c8UpYQ4Of2OuWAJHcO3d5ve/h9gdFlM0H2JQ14GAOk=";
   };
 
-  vendorHash = "sha256-nk1Pl9K62RjmBUgTlbp3u6cCoiEwpUHavfT3Oy0iyGU=";
+  vendorHash = "sha256-vxUImemG6rvcjoS/YResGhj45L3UoQ0b9+QBWQ2xc3k=";
 
-  nativeBuildInputs = [ tailwindcss ];
+  nativeBuildInputs = [ tailwindcss_4 ];
 
   preBuild = ''
     tailwindcss -i static/tailwind.css -o static/app.css -m
@@ -27,14 +27,16 @@ buildGoModule rec {
   ldflags = [
     "-s"
     "-w"
-    "-X codeberg.org/rimgo/rimgo/pages.VersionInfo=${version}"
+    "-X codeberg.org/rimgo/rimgo/pages.VersionInfo=${finalAttrs.version}"
   ];
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Alternative frontend for Imgur";
     homepage = "https://codeberg.org/rimgo/rimgo";
-    license = licenses.agpl3Only;
+    license = lib.licenses.agpl3Only;
     mainProgram = "rimgo";
-    maintainers = with maintainers; [ quantenzitrone ];
+    maintainers = with lib.maintainers; [ quantenzitrone ];
   };
-}
+})

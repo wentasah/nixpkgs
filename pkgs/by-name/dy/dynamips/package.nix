@@ -6,20 +6,28 @@
   libelf,
   libpcap,
   nix-update-script,
+  pkg-config,
+  versionCheckHook,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "dynamips";
-  version = "0.2.23";
+  version = "0.2.26";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "GNS3";
     repo = "dynamips";
-    tag = "v${version}";
-    hash = "sha256-+h+WsZ/QrDd+dNrR6CJb2uMG+vbUvK8GTxFJZOxknL0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-qLoHfliO6ejCM1icdIpN9md9VV5B3ndrMWdNybDH5D4=";
   };
 
-  nativeBuildInputs = [ cmake ];
+  nativeBuildInputs = [
+    cmake
+    pkg-config
+  ];
 
   buildInputs = [
     libelf
@@ -30,24 +38,26 @@ stdenv.mkDerivation rec {
     (lib.cmakeFeature "DYNAMIPS_CODE" "stable")
   ];
 
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
+
   passthru = {
     updateScript = nix-update-script { };
   };
 
-  meta = with lib; {
+  meta = {
     description = "Cisco router emulator";
     longDescription = ''
       Dynamips is an emulator computer program that was written to emulate Cisco
       routers.
     '';
     homepage = "https://github.com/GNS3/dynamips";
-    changelog = "https://github.com/GNS3/dynamips/releases/tag/v${version}";
-    license = licenses.gpl2Plus;
+    changelog = "https://github.com/GNS3/dynamips/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.gpl2Plus;
     mainProgram = "dynamips";
-    maintainers = with maintainers; [
-      primeos
+    maintainers = with lib.maintainers; [
       anthonyroussel
     ];
-    platforms = platforms.linux ++ platforms.darwin;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
-}
+})

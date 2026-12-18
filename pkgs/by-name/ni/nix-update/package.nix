@@ -6,57 +6,60 @@
   nix-prefetch-git,
   nixpkgs-review,
   python3Packages,
+  nix-update,
+  yarn-berry,
 }:
 
-let
-  self = python3Packages.buildPythonApplication {
-    pname = "nix-update";
-    version = "1.9.0";
-    pyproject = true;
+python3Packages.buildPythonApplication (finalAttrs: {
+  pname = "nix-update";
+  version = "1.17.1";
+  pyproject = true;
 
-    src = fetchFromGitHub {
-      owner = "Mic92";
-      repo = "nix-update";
-      tag = self.version;
-      hash = "sha256-I9p2CLvzu9DMUCQynQAYski6kwo/NZHdIxCXLpgzOac=";
-    };
-
-    build-system = [ python3Packages.setuptools ];
-
-    makeWrapperArgs = [
-      "--prefix"
-      "PATH"
-      ":"
-      (lib.makeBinPath [
-        nix
-        nix-prefetch-git
-        nixpkgs-review
-      ])
-    ];
-
-    checkPhase = ''
-      runHook preCheck
-
-      $out/bin/nix-update --help >/dev/null
-
-      runHook postCheck
-    '';
-
-    passthru = {
-      nix-update-script = callPackage ./nix-update-script.nix { nix-update = self; };
-    };
-
-    meta = {
-      description = "Swiss-knife for updating nix packages";
-      homepage = "https://github.com/Mic92/nix-update/";
-      changelog = "https://github.com/Mic92/nix-update/releases/tag/${self.version}";
-      license = lib.licenses.mit;
-      maintainers = with lib.maintainers; [
-        figsoda
-        mic92
-      ];
-      mainProgram = "nix-update";
-    };
+  src = fetchFromGitHub {
+    owner = "Mic92";
+    repo = "nix-update";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-jl+wgLr2KdxZ5bkRR41SfYQTHIqOd9AkihZpa+5FEbM=";
   };
-in
-self
+
+  build-system = [ python3Packages.hatchling ];
+
+  dependencies = [ python3Packages.ast-grep-py ];
+
+  makeWrapperArgs = [
+    "--prefix"
+    "PATH"
+    ":"
+    (lib.makeBinPath [
+      nix
+      nix-prefetch-git
+      nixpkgs-review
+      yarn-berry.yarn-berry-fetcher
+    ])
+  ];
+
+  checkPhase = ''
+    runHook preCheck
+
+    $out/bin/nix-update --help >/dev/null
+
+    runHook postCheck
+  '';
+
+  passthru = {
+    nix-update-script = callPackage ./nix-update-script.nix { inherit nix-update; };
+  };
+
+  meta = {
+    description = "Swiss-knife for updating nix packages";
+    homepage = "https://github.com/Mic92/nix-update/";
+    changelog = "https://github.com/Mic92/nix-update/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
+      figsoda
+      mdaniels5757
+      mic92
+    ];
+    mainProgram = "nix-update";
+  };
+})

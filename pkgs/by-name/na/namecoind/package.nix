@@ -2,63 +2,79 @@
   lib,
   stdenv,
   fetchFromGitHub,
-  fetchpatch2,
-  openssl,
+  python3,
   boost,
   libevent,
-  autoreconfHook,
   db4,
   miniupnpc,
-  eject,
+  sqlite,
   pkg-config,
+  cmake,
+  ninja,
+  util-linux,
   hexdump,
+  zeromq,
+  zlib,
+  darwin,
+  withWallet ? true,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "namecoind";
-  version = "25.0";
+  version = "32.1";
 
   src = fetchFromGitHub {
     owner = "namecoin";
     repo = "namecoin-core";
-    rev = "nc${version}";
-    sha256 = "sha256-2KMK5Vb8osuaKbzI1aaPSYg+te+v9CEcGUkrVI6Fk54=";
+    tag = "nc${finalAttrs.version}";
+    fetchSubmodules = true;
+    hash = "sha256-ty0TTWhzYGfsRk+DAB4+3GsHjvCblzqrW/6pc+8cnls=";
   };
 
-  patches = [
-    # upnp: add compatibility for miniupnpc 2.2.8
-    (fetchpatch2 {
-      url = "https://github.com/namecoin/namecoin-core/commit/8acdf66540834b9f9cf28f16d389e8b6a48516d5.patch?full_index=1";
-      hash = "sha256-oDvHUvwAEp0LJCf6QBESn38Bu359TcPpLhvuLX3sm6M=";
-    })
-  ];
-
   nativeBuildInputs = [
-    autoreconfHook
     pkg-config
-    hexdump
+    cmake
+    ninja
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [ util-linux ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [ hexdump ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    darwin.autoSignDarwinBinariesHook
   ];
 
   buildInputs = [
-    openssl
     boost
     libevent
-    db4
     miniupnpc
-    eject
-  ];
+    zeromq
+    zlib
+  ]
+  ++ lib.optionals withWallet [ sqlite ]
+  ++ lib.optionals (withWallet && !stdenv.hostPlatform.isDarwin) [ db4 ];
 
   enableParallelBuilding = true;
 
-  configureFlags = [
-    "--with-boost-libdir=${boost.out}/lib"
+  cmakeFlags = [
+    "-DBOOST_ROOT=${boost.out}"
+    "-DBUILD_BENCH=OFF"
+    "-DBUILD_TESTS=OFF"
+    "-DBUILD_GUI=OFF"
+    "-DENABLE_IPC=OFF"
+  ]
+  ++ lib.optionals (!withWallet) [
+    "-DENABLE_WALLET=OFF"
   ];
 
-  meta = with lib; {
+  nativeCheckInputs = [ python3 ];
+
+  doCheck = true;
+  checkFlags = [ "LC_ALL=en_US.UTF-8" ];
+
+  meta = {
     description = "Decentralized open source information registration and transfer system based on the Bitcoin cryptocurrency";
     homepage = "https://namecoin.org";
-    license = licenses.mit;
-    maintainers = [ ];
-    platforms = platforms.linux;
+    license = lib.licenses.mit;
+    maintainers = [ lib.maintainers.lukas-sgx ];
+    platforms = lib.platforms.linux;
   };
-}
+})

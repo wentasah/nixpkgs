@@ -1,7 +1,9 @@
 {
   lib,
+  aiohttp,
   aiohttp-retry,
   buildPythonPackage,
+  cryptography,
   fetchFromGitHub,
   freezegun,
   ical,
@@ -15,43 +17,39 @@
   pytest-mock,
   pytestCheckHook,
   python-dateutil,
-  pythonOlder,
   pyyaml,
-  requests,
-  requests-mock,
-  responses,
   setuptools,
+  syrupy,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "pyrainbird";
-  version = "6.0.2";
+  version = "6.10.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.10";
 
   src = fetchFromGitHub {
     owner = "allenporter";
     repo = "pyrainbird";
-    tag = version;
-    hash = "sha256-CcoZZ60PItqy0bCc36WfyNF9Fc28aHwQ6hhnY41lBNg=";
+    tag = finalAttrs.version;
+    hash = "sha256-2hXe/26IUEAqIyoSc9NUFvaorHyVoqflWX6IUQgHmQM=";
   };
 
   build-system = [ setuptools ];
 
   dependencies = [
+    aiohttp
     aiohttp-retry
     ical
     mashumaro
     pycryptodome
     python-dateutil
     pyyaml
-    requests
   ];
 
   __darwinAllowLocalNetworking = true;
 
   nativeCheckInputs = [
+    cryptography
     freezegun
     parameterized
     pytest-aiohttp
@@ -60,17 +58,16 @@ buildPythonPackage rec {
     pytest-golden
     pytest-mock
     pytestCheckHook
-    requests-mock
-    responses
+    syrupy
   ];
 
   pythonImportsCheck = [ "pyrainbird" ];
 
-  meta = with lib; {
+  meta = {
     description = "Module to interact with Rainbird controllers";
     homepage = "https://github.com/allenporter/pyrainbird";
-    changelog = "https://github.com/allenporter/pyrainbird/releases/tag/${version}";
-    license = licenses.mit;
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/allenporter/pyrainbird/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ fab ];
   };
-}
+})

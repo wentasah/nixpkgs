@@ -1,21 +1,32 @@
 {
   lib,
   stdenv,
-  fetchFromGitHub,
-  cmake,
-  pkg-config,
-  ogre_13,
+  ogre,
   cegui,
-  boost,
-  sfml,
-  openal,
+  fetchFromGitHub,
+
+  # nativeBuildInputs
+  cmake,
+  desktopToDarwinBundle,
+  makeWrapper,
+  pkg-config,
+
+  # buildInputs
+  boost183,
   ois,
+  openal,
+  sfml_2,
+
+  # passthru
+  unstableGitUpdater,
 }:
 
 let
-  ogre' = ogre_13.overrideAttrs (old: {
+  # same options as upstream's snapcraft.yaml
+  ogre' = ogre.overrideAttrs (old: {
     cmakeFlags = old.cmakeFlags ++ [
       "-DOGRE_RESOURCEMANAGER_STRICT=0"
+      (lib.cmakeBool "OGRE_NODELESS_POSITIONING" true)
     ];
   });
   cegui' = cegui.override {
@@ -24,50 +35,79 @@ let
 in
 stdenv.mkDerivation {
   pname = "opendungeons";
-  version = "unstable-2023-03-18";
+  version = "0.7.1-unstable-2026-11-17";
 
   src = fetchFromGitHub {
     owner = "paroj";
     repo = "OpenDungeons";
-    rev = "974378d75591214dccbe0fb26e6ec8a40c2156e0";
-    hash = "sha256-vz9cT+rNcyKT3W9I9VRKcFol2SH1FhOhOALALjgKfIE=";
+    rev = "d9d0a6a1272ab2469f28d0ee9f4b557b2427cbc5";
+    hash = "sha256-xVV8wnnTNj2+E8r7qrkE0HMAbSdvBNMIqSA4zGY7vwc=";
   };
 
   patches = [
-    ./cmakepaths.patch
-    ./fix_link_date_time.patch
+    # fix crashes when starting another game without quitting
+    # https://github.com/paroj/OpenDungeons/pull/1
+    ./fix-minimap-crashes.patch
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    # https://github.com/paroj/OpenDungeons/pull/2
+    ./support-macos.patch
   ];
 
-  # source/utils/StackTraceUnix.cpp:122:2: error: #error Unsupported architecture.
-  postPatch = lib.optionalString (!stdenv.hostPlatform.isx86_64) ''
-    cp source/utils/StackTrace{Stub,Unix}.cpp
-  '';
+  # the crash handler only supports x86, elsewhere it returns and the crash repeats forever
+  postPatch =
+    lib.optionalString (!stdenv.hostPlatform.isx86_64) ''
+      cp source/utils/StackTrace{Stub,Unix}.cpp
+    ''
+    # desktopToDarwinBundle needs names instead of paths
+    + lib.optionalString stdenv.hostPlatform.isDarwin ''
+      substituteInPlace cmake/config/opendungeons.desktop.in \
+        --replace-fail 'Exec=@OD_BIN_PATH@/opendungeons' 'Exec=opendungeons' \
+        --replace-fail 'Icon=@OD_ICON_FULLPATH@' 'Icon=opendungeons'
+    '';
 
   strictDeps = true;
 
   nativeBuildInputs = [
     cmake
     pkg-config
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isDarwin [
+    desktopToDarwinBundle
+    makeWrapper
   ];
 
   buildInputs = [
-    ogre'
+    boost183
     cegui'
-    boost
-    sfml
-    openal
+    ogre'
     ois
+    openal
+    sfml_2
   ];
 
   cmakeFlags = [
-    "-DOD_TREAT_WARNINGS_AS_ERRORS=FALSE"
+    (lib.cmakeFeature "OD_BIN_PATH" "${placeholder "out"}/bin")
+    (lib.cmakeFeature "OD_PLUGINS_CFG_PATH" "${placeholder "out"}/etc/opendungeons")
+    (lib.cmakeBool "OD_TREAT_WARNINGS_AS_ERRORS" false)
   ];
 
-  meta = with lib; {
+  # run the game from inside the app bundle, so that the command has a Dock icon too
+  postFixup = lib.optionalString stdenv.hostPlatform.isDarwin ''
+    app=$out/Applications/OpenDungeons.app/Contents/MacOS/OpenDungeons
+    mv -f $out/bin/opendungeons $app
+    makeWrapper $app $out/bin/opendungeons
+  '';
+
+  passthru = {
+    updateScript = unstableGitUpdater { };
+  };
+
+  meta = {
     description = "Open source, real time strategy game sharing game elements with the Dungeon Keeper series and Evil Genius";
     mainProgram = "opendungeons";
     homepage = "https://opendungeons.github.io";
-    license = with licenses; [
+    license = with lib.licenses; [
       gpl3Plus
       zlib
       mit
@@ -76,6 +116,7 @@ stdenv.mkDerivation {
       ofl
       cc-by-30
     ];
-    platforms = platforms.linux;
+    maintainers = with lib.maintainers; [ iedame ];
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
 }

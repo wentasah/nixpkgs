@@ -1,23 +1,22 @@
 {
-  lib,
-  stdenv,
-  fetchFromGitHub,
-  postgresql,
-  flex,
   curl,
+  fetchFromGitHub,
+  flex,
   json_c,
-  buildPostgresqlExtension,
+  lib,
+  postgresql,
+  postgresqlBuildExtension,
 }:
 
-buildPostgresqlExtension rec {
+postgresqlBuildExtension (finalAttrs: {
   pname = "repmgr";
-  version = "5.5.0";
+  version = "5.5.2";
 
   src = fetchFromGitHub {
     owner = "EnterpriseDB";
     repo = "repmgr";
-    rev = "v${version}";
-    sha256 = "sha256-8G2CzzkWTKEglpUt1Gr7d/DuHJvCIEjsbYDMl3Zt3cs=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-8nByZXVFNQWMregW3fb98dfrroDNTzcu8lm4R0Mlw0I=";
   };
 
   nativeBuildInputs = [ flex ];
@@ -27,11 +26,14 @@ buildPostgresqlExtension rec {
     json_c
   ];
 
-  meta = with lib; {
+  # Remove when https://github.com/EnterpriseDB/repmgr/issues/916 is solved.
+  env.NIX_CFLAGS_COMPILE = "-std=gnu11";
+
+  meta = {
     homepage = "https://repmgr.org/";
     description = "Replication manager for PostgreSQL cluster";
-    license = licenses.postgresql;
+    license = lib.licenses.postgresql;
     platforms = postgresql.meta.platforms;
-    maintainers = with maintainers; [ zimbatm ];
+    maintainers = with lib.maintainers; [ zimbatm ];
   };
-}
+})

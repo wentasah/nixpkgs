@@ -1,37 +1,47 @@
 {
   lib,
-  bokeh,
   buildPythonPackage,
-  colorcet,
-  datashader,
   fetchFromGitHub,
+
+  # build-system
   setuptools,
-  holoviews,
-  matplotlib,
+
+  # dependencies
   numba,
   numpy,
-  pandas,
   pynndescent,
-  pytestCheckHook,
-  scikit-image,
   scikit-learn,
   scipy,
+  tqdm,
+
+  # optional-dependencies
+  bokeh,
+  colorcet,
+  dask,
+  datashader,
+  holoviews,
+  matplotlib,
+  pandas,
+  scikit-image,
   seaborn,
   tensorflow,
   tensorflow-probability,
-  tqdm,
+
+  # tests
+  pytestCheckHook,
+  writableTmpDirAsHomeHook,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "umap-learn";
-  version = "0.5.7";
+  version = "0.6.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "lmcinnes";
     repo = "umap";
-    tag = "release-${version}";
-    hash = "sha256-hPYmRDSeDa4JWGekUVq3CWf5NthHTpMpyuUQ1yIkVAE=";
+    tag = "release-${finalAttrs.version}";
+    hash = "sha256-aHAMXVCx6cqg9z43KHnAeAXMoVWMTv7uyScxDGVKois=";
   };
 
   build-system = [ setuptools ];
@@ -45,10 +55,11 @@ buildPythonPackage rec {
     tqdm
   ];
 
-  optional-dependencies = rec {
+  optional-dependencies = {
     plot = [
       bokeh
       colorcet
+      dask
       datashader
       holoviews
       matplotlib
@@ -61,38 +72,23 @@ buildPythonPackage rec {
       tensorflow
       tensorflow-probability
     ];
-
-    tbb = [ tbb ];
-
-    all = plot ++ parametric_umap ++ tbb;
   };
 
-  nativeCheckInputs = [ pytestCheckHook ];
-
-  preCheck = ''
-    export HOME=$TMPDIR
-  '';
-
-  disabledTests = [
-    # Plot functionality requires additional packages.
-    # These test also fail with 'RuntimeError: cannot cache function' error.
-    "test_plot_runs_at_all"
-    "test_umap_plot_testability"
-    "test_umap_update_large"
-
-    # Flaky test. Fails with AssertionError sometimes.
-    "test_sparse_hellinger"
-    "test_densmap_trustworthiness_on_iris_supervised"
-
-    # tensorflow maybe incompatible? https://github.com/lmcinnes/umap/issues/821
-    "test_save_load"
+  nativeCheckInputs = [
+    pytestCheckHook
+    writableTmpDirAsHomeHook
   ];
 
-  meta = with lib; {
+  # need more than 1 thread for test_unseeded_parallel_fit_is_finite to pass
+  preCheck = ''
+    export NUMBA_NUM_THREADS=2
+  '';
+
+  meta = {
     description = "Uniform Manifold Approximation and Projection";
     homepage = "https://github.com/lmcinnes/umap";
-    changelog = "https://github.com/lmcinnes/umap/releases/tag/release-${version}";
-    license = licenses.bsd3;
-    maintainers = [ ];
+    changelog = "https://github.com/lmcinnes/umap/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ bileam ];
   };
-}
+})

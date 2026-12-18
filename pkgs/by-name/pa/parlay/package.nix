@@ -5,18 +5,18 @@
   nix-update-script,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "parlay";
-  version = "0.6.4";
+  version = "0.11.1";
 
   src = fetchFromGitHub {
     owner = "snyk";
     repo = "parlay";
-    rev = "v${version}";
-    hash = "sha256-g0gTsfdt1/BwWFBPyNuBf58gypdeZib6GUDPnPaFepA=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-JWhOjY90/L/tPHXvf5wrL1RfI3tsVd5GrlDZZqXDknA=";
   };
 
-  vendorHash = "sha256-kxN2uBXjCnyVbypDOrOAXoSa6Pb7Fmk487ael4aI9Uw=";
+  vendorHash = "sha256-GRn4ZRbo1nRpZkFgu3vGbVXMnrvD1iF9fVheTGVLLBw=";
 
   passthru.updateScript = nix-update-script { };
 
@@ -30,4 +30,4 @@ buildGoModule rec {
     mainProgram = "parlay";
     platforms = lib.platforms.unix;
   };
-}
+})

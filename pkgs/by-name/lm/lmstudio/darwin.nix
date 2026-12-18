@@ -1,28 +1,55 @@
 {
   stdenv,
   fetchurl,
-  undmg,
+  darwin,
   meta,
   pname,
   version,
-  rev,
+  url,
+  hash,
+  passthru,
+  _7zz,
 }:
 stdenv.mkDerivation {
   inherit meta pname version;
 
   src = fetchurl {
-    url = "https://releases.lmstudio.ai/darwin/arm64/${version}/${rev}/LM-Studio-${version}-arm64.dmg";
-    hash = "sha256-XPaXIWd/Xl3i5dS+5WY9OEIB9PNWe5y9C1MwoZMDht0=";
+    inherit url hash;
   };
 
-  nativeBuildInputs = [ undmg ];
+  nativeBuildInputs = [
+    darwin.sigtool
+    _7zz
+  ];
 
   sourceRoot = ".";
 
   installPhase = ''
     runHook preInstall
     mkdir -p $out/Applications
-    cp -r *.app $out/Applications
+    # The DMG mounts as a single volume directory named after the version
+    # (e.g. "LM Studio 0.4.23+1-arm64/"), with the app bundle inside it.
+    cp -r */*.app $out/Applications
+
+    # Bypass the /Applications path check in the main index.js
+    # LM Studio verifies the app is running from /Applications and shows an
+    # error dialog + refuses to auto-update if not. Replace the '/Applications'
+    # string literal with '/' so that any absolute path (e.g. /nix/store/...)
+    # passes the startsWith check. This works across obfuscated versions because
+    # the literal string '/Applications' is stable even when variable names change.
+    local indexJs="$out/Applications/LM Studio.app/Contents/Resources/app/.webpack/main/index.js"
+    substituteInPlace "$indexJs" --replace-quiet "'/Applications'" "'/'"
+
+    # Re-sign the main executable, otherwise macOS reports the app as damaged
+    appBundle="$out/Applications/LM Studio.app"
+    mainExe="$appBundle/Contents/MacOS/LM Studio"
+    codesign --force --sign - "$mainExe"
+
     runHook postInstall
   '';
+
+  # LM Studio ships Scripts inside the App Bundle, which may be messed up by standard fixups
+  dontFixup = true;
+
+  inherit passthru;
 }

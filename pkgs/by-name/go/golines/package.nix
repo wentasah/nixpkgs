@@ -4,23 +4,28 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "golines";
-  version = "0.12.2";
+  version = "0.16.1";
 
   src = fetchFromGitHub {
-    owner = "segmentio";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-D0gI9BA0vgM1DBqwolNTfPsTCWuOGrcu5gAVFEdyVGg=";
+    owner = "golangci";
+    repo = "golines";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-3oLSlwKaJQVtM2INiU56WaCGsEzDVDLxiahBN+3IzkY=";
   };
 
-  vendorHash = "sha256-jI3/m1UdZMKrS3H9jPhcVAUCjc1G/ejzHi9SCTy24ak=";
+  vendorHash = "sha256-MCoRDIG3M+xtgaY6/7W066ZxTarMV5bo/lUtxiHeNfs=";
 
-  meta = with lib; {
+  subPackages = [
+    "."
+  ];
+
+  meta = {
     description = "Golang formatter that fixes long lines";
-    homepage = "https://github.com/segmentio/golines";
-    license = licenses.mit;
-    maintainers = with maintainers; [ meain ];
+    homepage = "https://github.com/golangci/golines";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ meain ];
+    mainProgram = "golines";
   };
-}
+})

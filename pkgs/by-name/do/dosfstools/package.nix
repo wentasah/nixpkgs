@@ -8,17 +8,21 @@
   libiconv,
   gettext,
   xxd,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "dosfstools";
   version = "4.2";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "dosfstools";
     repo = "dosfstools";
-    rev = "v${version}";
-    sha256 = "sha256-2gxB0lQixiHOHw8uTetHekaM57fvUd9zOzSxWnvUz/c=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-2gxB0lQixiHOHw8uTetHekaM57fvUd9zOzSxWnvUz/c=";
   };
 
   patches = [
@@ -43,24 +47,34 @@ stdenv.mkDerivation rec {
 
   nativeBuildInputs = [
     autoreconfHook
+    gettext
     pkg-config
-  ] ++ lib.optional stdenv.hostPlatform.isDarwin libiconv;
-
-  # configure.ac:75: error: required file './config.rpath' not found
-  # https://github.com/dosfstools/dosfstools/blob/master/autogen.sh
-  postPatch = ''
-    cp ${gettext}/share/gettext/config.rpath config.rpath
-  '';
+  ]
+  ++ lib.optional stdenv.hostPlatform.isDarwin libiconv;
 
   configureFlags = [ "--enable-compat-symlinks" ];
+
+  outputs = [
+    "out"
+    "doc"
+    "man"
+  ];
 
   nativeCheckInputs = [ xxd ];
   doCheck = true;
 
+  passthru.updateScript = nix-update-script { };
+
   meta = {
     description = "Utilities for creating and checking FAT and VFAT file systems";
     homepage = "https://github.com/dosfstools/dosfstools";
+    changelog = "https://github.com/dosfstools/dosfstools/releases/tag/${finalAttrs.src.tag}";
     platforms = lib.platforms.unix;
-    license = lib.licenses.gpl3;
+    license = lib.licenses.gpl3Plus;
+    maintainers = [
+      lib.maintainers.quantenzitrone
+      lib.maintainers.thunze
+    ];
+    identifiers.cpeParts = lib.meta.cpeFullVersionWithVendor "dosfstools_project" finalAttrs.version;
   };
-}
+})

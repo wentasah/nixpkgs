@@ -4,44 +4,41 @@
   fetchFromGitHub,
   karton-core,
   malduck,
-  pythonOlder,
+  setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "karton-config-extractor";
-  version = "2.2.0";
-  format = "setuptools";
-
-  disabled = pythonOlder "3.7";
+  version = "3.0.0";
+  pyproject = true;
 
   src = fetchFromGitHub {
     owner = "CERT-Polska";
-    repo = pname;
-    tag = "v${version}";
-    hash = "sha256-X2g/wgWLIY2ZIwH1l83EApyoeYQU5/MWq5S0qmYz+CA=";
+    repo = "karton-config-extractor";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-EhvMPlwrKlh5M1R0mVBiSdFhPQiYjWSUKEMt200o3mI=";
   };
 
-  propagatedBuildInputs = [
+  build-system = [ setuptools ];
+
+  dependencies = [
     karton-core
     malduck
   ];
 
-  postPatch = ''
-    substituteInPlace requirements.txt \
-      --replace "malduck==4.1.0" "malduck"
-  '';
+  pythonRelaxDeps = [ "malduck" ];
 
   # Project has no tests
   doCheck = false;
 
   pythonImportsCheck = [ "karton.config_extractor" ];
 
-  meta = with lib; {
+  meta = {
     description = "Static configuration extractor for the Karton framework";
-    mainProgram = "karton-config-extractor";
     homepage = "https://github.com/CERT-Polska/karton-config-extractor";
-    changelog = "https://github.com/CERT-Polska/karton-config-extractor/releases/tag/v${version}";
-    license = with licenses; [ bsd3 ];
-    maintainers = with maintainers; [ fab ];
+    changelog = "https://github.com/CERT-Polska/karton-config-extractor/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.bsd3;
+    maintainers = with lib.maintainers; [ fab ];
+    mainProgram = "karton-config-extractor";
   };
-}
+})

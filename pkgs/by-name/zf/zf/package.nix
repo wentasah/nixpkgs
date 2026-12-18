@@ -4,29 +4,50 @@
   fetchFromGitHub,
   installShellFiles,
   testers,
-  zig_0_13,
-  callPackage,
+  zig_0_16,
 }:
 
+let
+  zig = zig_0_16;
+in
 stdenv.mkDerivation (finalAttrs: {
   pname = "zf";
-  version = "0.10.2";
+  version = "0.11.0";
 
   src = fetchFromGitHub {
     owner = "natecraddock";
     repo = "zf";
     tag = finalAttrs.version;
-    hash = "sha256-Rsl8gAfVMeF5CLyPSrtzdgSCvEwPnBwHT4BOF9JQYYo=";
+    hash = "sha256-LHurWwqK8jhP8AZd/CXrMJNeVsKftRCTN31/EgEgKaA=";
   };
+
+  zigDeps = zig.fetchDeps {
+    inherit (finalAttrs) src pname version;
+    fetchAll = true;
+    hash = "sha256-HwbvFyVkiim3OxTM/Zf69TEOuMi/K8T18Q+NlG67dN4=";
+  };
+
+  postConfigure = ''
+    ln -s ${finalAttrs.zigDeps} "$ZIG_GLOBAL_CACHE_DIR/p"
+  '';
+
+  # upstream still reports 0.10.3 at the 0.11.0 tag
+  postPatch = ''
+    substituteInPlace src/tui/opts.zig \
+      --replace-fail 'const version = "0.10.3";' 'const version = "${finalAttrs.version}";'
+  '';
 
   nativeBuildInputs = [
     installShellFiles
-    zig_0_13.hook
+    zig
   ];
 
-  postPatch = ''
-    cp -a ${callPackage ./deps.nix { }}/. $ZIG_GLOBAL_CACHE_DIR/p
-  '';
+  dontSetZigDefaultFlags = true;
+
+  zigBuildFlags = [
+    "-Dcpu=baseline"
+    "-Doptimize=ReleaseFast"
+  ];
 
   postInstall = ''
     installManPage doc/zf.1
@@ -36,7 +57,14 @@ stdenv.mkDerivation (finalAttrs: {
       --zsh complete/_zf
   '';
 
-  passthru.tests.version = testers.testVersion { package = finalAttrs.finalPackage; };
+  zigCheckFlags = finalAttrs.zigBuildFlags;
+  doCheck = true;
+  doInstallCheck = true;
+
+  passthru.tests.version = testers.testVersion {
+    package = finalAttrs.finalPackage;
+    version = finalAttrs.version;
+  };
 
   meta = {
     homepage = "https://github.com/natecraddock/zf";
@@ -45,8 +73,6 @@ stdenv.mkDerivation (finalAttrs: {
     license = lib.licenses.mit;
     platforms = lib.platforms.unix;
     maintainers = with lib.maintainers; [
-      dit7ya
-      figsoda
       mmlb
     ];
     mainProgram = "zf";

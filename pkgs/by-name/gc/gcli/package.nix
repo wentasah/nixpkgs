@@ -1,40 +1,38 @@
 {
   lib,
-  fetchFromGitHub,
+  fetchFromSourcehut,
   stdenv,
   curl,
-  autoreconfHook,
   pkg-config,
   byacc,
   flex,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "gcli";
-  version = "2.2.0";
+  version = "2.14.0";
 
-  src = fetchFromGitHub {
-    owner = "herrhotzenplotz";
+  src = fetchFromSourcehut {
+    owner = "~herrhotzenplotz";
     repo = "gcli";
-    rev = version;
-    hash = "sha256-extVTaTWVFXSTiXlZ/MtiiFdc/KZEDkc+A7xxylJaM4=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-cmhoVABA0WLUQALi1ILy+heY4hKF+6uTVdZIFz3EZas=";
   };
 
   nativeBuildInputs = [
-    autoreconfHook
     pkg-config
     byacc
     flex
   ];
   buildInputs = [ curl ];
 
-  meta = with lib; {
+  meta = {
     description = "Portable Git(Hub|Lab|ea) CLI tool";
     homepage = "https://herrhotzenplotz.de/gcli/";
-    changelog = "https://github.com/herrhotzenplotz/gcli/releases/tag/${version}";
-    license = licenses.bsd2;
+    changelog = "https://git.sr.ht/~herrhotzenplotz/gcli/tree/v${finalAttrs.version}/item/Changelog.md";
+    license = lib.licenses.bsd2;
     mainProgram = "gcli";
-    maintainers = with maintainers; [ kenran ];
-    platforms = platforms.unix;
+    maintainers = with lib.maintainers; [ kenran ];
+    platforms = lib.platforms.unix;
   };
-}
+})

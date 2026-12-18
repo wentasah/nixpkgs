@@ -2,39 +2,36 @@
   lib,
   buildPythonPackage,
   fetchPypi,
-  fusepy,
   indexed-gzip,
   indexed-zstd,
   libarchive-c,
+  mfusepy,
   python-xz,
-  pythonOlder,
   rapidgzip,
   rarfile,
   ratarmountcore,
-  setuptools,
+  setuptools_80,
 }:
 
 buildPythonPackage rec {
   pname = "ratarmount";
-  version = "0.15.2";
+  version = "1.3.0";
   pyproject = true;
-
-  disabled = pythonOlder "3.6";
 
   src = fetchPypi {
     inherit pname version;
-    hash = "sha256-1JAj9vA/aZLDvZC7j5PD1OL9n4I0gag4Ezc0i68OQsw=";
+    hash = "sha256-npbw+IfbZ6PqaMTsxiXAWjY2zY8p2ASR6xcNk008qgA=";
   };
 
   pythonRelaxDeps = [ "python-xz" ];
 
-  build-system = [ setuptools ];
+  build-system = [ setuptools_80 ];
 
   dependencies = [
-    fusepy
     indexed-gzip
     indexed-zstd
     libarchive-c
+    mfusepy
     python-xz
     rapidgzip
     rarfile
@@ -49,11 +46,11 @@ buildPythonPackage rec {
     runHook postCheck
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Mounts archives as read-only file systems by way of indexing";
     homepage = "https://github.com/mxmlnkn/ratarmount";
     changelog = "https://github.com/mxmlnkn/ratarmount/blob/v${version}/CHANGELOG.md";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ mxmlnkn ];
     mainProgram = "ratarmount";
   };

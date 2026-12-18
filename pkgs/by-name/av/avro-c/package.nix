@@ -10,14 +10,16 @@
   zlib,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "avro-c";
-  version = "1.12.0";
+  version = "1.12.2";
 
   src = fetchurl {
-    url = "mirror://apache/avro/avro-${version}/c/avro-c-${version}.tar.gz";
-    sha256 = "sha256-dDM9QxB5w113DO9plstN4EBY0Z6BvQuaNjvP04V1A38=";
+    url = "mirror://apache/avro/avro-${finalAttrs.version}/avro-src-${finalAttrs.version}.tar.gz";
+    sha256 = "sha256-RJcixELslRTY5pM/nHzPLgVEy3XJUcJbgE6h2Oc9Ers=";
   };
+
+  sourceRoot = "avro-src-${finalAttrs.version}/lang/c";
 
   postPatch = ''
     patchShebangs .
@@ -35,11 +37,14 @@ stdenv.mkDerivation rec {
     zlib
   ];
 
-  meta = with lib; {
+  meta = {
     description = "C library which implements parts of the Avro Specification";
     homepage = "https://avro.apache.org/";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ lblasc ];
-    platforms = platforms.all;
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [
+      lblasc
+      smancill
+    ];
+    platforms = lib.platforms.all;
   };
-}
+})

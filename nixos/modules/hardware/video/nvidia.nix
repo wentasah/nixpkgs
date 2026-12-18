@@ -5,10 +5,12 @@
   ...
 }:
 let
-  nvidiaEnabled = (lib.elem "nvidia" config.services.xserver.videoDrivers);
-  nvidia_x11 = if nvidiaEnabled || cfg.datacenter.enable then cfg.package else null;
+  nvidiaEnabled = lib.elem "nvidia" config.services.xserver.videoDrivers;
+  nvidia_x11 = if cfg.enabled then cfg.package else null;
 
   cfg = config.hardware.nvidia;
+
+  inherit (config.boot.kernelPackages) nvidiaPackages;
 
   useOpenModules = cfg.open == true;
 
@@ -17,13 +19,23 @@ let
   offloadCfg = pCfg.offload;
   reverseSyncCfg = pCfg.reverseSync;
   primeEnabled = syncCfg.enable || reverseSyncCfg.enable || offloadCfg.enable;
-  busIDType = lib.types.strMatching "([[:print:]]+[\:\@][0-9]{1,3}\:[0-9]{1,2}\:[0-9])?";
+  busIDType = lib.types.strMatching "([[:print:]]+:[0-9]{1,3}(@[0-9]{1,10})?:[0-9]{1,2}:[0-9])?";
   ibtSupport = useOpenModules || (nvidia_x11.ibtSupport or false);
   settingsFormat = pkgs.formats.keyValue { };
+  nvlsmSettingsFormat = pkgs.formats.keyValue {
+    mkKeyValue = lib.generators.mkKeyValueDefault { } " ";
+  };
 in
 {
   options = {
     hardware.nvidia = {
+      enabled = lib.mkOption {
+        readOnly = true;
+        type = lib.types.bool;
+        default = nvidiaEnabled || cfg.datacenter.enable;
+        defaultText = lib.literalMD "`true` if NVIDIA support is enabled";
+        description = "True if NVIDIA support is enabled";
+      };
       datacenter.enable = lib.mkEnableOption ''
         Data Center drivers for NVIDIA cards on a NVLink topology
       '';
@@ -76,6 +88,81 @@ in
         '';
       };
 
+      datacenter.nvswitch.enable = lib.mkEnableOption ''
+        NVLSM (NVLink Subnet Manager) and NVSwitch fabric management for
+        systems with 4th-generation NVSwitch silicon (e.g. B200 SXM).
+
+        This enables the nvidia-nvlsm service and configures
+        nvidia-fabricmanager to use the management GUID discovered by NVLSM.
+        Only enable this on nodes with NVSwitch silicon; running it on
+        NVLink bridge-only systems can cause GPU instability (Xid 119).
+
+        NVLSM is required on DGX B200/B300, NVIDIA HGX B200/B300, and
+        NVIDIA HGX B100 systems, which use 4th-generation NVSwitches.
+        It originates from NVIDIA's InfiniBand Subnet Manager (OpenSM)
+        and manages NVSwitch routing tables, LID assignment, and
+        partition keys, while Fabric Manager handles GPU-side routing
+        and NVLink configuration.
+
+        See the NVIDIA Fabric Manager User Guide for details:
+        <https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/>
+        Chapters: "Systems Using Fourth Generation NVSwitches" and
+        "Getting Started with NVLink Subnet Manager".
+      '';
+
+      datacenter.nvswitch.settings = lib.mkOption {
+        type = nvlsmSettingsFormat.type;
+        default = { };
+        defaultText = lib.literalExpression "{ }";
+        description = ''
+          User overrides for the NVLSM (NVLink Subnet Manager)
+          configuration, applied on top of the `nvlsm.conf` that ships
+          with the nvlsm package. Each key is written as a
+          space-separated `key value` line; if a key already exists in
+          the shipped config, its value is replaced, otherwise the line
+          is appended.
+
+          The shipped `nvlsm.conf` already contains the correct defaults
+          for 4th-generation NVSwitch systems (HGX B200/B300/B100) and is
+          updated by NVIDIA across releases. Only set values here if you
+          need to override a specific option.
+
+          NVLSM is derived from NVIDIA's InfiniBand Subnet Manager
+          (OpenSM), so many options have the same semantics as their
+          OpenSM counterparts. See the OpenSM manual for details:
+          `man opensm` or
+          <https://github.com/linux-rdma/opensm/blob/master/man/opensm.8.in>
+
+          NVIDIA Fabric Manager User Guide (for NVLSM-specific options):
+          <https://docs.nvidia.com/datacenter/tesla/fabric-manager-user-guide/>
+          Chapter: "Getting Started with NVLink Subnet Manager" →
+          "NVLink Subnet Manager Configuration".
+
+          The `device_configuration_file` and `plugin_options` paths are
+          patched automatically from the nvlsm package and should not
+          normally need to be overridden.
+        '';
+      };
+
+      datacenter.nvswitch.cudaPackages = lib.mkOption {
+        type = lib.types.attrs;
+        default = pkgs.cudaPackages;
+        defaultText = lib.literalExpression "pkgs.cudaPackages";
+        description = ''
+          The CUDA package set to source nvlsm, libnvidia_nscq, and
+          libnvsdm from. The NSCQ and NVSDM library versions in the
+          selected package set {option}`must` match the NVIDIA driver
+          version in {option}`hardware.nvidia.package`. A version
+          mismatch between these user-space libraries and the kernel
+          driver will cause NVLSM and Fabric Manager to fail.
+
+          The CUDA redist manifests bundle NSCQ/NVSDM versions that
+          correspond to each CUDA release's associated driver. Use the
+          package set whose NSCQ/NVSDM version matches your driver.
+        '';
+        example = lib.literalExpression "pkgs.cudaPackages";
+      };
+
       powerManagement.enable = lib.mkEnableOption ''
         experimental power management through systemd. For more information, see
         the NVIDIA docs, on Chapter 21. Configuring Power Management Support
@@ -85,6 +172,20 @@ in
         experimental power management of PRIME offload. For more information, see
         the NVIDIA docs, on Chapter 22. PCI-Express Runtime D3 (RTD3) Power Management
       '';
+
+      powerManagement.kernelSuspendNotifier =
+        lib.mkEnableOption ''
+          NVIDIA driver support for kernel suspend notifiers, which allows the driver
+          to be notified of suspend and resume events by the kernel, rather than
+          relying on systemd services.
+          Requires NVIDIA driver version 595 or newer, and the open source kernel modules.
+        ''
+        // {
+          default = useOpenModules && lib.versionAtLeast nvidia_x11.version "595";
+          defaultText = lib.literalExpression ''
+            config.hardware.nvidia.open == true && lib.versionAtLeast config.hardware.nvidia.package.version "595"
+          '';
+        };
 
       dynamicBoost.enable = lib.mkEnableOption ''
         dynamic Boost balances power between the CPU and the GPU for improved
@@ -113,30 +214,48 @@ in
       prime.nvidiaBusId = lib.mkOption {
         type = busIDType;
         default = "";
-        example = "PCI:1:0:0";
+        example = "PCI:1@0:0:0";
         description = ''
           Bus ID of the NVIDIA GPU. You can find it using lspci; for example if lspci
-          shows the NVIDIA GPU at "01:00.0", set this option to "PCI:1:0:0".
+          shows the NVIDIA GPU at "0001:02:03.4", set this option to "PCI:2@1:3:4".
+
+          lspci might omit the PCI domain (0001 in above example) if it is zero.
+          In which case, use "@0" instead.
+
+          Please be aware that this option takes decimal address while lspci reports
+          hexadecimal address. So for device at domain "10000", use "@65536".
         '';
       };
 
       prime.intelBusId = lib.mkOption {
         type = busIDType;
         default = "";
-        example = "PCI:0:2:0";
+        example = "PCI:0@0:2:0";
         description = ''
           Bus ID of the Intel GPU. You can find it using lspci; for example if lspci
-          shows the Intel GPU at "00:02.0", set this option to "PCI:0:2:0".
+          shows the Intel GPU at "0001:02:03.4", set this option to "PCI:2@1:3:4".
+
+          lspci might omit the PCI domain (0001 in above example) if it is zero.
+          In which case, use "@0" instead.
+
+          Please be aware that this option takes decimal address while lspci reports
+          hexadecimal address. So for device at domain "10000", use "@65536".
         '';
       };
 
       prime.amdgpuBusId = lib.mkOption {
         type = busIDType;
         default = "";
-        example = "PCI:4:0:0";
+        example = "PCI:4@0:0:0";
         description = ''
           Bus ID of the AMD APU. You can find it using lspci; for example if lspci
-          shows the AMD APU at "04:00.0", set this option to "PCI:4:0:0".
+          shows the AMD APU at "0001:02:03.4", set this option to "PCI:2@1:3:4".
+
+          lspci might omit the PCI domain (0001 in above example) if it is zero.
+          In which case, use "@0" instead.
+
+          Please be aware that this option takes decimal address while lspci reports
+          hexadecimal address. So for device at domain "10000", use "@65536".
         '';
       };
 
@@ -179,11 +298,22 @@ in
 
       prime.offload.enableOffloadCmd = lib.mkEnableOption ''
         adding a `nvidia-offload` convenience script to {option}`environment.systemPackages`
-        for offloading programs to an nvidia device. To work, should have also enabled
+        for offloading programs to an nvidia device. To work, you must also enable
         {option}`hardware.nvidia.prime.offload.enable` or {option}`hardware.nvidia.prime.reverseSync.enable`.
 
-        Example usage `nvidia-offload sauerbraten_client`
+        Example usage: `nvidia-offload sauerbraten_client`
+
+        This script can be renamed with {option}`hardware.nvidia.prime.offload.offloadCmdMainProgram`.
       '';
+      prime.offload.offloadCmdMainProgram = lib.mkOption {
+        type = lib.types.str;
+        description = ''
+          Specifies the CLI name of the {option}`hardware.nvidia.prime.offload.enableOffloadCmd`
+          convenience script for offloading programs to an nvidia device.
+        '';
+        default = "nvidia-offload";
+        example = "prime-run";
+      };
 
       prime.reverseSync.enable = lib.mkEnableOption ''
         NVIDIA Optimus support using the NVIDIA proprietary driver via reverse
@@ -193,7 +323,7 @@ in
 
         Warning: This feature is relatively new, depending on your system this might
         work poorly. AMD support, especially so.
-        See: https://forums.developer.nvidia.com/t/the-all-new-outputsink-feature-aka-reverse-prime/129828
+        See: <https://forums.developer.nvidia.com/t/the-all-new-outputsink-feature-aka-reverse-prime/129828>
 
         Note that this option only has any effect if the "nvidia" driver is specified
         in {option}`services.xserver.videoDrivers`, and it should preferably
@@ -246,15 +376,63 @@ in
         It also drastically increases the time the driver needs to clock down after load
       '';
 
-      package = lib.mkOption {
-        default =
-          config.boot.kernelPackages.nvidiaPackages."${if cfg.datacenter.enable then "dc" else "stable"}";
+      branch = lib.mkOption {
+        type =
+          (lib.types.enum (builtins.attrNames (lib.filterAttrs (_: lib.isDerivation) nvidiaPackages)))
+          // {
+            description = "one of the available driver branches in `pkgs/os-specific/linux/nvidia-x11/default.nix`";
+          };
+        default = if cfg.datacenter.enable then "dc" else "stable";
         defaultText = lib.literalExpression ''
-          config.boot.kernelPackages.nvidiaPackages."\$\{if cfg.datacenter.enable then "dc" else "stable"}"
+          if config.hardware.nvidia.datacenter.enable then "dc" else "stable"
         '';
-        example = "config.boot.kernelPackages.nvidiaPackages.legacy_470";
+        example = "bleeding_edge";
+        description = ''
+          The branch of the NVIDIA driver to use.
+
+          Note: if {option}`hardware.nvidia.package` is set, it overrides this option.
+
+          Commonly interesting branches for end users:
+
+          - production, new_feature, beta:
+            NVIDIA's official production / new feature / beta release branches.
+
+          - stable:
+            The default; the highest stable version.
+
+          - latest:
+            Whichever is newer of `production` and `new_feature`.
+
+          - bleeding_edge:
+            Whichever is newer of `latest` and `beta`.
+
+          - legacy_580:
+            The long-lived 580 series (LTSB), for GPUs that newer driver branches
+            no longer support (often Maxwell through Volta; roughly GeForce GTX 9xx
+            through 10xx, plus rare Volta cards like TITAN V).
+
+          - vulkan_beta:
+            The Vulkan developer beta driver, for users interested in testing new
+            Vulkan features.
+        '';
+      };
+
+      package = lib.mkOption {
+        type = lib.types.package;
+        default = nvidiaPackages.${cfg.branch};
+        defaultText = lib.literalExpression "config.boot.kernelPackages.nvidiaPackages.\${config.hardware.nvidia.branch}";
+        example = lib.literalExpression "config.boot.kernelPackages.nvidiaPackages.legacy_470";
         description = ''
           The NVIDIA driver package to use.
+
+          Prefer using {option}`hardware.nvidia.branch` when possible.
+
+          If you set this option, it is recommended to pick a package from
+          `config.boot.kernelPackages.nvidiaPackages` so the driver build matches
+          your configured kernel.
+
+          For custom versions, you can use `nvidiaPackages.mkDriver`; see
+          `pkgs/os-specific/linux/nvidia-x11/default.nix` for examples.
         '';
       };
 
@@ -279,13 +457,21 @@ in
           '';
         };
 
-      videoAcceleration =
-        (lib.mkEnableOption ''
-          Whether video acceleration (VA-API) should be enabled.
-        '')
-        // {
-          default = true;
+      videoAcceleration = lib.mkEnableOption "video acceleration (VA-API)" // {
+        default = true;
+      };
+
+      moduleParams = lib.mkOption {
+        type = lib.types.attrsOf (lib.types.attrsOf lib.types.raw);
+        default = { };
+        example = {
+          nvidia = {
+            NVreg_UsePageAttributeTable = 1;
+            NVreg_RegistryDwords = "EnableBrightnessControl=1";
+          };
         };
+        description = "Additional parameters to pass to the NVIDIA kernel module.";
+      };
     };
   };
 
@@ -294,10 +480,10 @@ in
       igpuDriver = if pCfg.intelBusId != "" then "modesetting" else "amdgpu";
       igpuBusId = if pCfg.intelBusId != "" then pCfg.intelBusId else pCfg.amdgpuBusId;
     in
-    lib.mkIf (nvidia_x11 != null) (
+    lib.mkIf cfg.enabled (
       lib.mkMerge [
         # Common
-        ({
+        {
           assertions = [
             {
               assertion = !(nvidiaEnabled && cfg.datacenter.enable);
@@ -310,40 +496,99 @@ in
                 It is suggested to use the open source kernel modules on Turing or later GPUs (RTX series, GTX 16xx), and the closed source modules otherwise.
               '';
             }
+            {
+              assertion = !cfg.open || (nvidia_x11.open != null);
+              message = ''
+                The selected NVIDIA package does not provide open kernel modules.
+                Set hardware.nvidia.open = false or choose a package branch with open module support.
+              '';
+            }
           ];
           boot = {
             blacklistedKernelModules = [
               "nouveau"
+              "nova_core"
               "nvidiafb"
             ];
 
             # Don't add `nvidia-uvm` to `kernelModules`, because we want
-            # `nvidia-uvm` be loaded only after `udev` rules for `nvidia` kernel
-            # module are applied.
+            # `nvidia-uvm` be loaded only after the GPU device is available, i.e. after `udev` rules
+            # for `nvidia` kernel module are applied.
+            # This matters on Azure GPU instances: https://github.com/NixOS/nixpkgs/pull/267335
             #
             # Instead, we use `softdep` to lazily load `nvidia-uvm` kernel module
             # after `nvidia` kernel module is loaded and `udev` rules are applied.
             extraModprobeConfig = ''
               softdep nvidia post: nvidia-uvm
             '';
+
+            # Exception is the open-source kernel module failing to load nvidia-uvm using softdep
+            # for unknown reasons.
+            # It affects CUDA: https://github.com/NixOS/nixpkgs/issues/334180
+            # Previously nvidia-uvm was explicitly loaded only when xserver was enabled:
+            # https://github.com/NixOS/nixpkgs/pull/334340/commits/4548c392862115359e50860bcf658cfa8715bde9
+            # We are now loading the module eagerly for all users of the open driver (including headless).
+            kernelModules = lib.optionals useOpenModules [ "nvidia_uvm" ];
           };
           systemd.tmpfiles.rules = lib.mkIf config.virtualisation.docker.enableNvidia [
             "L+ /run/nvidia-docker/bin - - - - ${nvidia_x11.bin}/origBin"
           ];
           services.udev.extraRules = ''
-            # Create /dev/nvidia-uvm when the nvidia-uvm module is loaded.
-            KERNEL=="nvidia", RUN+="${pkgs.runtimeShell} -c 'mknod -m 666 /dev/nvidiactl c 195 255'"
-            KERNEL=="nvidia", RUN+="${pkgs.runtimeShell} -c 'for i in $$(cat /proc/driver/nvidia/gpus/*/information | grep Minor | cut -d \  -f 4); do mknod -m 666 /dev/nvidia$${i} c 195 $${i}; done'"
-            KERNEL=="nvidia_modeset", RUN+="${pkgs.runtimeShell} -c 'mknod -m 666 /dev/nvidia-modeset c 195 254'"
-            KERNEL=="nvidia_uvm", RUN+="${pkgs.runtimeShell} -c 'mknod -m 666 /dev/nvidia-uvm c $$(grep nvidia-uvm /proc/devices | cut -d \  -f 1) 0'"
-            KERNEL=="nvidia_uvm", RUN+="${pkgs.runtimeShell} -c 'mknod -m 666 /dev/nvidia-uvm-tools c $$(grep nvidia-uvm /proc/devices | cut -d \  -f 1) 1'"
+            # nvidia-modprobe honors the driver's device-file parameters.
+            ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia|nvidia_modeset|nvidia_uvm", RUN+="${pkgs.coreutils}/bin/mkdir -m 755 -p /dev/char"
+            ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia", RUN+="${pkgs.nvidia-modprobe}/bin/nvidia-modprobe -c 255"
+            ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia", RUN+="${pkgs.runtimeShell} -c 'for i in $$(cat /proc/driver/nvidia/gpus/*/information | grep Minor | cut -d \  -f 4); do ${pkgs.nvidia-modprobe}/bin/nvidia-modprobe -c $${i} || exit; done'"
+            ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia_modeset", RUN+="${pkgs.nvidia-modprobe}/bin/nvidia-modprobe -m"
+            ACTION=="add", SUBSYSTEM=="module", KERNEL=="nvidia_uvm", RUN+="${pkgs.nvidia-modprobe}/bin/nvidia-modprobe -u -c 0"
           '';
-          hardware.graphics = {
-            extraPackages = [ nvidia_x11.out ];
-            extraPackages32 = [ nvidia_x11.lib32 ];
-          };
+          hardware.graphics =
+            let
+              icd = [
+                "egl-wayland"
+              ]
+              # GBM support was added in 495.
+              ++ lib.optionals (lib.versionAtLeast nvidia_x11.version "495") [
+                "egl-gbm"
+              ]
+              # ICDs below use a new driver interface, which is added in the 560 series drivers.
+              ++ lib.optionals (lib.versionAtLeast nvidia_x11.version "560") [
+                "egl-wayland2"
+                "egl-x11"
+              ];
+              combineIcdPkgs =
+                icd: pkgs:
+                pkgs.symlinkJoin {
+                  name = "nvidia-egl-external-platforms${lib.optionalString pkgs.stdenv.hostPlatform.is32bit "-x32"}";
+                  paths = lib.attrVals icd pkgs;
+                  # Remediate reversed priorities in pre-595 drivers,
+                  # https://github.com/NixOS/nixpkgs/pull/497342#issuecomment-4034876793
+                  postBuild = lib.optionalString (lib.versionOlder nvidia_x11.version "595") ''
+                    pushd $out/share/egl/egl_external_platform.d
+                    for f in [0-9][0-9]_*; do
+                      num=''${f:0:2}
+                      rest=''${f:2}
+                      new=$(printf "%02d" $((99 - 10#$num)))
+                      mv -- "$f" "tmp-$new$rest"
+                    done
+                    for f in tmp-*; do
+                      mv -- "$f" "''${f#tmp-}"
+                    done
+                    popd
+                  '';
+                };
+            in
+            {
+              extraPackages = [
+                nvidia_x11.out
+                (combineIcdPkgs icd pkgs)
+              ];
+              extraPackages32 = [
+                nvidia_x11.lib32
+                (combineIcdPkgs icd pkgs.pkgsi686Linux)
+              ];
+            };
           environment.systemPackages = [ nvidia_x11.bin ];
-        })
+        }
 
         # X11
         (lib.mkIf nvidiaEnabled {
@@ -419,6 +664,24 @@ in
               assertion = cfg.dynamicBoost.enable -> lib.versionAtLeast nvidia_x11.version "510.39.01";
               message = "NVIDIA's Dynamic Boost feature only exists on versions >= 510.39.01";
             }
+
+            {
+              assertion =
+                cfg.powerManagement.kernelSuspendNotifier
+                -> (useOpenModules && lib.versionAtLeast nvidia_x11.version "595");
+              message = "NVIDIA driver support for kernel suspend notifiers requires NVIDIA driver version 595 or newer, and the open source kernel modules.";
+            }
+
+            {
+              assertion =
+                removeAttrs cfg.moduleParams [
+                  "nvidia"
+                  "nvidia-drm"
+                  "nvidia-modeset"
+                  "nvidia-uvm"
+                ] == { };
+              message = "You can only use `hardware.nvidia.moduleParams` to set parameters for the kernel modules of NVIDIA drivers.";
+            }
           ];
 
           # If Optimus/PRIME is enabled, we:
@@ -442,41 +705,38 @@ in
             lib.optional primeEnabled {
               name = igpuDriver;
               display = offloadCfg.enable;
-              modules = lib.optional (igpuDriver == "amdgpu") pkgs.xorg.xf86videoamdgpu;
-              deviceSection =
-                ''
-                  BusID "${igpuBusId}"
-                ''
-                + lib.optionalString (syncCfg.enable && igpuDriver != "amdgpu") ''
-                  Option "AccelMethod" "none"
-                '';
+              modules = lib.optional (igpuDriver == "amdgpu") pkgs.xf86-video-amdgpu;
+              deviceSection = ''
+                BusID "${igpuBusId}"
+              ''
+              + lib.optionalString (syncCfg.enable && igpuDriver != "amdgpu") ''
+                Option "AccelMethod" "none"
+              '';
             }
             ++ lib.singleton {
               name = "nvidia";
               modules = [ nvidia_x11.bin ];
               display = !offloadCfg.enable;
-              deviceSection =
-                ''
-                  Option "SidebandSocketPath" "/run/nvidia-xdriver/"
-                ''
-                + lib.optionalString primeEnabled ''
-                  BusID "${pCfg.nvidiaBusId}"
-                ''
-                + lib.optionalString pCfg.allowExternalGpu ''
-                  Option "AllowExternalGpus"
-                '';
-              screenSection =
-                ''
-                  Option "RandRRotation" "on"
-                ''
-                + lib.optionalString syncCfg.enable ''
-                  Option "AllowEmptyInitialConfiguration"
-                ''
-                + lib.optionalString cfg.forceFullCompositionPipeline ''
-                  Option         "metamodes" "nvidia-auto-select +0+0 {ForceFullCompositionPipeline=On}"
-                  Option         "AllowIndirectGLXProtocol" "off"
-                  Option         "TripleBuffer" "on"
-                '';
+              deviceSection = ''
+                Option "SidebandSocketPath" "/run/nvidia-xdriver/"
+              ''
+              + lib.optionalString primeEnabled ''
+                BusID "${pCfg.nvidiaBusId}"
+              ''
+              + lib.optionalString pCfg.allowExternalGpu ''
+                Option "AllowExternalGpus"
+              '';
+              screenSection = ''
+                Option "RandRRotation" "on"
+              ''
+              + lib.optionalString syncCfg.enable ''
+                Option "AllowEmptyInitialConfiguration"
+              ''
+              + lib.optionalString cfg.forceFullCompositionPipeline ''
+                Option         "metamodes" "nvidia-auto-select +0+0 {ForceFullCompositionPipeline=On}"
+                Option         "AllowIndirectGLXProtocol" "off"
+                Option         "TripleBuffer" "on"
+              '';
             };
 
           services.xserver.serverLayoutSection =
@@ -495,7 +755,7 @@ in
               gpuProviderName =
                 if igpuDriver == "amdgpu" then
                   # find the name of the provider if amdgpu
-                  "`${lib.getExe pkgs.xorg.xrandr} --listproviders | ${lib.getExe pkgs.gnugrep} -i AMD | ${lib.getExe pkgs.gnused} -n 's/^.*name://p'`"
+                  "`${lib.getExe pkgs.xrandr} --listproviders | ${lib.getExe pkgs.gnugrep} -i AMD | ${lib.getExe pkgs.gnused} -n 's/^.*name://p'`"
                 else
                   igpuDriver;
               providerCmdParams =
@@ -505,8 +765,8 @@ in
               (syncCfg.enable || (reverseSyncCfg.enable && reverseSyncCfg.setupCommands.enable))
               ''
                 # Added by nvidia configuration module for Optimus/PRIME.
-                ${lib.getExe pkgs.xorg.xrandr} --setprovideroutputsource ${providerCmdParams}
-                ${lib.getExe pkgs.xorg.xrandr} --auto
+                ${lib.getExe pkgs.xrandr} --setprovideroutputsource ${providerCmdParams}
+                ${lib.getExe pkgs.xrandr} --auto
               '';
 
           environment.etc = {
@@ -524,7 +784,7 @@ in
             lib.optional cfg.nvidiaSettings nvidia_x11.settings
             ++ lib.optional cfg.nvidiaPersistenced nvidia_x11.persistenced
             ++ lib.optional offloadCfg.enableOffloadCmd (
-              pkgs.writeShellScriptBin "nvidia-offload" ''
+              pkgs.writeShellScriptBin cfg.prime.offload.offloadCmdMainProgram ''
                 export __NV_PRIME_RENDER_OFFLOAD=1
                 export __NV_PRIME_RENDER_OFFLOAD_PROVIDER=NVIDIA-G0
                 export __GLX_VENDOR_LIBRARY_NAME=nvidia
@@ -533,7 +793,9 @@ in
               ''
             );
 
-          systemd.packages = lib.optional cfg.powerManagement.enable nvidia_x11.out;
+          systemd.packages = lib.optional (
+            cfg.powerManagement.enable && !cfg.powerManagement.kernelSuspendNotifier
+          ) nvidia_x11.out;
 
           systemd.services =
             let
@@ -549,7 +811,7 @@ in
               };
             in
             lib.mkMerge [
-              (lib.mkIf cfg.powerManagement.enable {
+              (lib.mkIf (cfg.powerManagement.enable && !cfg.powerManagement.kernelSuspendNotifier) {
                 nvidia-suspend = nvidiaService "suspend";
                 nvidia-hibernate = nvidiaService "hibernate";
                 nvidia-resume = (nvidiaService "resume") // {
@@ -593,52 +855,60 @@ in
               })
             ];
 
-          services.acpid.enable = true;
+          services.acpid.enable = lib.mkDefault true;
 
           services.dbus.packages = lib.optional cfg.dynamicBoost.enable nvidia_x11.bin;
 
           hardware.firmware = lib.optional cfg.gsp.enable nvidia_x11.firmware;
 
-          systemd.tmpfiles.rules =
-            [
-              # Remove the following log message:
-              #    (WW) NVIDIA: Failed to bind sideband socket to
-              #    (WW) NVIDIA:     '/var/run/nvidia-xdriver-b4f69129' Permission denied
-              #
-              # https://bbs.archlinux.org/viewtopic.php?pid=1909115#p1909115
-              "d /run/nvidia-xdriver 0770 root users"
-            ]
-            ++ lib.optional (nvidia_x11.persistenced != null && config.virtualisation.docker.enableNvidia)
+          systemd.tmpfiles.rules = [
+            # Remove the following log message:
+            #    (WW) NVIDIA: Failed to bind sideband socket to
+            #    (WW) NVIDIA:     '/var/run/nvidia-xdriver-b4f69129' Permission denied
+            #
+            # https://bbs.archlinux.org/viewtopic.php?pid=1909115#p1909115
+            "d /run/nvidia-xdriver 0770 root users"
+          ]
+          ++
+            lib.optional (nvidia_x11.persistenced != null && config.virtualisation.docker.enableNvidia)
               "L+ /run/nvidia-docker/extras/bin/nvidia-persistenced - - - - ${nvidia_x11.persistenced}/origBin/nvidia-persistenced";
 
+          hardware.nvidia.moduleParams = lib.mkMerge (
+            lib.optional (offloadCfg.enable || cfg.modesetting.enable) { nvidia-drm.modeset = 1; }
+            ++ lib.optional (
+              (offloadCfg.enable || cfg.modesetting.enable) && lib.versionAtLeast nvidia_x11.version "545"
+            ) { nvidia-drm.fbdev = 1; }
+            ++ lib.optional (cfg.powerManagement.enable && cfg.powerManagement.kernelSuspendNotifier) {
+              nvidia.NVreg_UseKernelSuspendNotifiers = 1;
+            }
+            ++ lib.optional cfg.powerManagement.enable { nvidia.NVreg_PreserveVideoMemoryAllocations = 1; }
+            ++ lib.optional (
+              useOpenModules
+              && lib.versionAtLeast nvidia_x11.version "515.43.04"
+              && lib.versionOlder nvidia_x11.version "545.23.06"
+            ) { nvidia.NVreg_OpenRmEnableUnsupportedGpus = 1; }
+            ++ lib.optional cfg.powerManagement.finegrained { nvidia.NVreg_DynamicPowerManagement = "0x02"; }
+          );
+
           boot = {
-            extraModulePackages = if useOpenModules then [ nvidia_x11.open ] else [ nvidia_x11.bin ];
+            extraModulePackages = if useOpenModules then [ nvidia_x11.open ] else [ nvidia_x11.mod ];
             # nvidia-uvm is required by CUDA applications.
-            kernelModules =
-              lib.optionals config.services.xserver.enable [
-                "nvidia"
-                "nvidia_modeset"
-                "nvidia_drm"
-              ]
-              # With the open driver, nvidia-uvm does not automatically load as
-              # a softdep of the nvidia module, so we explicitly load it for now.
-              # See https://github.com/NixOS/nixpkgs/issues/334180
-              ++ lib.optionals (config.services.xserver.enable && useOpenModules) [ "nvidia_uvm" ];
+            kernelModules = lib.optionals config.services.xserver.enable [
+              "nvidia"
+              "nvidia_modeset"
+              "nvidia_drm"
+            ];
 
-            # If requested enable modesetting via kernel parameters.
-            kernelParams =
-              lib.optional (offloadCfg.enable || cfg.modesetting.enable) "nvidia-drm.modeset=1"
-              ++ lib.optional (
-                (offloadCfg.enable || cfg.modesetting.enable) && lib.versionAtLeast nvidia_x11.version "545"
-              ) "nvidia-drm.fbdev=1"
-              ++ lib.optional cfg.powerManagement.enable "nvidia.NVreg_PreserveVideoMemoryAllocations=1"
-              ++ lib.optional useOpenModules "nvidia.NVreg_OpenRmEnableUnsupportedGpus=1"
-              ++ lib.optional (config.boot.kernelPackages.kernel.kernelAtLeast "6.2" && !ibtSupport) "ibt=off";
+            kernelParams = lib.optional (
+              config.boot.kernelPackages.kernel.kernelAtLeast "6.2" && !ibtSupport
+            ) "ibt=off";
 
-            # enable finegrained power management
-            extraModprobeConfig = lib.optionalString cfg.powerManagement.finegrained ''
-              options nvidia "NVreg_DynamicPowerManagement=0x02"
-            '';
+            extraModprobeConfig =
+              let
+                mergeParams = lib.concatMapAttrsStringSep " " (k: v: "${k}=${toString v}");
+                genModprobeLine = module: params: "options ${module} ${mergeParams params}";
+              in
+              lib.concatMapAttrsStringSep "\n" genModprobeLine cfg.moduleParams;
           };
           services.udev.extraRules = lib.optionalString cfg.powerManagement.finegrained (
             lib.optionalString (lib.versionOlder config.boot.kernelPackages.kernel.version "5.5") ''
@@ -663,63 +933,179 @@ in
           );
         })
         # Data Center
-        (lib.mkIf (cfg.datacenter.enable) {
-          boot.extraModulePackages = [ nvidia_x11.bin ];
+        (lib.mkIf (cfg.datacenter.enable) (
+          let
+            nvswitchEnabled = cfg.datacenter.nvswitch.enable;
+            # Since these rely on the `nvidia_x11.fabricmanager` derivation, they're
+            # unsuitable to be mentioned in the configuration defaults, but they _can_
+            # be overridden in `cfg.datacenter.settings` if needed.
+            fabricManagerConfDefaults = {
+              TOPOLOGY_FILE_PATH = "${nvidia_x11.fabricmanager}/share/nvidia-fabricmanager/nvidia/nvswitch";
+              DATABASE_PATH = "${nvidia_x11.fabricmanager}/share/nvidia-fabricmanager/nvidia/nvswitch";
+            };
+            nv-fab-conf = settingsFormat.generate "fabricmanager.conf" (
+              fabricManagerConfDefaults
+              // (lib.optionalAttrs nvswitchEnabled {
+                DATABASE_PATH = "/var/lib/nvidia-fabricmanager";
+              })
+              // cfg.datacenter.settings
+            );
+          in
+          lib.mkMerge [
+            {
+              assertions = lib.optional nvswitchEnabled {
+                assertion =
+                  lib.versions.major cfg.datacenter.nvswitch.cudaPackages.libnvidia_nscq.version
+                  == lib.versions.major nvidia_x11.version
+                  &&
+                    lib.versions.major cfg.datacenter.nvswitch.cudaPackages.libnvsdm.version
+                    == lib.versions.major nvidia_x11.version;
+                message = ''
+                  The libnvidia_nscq version (${cfg.datacenter.nvswitch.cudaPackages.libnvidia_nscq.version}) and libnvsdm version (${cfg.datacenter.nvswitch.cudaPackages.libnvsdm.version}) from hardware.nvidia.datacenter.nvswitch.cudaPackages do not
+                  match the NVIDIA driver version (${nvidia_x11.version}).
+                  The NSCQ and NVSDM libraries must share the driver's major
+                  version branch. Set hardware.nvidia.datacenter.nvswitch.cudaPackages
+                  to the cudaPackages version that matches your driver.
+                '';
+              };
 
-          systemd = {
-            tmpfiles.rules =
-              lib.optional (nvidia_x11.persistenced != null && config.virtualisation.docker.enableNvidia)
-                "L+ /run/nvidia-docker/extras/bin/nvidia-persistenced - - - - ${nvidia_x11.persistenced}/origBin/nvidia-persistenced";
+              boot.extraModulePackages = if useOpenModules then [ nvidia_x11.open ] else [ nvidia_x11.mod ];
 
-            services = lib.mkMerge [
-              ({
-                nvidia-fabricmanager = {
-                  enable = true;
-                  description = "Start NVIDIA NVLink Management";
-                  wantedBy = [ "multi-user.target" ];
-                  unitConfig.After = [ "network-online.target" ];
-                  unitConfig.Requires = [ "network-online.target" ];
+              systemd = {
+                tmpfiles.rules =
+                  lib.optional (nvidia_x11.persistenced != null && config.virtualisation.docker.enableNvidia)
+                    "L+ /run/nvidia-docker/extras/bin/nvidia-persistenced - - - - ${nvidia_x11.persistenced}/origBin/nvidia-persistenced";
+
+                services = lib.mkMerge [
+                  {
+                    nvidia-fabricmanager = {
+                      enable = true;
+                      description = "Start NVIDIA NVLink Management";
+                      wantedBy = [ "multi-user.target" ];
+                      unitConfig.After = [ "network-online.target" ];
+                      unitConfig.Requires = [ "network-online.target" ];
+                      serviceConfig = {
+                        Type = "forking";
+                        TimeoutStartSec = 240;
+                        ExecStart = "${lib.getExe nvidia_x11.fabricmanager} -c ${nv-fab-conf}";
+                        LimitCORE = "infinity";
+                      };
+                    };
+                  }
+                  (lib.mkIf cfg.nvidiaPersistenced {
+                    "nvidia-persistenced" = {
+                      description = "NVIDIA Persistence Daemon";
+                      wantedBy = [ "multi-user.target" ];
+                      serviceConfig = {
+                        Type = "forking";
+                        Restart = "always";
+                        PIDFile = "/var/run/nvidia-persistenced/nvidia-persistenced.pid";
+                        ExecStart = "${lib.getExe nvidia_x11.persistenced} --verbose";
+                        ExecStopPost = "${pkgs.coreutils}/bin/rm -rf /var/run/nvidia-persistenced";
+                      };
+                    };
+                  })
+                ];
+              };
+
+              environment.systemPackages =
+                lib.optional cfg.datacenter.enable nvidia_x11.fabricmanager
+                ++ lib.optional cfg.nvidiaPersistenced nvidia_x11.persistenced;
+            }
+
+            # NVSwitch / NVLSM
+            (lib.mkIf nvswitchEnabled (
+              let
+                cudaPkgs = cfg.datacenter.nvswitch.cudaPackages;
+                nvlsmPkg = cudaPkgs.nvlsm;
+                libnvidiaNscqPkg = cudaPkgs.libnvidia_nscq;
+                libnvsdmPkg = cudaPkgs.libnvsdm;
+                nvlinkUserLibPath = lib.concatStringsSep ":" [
+                  "${lib.getLib libnvidiaNscqPkg}/lib"
+                  "${lib.getLib libnvsdmPkg}/lib"
+                  "${nvlsmPkg}/lib"
+                ];
+                nvlsmOverrides = nvlsmSettingsFormat.generate "nvlsm-overrides.conf" (
+                  cfg.datacenter.nvswitch.settings
+                );
+                nvlsmConf = pkgs.runCommand "nvlsm.conf" { } ''
+                  substitute ${nvlsmPkg}/share/nvidia/nvlsm/nvlsm.conf $out \
+                    --replace-fail "/usr/share/nvidia/nvlsm/device_configuration.conf" "${nvlsmPkg}/share/nvidia/nvlsm/device_configuration.conf" \
+                    --replace-fail "/usr/share/nvidia/nvlsm/grpc_mgr.conf" "${nvlsmPkg}/share/nvidia/nvlsm/grpc_mgr.conf"
+
+                  # Apply user overrides: remove existing lines with the same key,
+                  # then append the override value.
+                  while IFS= read -r line; do
+                    [ -n "$line" ] || continue
+                    key="''${line%% *}"
+                    sed -i "/^$key /d" $out
+                    echo "$line" >> $out
+                  done < ${nvlsmOverrides}
+                '';
+                # NVIDIA's start script handles IB device polling, GUID discovery
+                # (via ibstat), and launching both nvlsm and fabric manager with
+                # the discovered GUID (-g flag). We patch its hardcoded FHS binary
+                # paths and wrap it with the runtime dependencies it needs.
+                fabricManagerStartScript =
+                  pkgs.runCommand "nvidia-fabricmanager-start" { nativeBuildInputs = [ pkgs.makeWrapper ]; }
+                    ''
+                      cp ${nvidia_x11.fabricmanager}/bin/nvidia-fabricmanager-start.sh nvidia-fabricmanager-start.sh
+                      chmod +w nvidia-fabricmanager-start.sh
+                      substituteInPlace nvidia-fabricmanager-start.sh \
+                        --replace-fail "/usr/bin/nv-fabricmanager" "${nvidia_x11.fabricmanager}/bin/nv-fabricmanager" \
+                        --replace-fail "/opt/nvidia/nvlsm/sbin/nvlsm" "${nvlsmPkg}/sbin/nvlsm"
+                      mkdir -p $out/bin
+                      mv nvidia-fabricmanager-start.sh $out/bin/nvidia-fabricmanager-start
+                      wrapProgram $out/bin/nvidia-fabricmanager-start \
+                        --prefix PATH : ${
+                          lib.makeBinPath [
+                            pkgs.rdma-core
+                            pkgs.pciutils
+                            pkgs.kmod
+                            pkgs.which
+                            pkgs.gnused
+                            pkgs.gnugrep
+                            pkgs.gawk
+                            pkgs.coreutils
+                            pkgs.procps
+                          ]
+                        } \
+                        --set FM_CONFIG_FILE ${nv-fab-conf} \
+                        --set NVLSM_CONFIG_FILE ${nvlsmConf} \
+                        --set FM_PID_FILE /var/run/nvidia-fabricmanager/nv-fabricmanager.pid \
+                        --set NVLSM_PID_FILE /var/run/nvidia-fabricmanager/nvlsm.pid
+                    '';
+              in
+              {
+                hardware.infiniband.enable = true;
+
+                systemd.tmpfiles.rules = [
+                  "d /run/nvidia-fabricmanager 0755 root root -"
+                  "d /var/lib/nvidia-fabricmanager 0755 root root -"
+                ];
+
+                systemd.services.nvidia-fabricmanager = {
                   serviceConfig = {
-                    Type = "forking";
-                    TimeoutStartSec = 240;
-                    ExecStart =
-                      let
-                        # Since these rely on the `nvidia_x11.fabricmanager` derivation, they're
-                        # unsuitable to be mentioned in the configuration defaults, but they _can_
-                        # be overridden in `cfg.datacenter.settings` if needed.
-                        fabricManagerConfDefaults = {
-                          TOPOLOGY_FILE_PATH = "${nvidia_x11.fabricmanager}/share/nvidia-fabricmanager/nvidia/nvswitch";
-                          DATABASE_PATH = "${nvidia_x11.fabricmanager}/share/nvidia-fabricmanager/nvidia/nvswitch";
-                        };
-                        nv-fab-conf = settingsFormat.generate "fabricmanager.conf" (
-                          fabricManagerConfDefaults // cfg.datacenter.settings
-                        );
-                      in
-                      "${lib.getExe nvidia_x11.fabricmanager} -c ${nv-fab-conf}";
-                    LimitCORE = "infinity";
+                    TimeoutStartSec = lib.mkForce 720;
+                    PIDFile = "/var/run/nvidia-fabricmanager/nv-fabricmanager.pid";
+                    ExecStartPre = [
+                      "${fabricManagerStartScript}/bin/nvidia-fabricmanager-start --mode precheck"
+                    ];
+                    ExecStart = lib.mkForce "${fabricManagerStartScript}/bin/nvidia-fabricmanager-start --mode start";
+                    ExecStop = lib.mkForce "${fabricManagerStartScript}/bin/nvidia-fabricmanager-start --mode stop";
+                    Environment = [ "LD_LIBRARY_PATH=${nvlinkUserLibPath}" ];
                   };
                 };
-              })
-              (lib.mkIf cfg.nvidiaPersistenced {
-                "nvidia-persistenced" = {
-                  description = "NVIDIA Persistence Daemon";
-                  wantedBy = [ "multi-user.target" ];
-                  serviceConfig = {
-                    Type = "forking";
-                    Restart = "always";
-                    PIDFile = "/var/run/nvidia-persistenced/nvidia-persistenced.pid";
-                    ExecStart = "${lib.getExe nvidia_x11.persistenced} --verbose";
-                    ExecStopPost = "${pkgs.coreutils}/bin/rm -rf /var/run/nvidia-persistenced";
-                  };
-                };
-              })
-            ];
-          };
 
-          environment.systemPackages =
-            lib.optional cfg.datacenter.enable nvidia_x11.fabricmanager
-            ++ lib.optional cfg.nvidiaPersistenced nvidia_x11.persistenced;
-        })
+                environment.systemPackages = [
+                  nvlsmPkg
+                  libnvidiaNscqPkg
+                  libnvsdmPkg
+                ];
+              }
+            ))
+          ]
+        ))
       ]
     );
 }

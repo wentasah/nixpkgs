@@ -12,15 +12,12 @@
   pandas,
   tabulate,
   pytest-cases,
-  pythonOlder,
 }:
 
 buildPythonPackage rec {
   pname = "pytest-harvest";
   version = "1.10.5";
   pyproject = true;
-
-  disabled = pythonOlder "3.6";
 
   src = fetchFromGitHub {
     owner = "smarie";
@@ -33,6 +30,11 @@ buildPythonPackage rec {
   # we disable this file creation as it touches internet
   postPatch = ''
     echo "version = '${version}'" > pytest_harvest/_version.py
+
+    substituteInPlace setup.py \
+      --replace-fail "import pkg_resources" "" \
+      --replace-fail 'pkg_resources.require("setuptools>=39.2")' "" \
+      --replace-fail 'pkg_resources.require("setuptools_scm")' ""
 
     substituteInPlace pytest_harvest/tests/test_lazy_and_harvest.py \
       --replace-fail "from distutils.version import LooseVersion" "from packaging.version import parse" \
@@ -61,11 +63,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pytest_harvest" ];
 
-  meta = with lib; {
+  meta = {
     description = "Store data created during your `pytest` tests execution, and retrieve it at the end of the session, e.g. for applicative benchmarking purposes";
     homepage = "https://github.com/smarie/python-pytest-harvest";
     changelog = "https://github.com/smarie/python-pytest-harvest/releases/tag/${version}";
-    license = licenses.bsd3;
-    maintainers = with maintainers; [ mbalatsko ];
+    license = lib.licenses.bsd3;
+    maintainers = [ ];
   };
 }

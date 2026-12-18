@@ -1,18 +1,25 @@
-{ buildDotnetGlobalTool, lib }:
+{
+  buildDotnetGlobalTool,
+  lib,
+  dotnetCorePackages,
+}:
 
 buildDotnetGlobalTool {
   pname = "csharpier";
-  version = "0.30.5";
-  executables = "dotnet-csharpier";
+  version = "1.4.2";
+  executables = "csharpier";
 
-  nugetHash = "sha256-8NuhwRhvEZtmPtgbLLNbTOLUoDAihtkKE8aw5UQ0O5A=";
+  dotnet-sdk = dotnetCorePackages.sdk_11_0;
+  dotnet-runtime = dotnetCorePackages.runtime_11_0;
 
-  meta = with lib; {
+  nugetHash = "sha256-oUqMa388z2Ni4Q3E1pBIVdRwoRVQ5D+3z9WpQ1qops0=";
+
+  meta = {
     description = "Opinionated code formatter for C#";
     homepage = "https://csharpier.com/";
     changelog = "https://github.com/belav/csharpier/blob/main/CHANGELOG.md";
-    license = licenses.mit;
-    maintainers = with maintainers; [ zoriya ];
-    mainProgram = "dotnet-csharpier";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ zoriya ];
+    mainProgram = "csharpier";
   };
 }

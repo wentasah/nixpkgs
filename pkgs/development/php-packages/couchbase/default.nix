@@ -4,21 +4,19 @@
   fetchFromGitHub,
   libcouchbase,
   zlib,
-  substituteAll,
+  replaceVars,
   php,
 }:
-let
+
+buildPecl (finalAttrs: {
   pname = "couchbase";
   version = "3.2.2";
-in
-buildPecl {
-  inherit pname version;
 
   src = fetchFromGitHub {
     owner = "couchbase";
     repo = "php-couchbase";
-    rev = "v${version}";
-    sha256 = "sha256-JpzLR4NcyShl2VTivj+15iAsTTsZmdMIdZYc3dLCbIA=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-JpzLR4NcyShl2VTivj+15iAsTTsZmdMIdZYc3dLCbIA=";
   };
 
   configureFlags = [ "--with-couchbase" ];
@@ -29,18 +27,17 @@ buildPecl {
   ];
 
   patches = [
-    (substituteAll {
-      src = ./libcouchbase.patch;
+    (replaceVars ./libcouchbase.patch {
       inherit libcouchbase;
     })
   ];
 
-  meta = with lib; {
-    changelog = "https://github.com/couchbase/php-couchbase/releases/tag/v${version}";
+  meta = {
+    changelog = "https://github.com/couchbase/php-couchbase/releases/tag/v${finalAttrs.version}";
     description = "Couchbase Server PHP extension";
-    license = licenses.asl20;
+    license = lib.licenses.asl20;
     homepage = "https://docs.couchbase.com/php-sdk/current/project-docs/sdk-release-notes.html";
-    maintainers = teams.php.members;
+    teams = [ lib.teams.php ];
     broken = lib.versionAtLeast php.version "8.3";
   };
-}
+})

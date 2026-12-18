@@ -2,19 +2,37 @@
   rustPlatform,
   fetchFromGitHub,
   lib,
+  sqlite,
+  stdenv,
+  installShellFiles,
 }:
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "config-store";
-  version = "1.0.0";
+  version = "1.0.1";
+
+  nativeBuildInputs = [
+    installShellFiles
+  ];
+
+  buildInputs = [
+    sqlite
+  ];
 
   src = fetchFromGitHub {
     owner = "DOD-101";
     repo = "config-store";
-    tag = "v${version}";
-    hash = "sha256-dmFIB9tVI5/hnI+VKeawFzKi6UJrRis0tpeQE5a5dGU=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-6axlKQdg0DRe6bAPRO+TOW1tAZ2lXYVKwJG68hEZZMI=";
   };
 
-  cargoHash = "sha256-tEhk6vDan5uaP1vvKanB+juKsGJndrJPP67kudds24s=";
+  cargoHash = "sha256-cj71M3JLxrrKCBoHuoVvpNL59ZlWh5NCDQaJnZ3xhUA=";
+
+  postInstall = lib.optionalString (stdenv.buildPlatform.canExecute stdenv.hostPlatform) ''
+    installShellCompletion --cmd config-store \
+      --bash <($out/bin/config-store completions bash) \
+      --fish <($out/bin/config-store completions fish) \
+      --zsh  <($out/bin/config-store completions zsh)
+  '';
 
   meta = {
     description = "Simple key-value store designed to be used from shell scripts written in Rust";
@@ -27,4 +45,4 @@ rustPlatform.buildRustPackage rec {
     platforms = lib.platforms.unix;
     maintainers = with lib.maintainers; [ dod-101 ];
   };
-}
+})

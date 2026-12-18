@@ -15,7 +15,7 @@
   fpath,
 }:
 
-buildDunePackage rec {
+buildDunePackage {
   pname = "irmin-tezos";
 
   inherit (irmin) version src;
@@ -41,7 +41,7 @@ buildDunePackage rec {
     fpath
   ];
 
-  doCheck = true;
+  doCheck = lib.versionOlder alcotest.version "1.10";
 
   meta = irmin.meta // {
     description = "Irmin implementation of the Tezos context hash specification";

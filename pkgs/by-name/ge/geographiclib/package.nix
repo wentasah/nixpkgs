@@ -4,29 +4,35 @@
   fetchFromGitHub,
   cmake,
   doxygen,
+  bashNonInteractive,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "geographiclib";
-  version = "2.5";
+  version = "2.7";
 
   src = fetchFromGitHub {
     owner = "geographiclib";
     repo = "geographiclib";
-    tag = "v${version}";
-    hash = "sha256-hFheJ6Q1GEfqPVq7t4SHN/n2JniqCQUzwl7GEVG0jgo=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-xqrt7KeYyYB90kuvn2qmK8VI3RVQuIhNN8qCzV//yko=";
   };
 
   outputs = [
-    "dev"
     "doc"
     "out"
   ];
+
+  strictDeps = true;
+  __structuredAttrs = true;
 
   nativeBuildInputs = [
     cmake
     doxygen
   ];
+
+  # Shebangs of geographiclib-get-* scripts
+  buildInputs = [ bashNonInteractive ];
 
   cmakeFlags = [
     (lib.cmakeBool "BUILD_DOCUMENTATION" true)
@@ -43,7 +49,7 @@ stdenv.mkDerivation rec {
     '';
     homepage = "https://geographiclib.sourceforge.io/";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ sikmir ];
+    teams = [ lib.teams.geospatial ];
     platforms = lib.platforms.unix;
   };
-}
+})

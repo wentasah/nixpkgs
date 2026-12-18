@@ -2,10 +2,10 @@
   lib,
   buildPythonPackage,
   cliff,
-  fetchFromGitea,
+  fetchFromGitHub,
   keystoneauth1,
   openstackdocstheme,
-  os-client-config,
+  openstacksdk,
   osc-lib,
   oslo-i18n,
   oslo-serialization,
@@ -13,34 +13,31 @@
   oslotest,
   osprofiler,
   pbr,
-  pythonOlder,
   pyyaml,
   requests-mock,
   requests,
   setuptools,
   sphinxcontrib-apidoc,
   sphinxHook,
-  stestr,
+  stestrCheckHook,
   stevedore,
   tempest,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "python-mistralclient";
-  version = "5.3.0";
+  version = "6.3.0";
   pyproject = true;
 
-  disabled = pythonOlder "3.8";
-
-  src = fetchFromGitea {
-    domain = "opendev.org";
+  src = fetchFromGitHub {
     owner = "openstack";
     repo = "python-mistralclient";
-    rev = version;
-    hash = "sha256-Vi56+OlFU2Aj7yJ/cH5y0ZbzPhglTciJcTnkbA0S7Qo=";
+    tag = finalAttrs.version;
+    hash = "sha256-Ohotgzzjs2N2U41re2dsK5FZ21uuPpBmiu86DPS9uYw=";
   };
 
-  env.PBR_VERSION = version;
+  # Manually set version since pbr wants to get it from git (not in a tarball)
+  env.PBR_VERSION = finalAttrs.version;
 
   nativeBuildInputs = [
     openstackdocstheme
@@ -69,27 +66,21 @@ buildPythonPackage rec {
   ];
 
   nativeCheckInputs = [
-    os-client-config
+    openstacksdk
     oslotest
     osprofiler
     requests-mock
-    stestr
+    stestrCheckHook
     tempest
   ];
 
-  checkPhase = ''
-    runHook preCheck
-    stestr run
-    runHook postCheck
-  '';
-
   pythonImportsCheck = [ "mistralclient" ];
 
-  meta = with lib; {
+  meta = {
     description = "OpenStack Mistral Command-line Client";
-    homepage = "https://opendev.org/openstack/python-mistralclient/";
-    license = licenses.asl20;
+    homepage = "https://github.com/openstack/python-mistralclient";
+    license = lib.licenses.asl20;
     mainProgram = "mistral";
-    maintainers = teams.openstack.members;
+    teams = [ lib.teams.openstack ];
   };
-}
+})

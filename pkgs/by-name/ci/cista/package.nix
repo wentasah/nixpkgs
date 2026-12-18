@@ -3,28 +3,34 @@
   stdenv,
   fetchFromGitHub,
   cmake,
+  testers,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "cista";
-  version = "0.15";
+  version = "0.16";
 
   src = fetchFromGitHub {
     owner = "felixguendling";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-+DcxnckoXVSc+gXt21fxKkx4J1khLsQPuxYH9CBRrfE=";
+    repo = "cista";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-Q7IDQckFa/iMZ/f3Bim/yWyKCGqsNxJJ5C9PTToFZYI=";
   };
 
   nativeBuildInputs = [ cmake ];
 
-  cmakeFlags = [ "-DCISTA_INSTALL=ON" ];
+  cmakeFlags = [ (lib.cmakeBool "CISTA_INSTALL" true) ];
 
-  meta = with lib; {
+  passthru.tests.cmake-config = testers.hasCmakeConfigModules {
+    package = finalAttrs.finalPackage;
+  };
+
+  meta = {
     homepage = "https://cista.rocks";
     description = "Simple, high-performance, zero-copy C++ serialization & reflection library";
-    license = licenses.mit;
-    maintainers = [ maintainers.sigmanificient ];
-    platforms = platforms.all;
+    license = lib.licenses.mit;
+    maintainers = [ lib.maintainers.sigmanificient ];
+    cmakeConfigModules = [ "cista" ];
+    platforms = lib.platforms.all;
   };
-}
+})

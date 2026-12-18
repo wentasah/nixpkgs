@@ -4,39 +4,53 @@
   fetchFromGitHub,
   fetchpatch,
   cmake,
+  versionCheckHook,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "flatcc";
-  version = "0.6.1";
+  version = "0.6.4";
+
+  __structuredAttrs = true;
+  strictDeps = true;
 
   src = fetchFromGitHub {
     owner = "dvidelabs";
     repo = "flatcc";
-    rev = "v${version}";
-    sha256 = "sha256-0/IZ7eX6b4PTnlSSdoOH0FsORGK9hrLr1zlr/IHsJFQ=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-J3vw7DYhaYD7QVChcNElKCYoh0cwGJj2hr5ugcIcZZw=";
   };
-
-  patches = [
-    # Fix builds on clang15. Remove post-0.6.1.
-    (fetchpatch {
-      name = "clang15fixes.patch";
-      url = "https://github.com/dvidelabs/flatcc/commit/5885e50f88248bc7ed398880c887ab23db89f05a.patch";
-      hash = "sha256-z2HSxNXerDFKtMGu6/vnzGRlqfz476bFMjg4DVfbObQ";
-    })
-  ];
 
   nativeBuildInputs = [ cmake ];
 
-  cmakeFlags = [
-    "-DFLATCC_INSTALL=on"
+  # CVE-2026-116734: the overflow guard in check_header was dead code.
+  patches = [
+    (fetchpatch {
+      name = "CVE-2026-116734.patch";
+      url = "https://github.com/dvidelabs/flatcc/commit/0df9c097a19badc8bd22d93af8fd47bd291e5d9f.patch";
+      excludes = [ "CHANGELOG.md" ];
+      hash = "sha256-xSKzWtcgmIl91IQ78Q8diIYAzvxrh3/AhELC5hgjxHA=";
+    })
   ];
 
-  meta = with lib; {
+  cmakeFlags = [
+    (lib.cmakeBool "FLATCC_INSTALL" true)
+  ];
+
+  nativeInstallCheckInputs = [
+    versionCheckHook
+  ];
+  doInstallCheck = true;
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "FlatBuffers Compiler and Library in C for C";
     mainProgram = "flatcc";
     homepage = "https://github.com/dvidelabs/flatcc";
-    license = [ licenses.asl20 ];
-    maintainers = with maintainers; [ onny ];
+    changelog = "https://github.com/dvidelabs/flatcc/blob/${finalAttrs.src.tag}/CHANGELOG.md";
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ onny ];
   };
-}
+})

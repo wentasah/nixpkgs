@@ -1,6 +1,6 @@
 {
   lib,
-  stdenv,
+  rustPlatform,
   fetchFromGitLab,
   meson,
   ninja,
@@ -9,45 +9,71 @@
   libgbm,
   lz4,
   zstd,
-  ffmpeg,
-  libva,
-  wayland,
+  ffmpeg_8,
+  cargo,
+  rustc,
+  vulkan-headers,
+  vulkan-loader,
+  shaderc,
+  llvmPackages,
+  autoPatchelfHook,
   wayland-scanner,
+  rust-bindgen,
+  nix-update-script,
 }:
-
-stdenv.mkDerivation rec {
+llvmPackages.stdenv.mkDerivation (finalAttrs: {
   pname = "waypipe";
-  version = "0.9.2";
+  version = "0.11.3";
 
   src = fetchFromGitLab {
     domain = "gitlab.freedesktop.org";
     owner = "mstoeckl";
     repo = "waypipe";
-    rev = "v${version}";
-    hash = "sha256-DW+WWwuav0lxnoV55L8RrX0enRURRnHMljtwEC0+9t4=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-PAFqg+4gw9AC9u0QAnxtgC5mNpMTADBpO/PtRgEXa2E=";
+  };
+  cargoDeps = rustPlatform.fetchCargoVendor {
+    inherit (finalAttrs) pname version src;
+    hash = "sha256-1ByTuQ2PenNPgWFHbAUjhGj2WCwlZ9sd5esloSzqfBI=";
   };
 
   strictDeps = true;
+  env.LIBCLANG_PATH = "${llvmPackages.libclang.lib}/lib";
   depsBuildBuild = [ pkg-config ];
+
   nativeBuildInputs = [
     meson
     ninja
     pkg-config
     scdoc
+    cargo
+    shaderc # for glslc
+    rustc
     wayland-scanner
+    rustPlatform.cargoSetupHook
+    autoPatchelfHook
+    rust-bindgen
   ];
+
   buildInputs = [
-    # Optional dependencies:
     libgbm
     lz4
     zstd
-    ffmpeg
-    libva
-
-    wayland
+    # FFmpeg 9 dropped AVVulkanDeviceContext fixed-queue fields that waypipe 0.11.0 still uses.
+    ffmpeg_8
+    vulkan-headers
+    vulkan-loader
   ];
 
-  meta = with lib; {
+  runtimeDependencies = [
+    libgbm
+    ffmpeg_8.lib
+    vulkan-loader
+  ];
+
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Network proxy for Wayland clients (applications)";
     longDescription = ''
       waypipe is a proxy for Wayland clients. It forwards Wayland messages and
@@ -55,10 +81,10 @@ stdenv.mkDerivation rec {
       makes application forwarding similar to ssh -X feasible.
     '';
     homepage = "https://mstoeckl.com/notes/gsoc/blog.html";
-    changelog = "https://gitlab.freedesktop.org/mstoeckl/waypipe/-/releases#v${version}";
-    license = licenses.mit;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ mic92 ];
+    changelog = "https://gitlab.freedesktop.org/mstoeckl/waypipe/-/releases#v${finalAttrs.version}";
+    license = lib.licenses.mit;
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [ mic92 ];
     mainProgram = "waypipe";
   };
-}
+})

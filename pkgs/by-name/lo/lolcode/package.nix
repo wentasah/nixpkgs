@@ -7,17 +7,15 @@
   cmake,
   readline,
 }:
-
-stdenv.mkDerivation rec {
-
+stdenv.mkDerivation (finalAttrs: {
   pname = "lolcode";
-  version = "0.11.2";
+  version = "1.3";
 
   src = fetchFromGitHub {
     owner = "justinmeza";
     repo = "lci";
-    rev = "v${version}";
-    sha256 = "sha256-VMBW3/sw+1kI6iuOckSPU1TIeY6QORcSfFLFkRYw3Gs=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-0ULDfDkTz+kpWhiRR31wTYmx6I0Ac8/Jrfg5fXWtUhA=";
   };
 
   nativeBuildInputs = [
@@ -25,22 +23,22 @@ stdenv.mkDerivation rec {
     cmake
     doxygen
   ];
+
   buildInputs = [ readline ];
 
   # Maybe it clashes with lci scientific logic software package...
   postInstall = "mv $out/bin/lci $out/bin/lolcode-lci";
 
-  meta = with lib; {
+  meta = {
     homepage = "http://lolcode.org";
     description = "Esoteric programming language";
     longDescription = ''
       LOLCODE is a funny esoteric  programming language, a bit Pascal-like,
       whose keywords are LOLspeak.
     '';
-    license = licenses.gpl3;
-    maintainers = [ maintainers.AndersonTorres ];
+    license = lib.licenses.gpl3;
+    maintainers = [ lib.maintainers.quinnputer ];
     mainProgram = "lolcode-lci";
     platforms = lib.platforms.unix;
   };
-
-}
+})

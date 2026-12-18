@@ -2,10 +2,9 @@
   stdenv,
   lib,
   fetchFromGitHub,
-  substituteAll,
+  replaceVars,
   cairo,
   cinnamon-desktop,
-  dbus,
   desktop-file-utils,
   egl-wayland,
   glib,
@@ -15,16 +14,17 @@
   json-glib,
   libcanberra,
   libdrm,
-  libgnomekbd,
+  libgbm,
   libgudev,
   libinput,
   libstartup_notification,
   libwacom,
   libxcvt,
-  libXdamage,
+  libxdamage,
   libxkbcommon,
-  libXtst,
-  mesa,
+  libxkbfile,
+  libxtst,
+  mesa-gl-headers,
   meson,
   ninja,
   pipewire,
@@ -35,14 +35,18 @@
   wayland-protocols,
   wayland-scanner,
   wrapGAppsHook3,
-  xorgserver,
+  xenity,
+  xkeyboard-config,
+  xorg-server,
   xwayland,
-  zenity,
 }:
 
-stdenv.mkDerivation rec {
+let
+  pythonEnv = python3.withPackages (ps: [ ps.pygobject3 ]);
+in
+stdenv.mkDerivation (finalAttrs: {
   pname = "muffin";
-  version = "6.4.1";
+  version = "6.8.8";
 
   outputs = [
     "out"
@@ -52,15 +56,14 @@ stdenv.mkDerivation rec {
 
   src = fetchFromGitHub {
     owner = "linuxmint";
-    repo = pname;
-    rev = version;
-    hash = "sha256-cGC1yGft3uEqefm2DvZrMaROoZKYd6LNY0IJ+58f6vs=";
+    repo = "muffin";
+    rev = finalAttrs.version;
+    hash = "sha256-opQ445w/er8ifWkboXIEbNlPhKNJItkWy8CkjZZp9qo=";
   };
 
   patches = [
-    (substituteAll {
-      src = ./fix-paths.patch;
-      inherit zenity;
+    (replaceVars ./fix-paths.patch {
+      inherit xenity;
     })
   ];
 
@@ -71,7 +74,7 @@ stdenv.mkDerivation rec {
     pkg-config
     python3
     wrapGAppsHook3
-    xorgserver # for cvt command
+    xorg-server # for cvt command
     gobject-introspection
     wayland-scanner
   ];
@@ -79,52 +82,54 @@ stdenv.mkDerivation rec {
   buildInputs = [
     cairo
     cinnamon-desktop
-    dbus
     egl-wayland
     glib
     gtk3
     libcanberra
     libdrm
-    libgnomekbd
+    libgbm
     libgudev
     libinput
     libstartup_notification
     libwacom
     libxcvt
-    libXdamage
+    libxdamage
     libxkbcommon
+    libxkbfile
     pipewire
+    pythonEnv
     udev
     wayland
     wayland-protocols
+    xkeyboard-config
     xwayland
   ];
 
   propagatedBuildInputs = [
     # required for pkg-config to detect muffin-clutter
     json-glib
-    libXtst
+    libxtst
     graphene
-    mesa # actually uses eglmesaext
+    mesa-gl-headers
   ];
 
   mesonFlags = [
     # Based on Mint's debian/rules.
-    "-Degl_device=true"
     "-Dwayland_eglstream=true"
     "-Dxwayland_path=${lib.getExe xwayland}"
+    "-Dudev_dir=${placeholder "out"}/lib/udev"
   ];
 
   postPatch = ''
     patchShebangs src/backends/native/gen-default-modes.py
   '';
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/linuxmint/muffin";
     description = "Window management library for the Cinnamon desktop (libmuffin) and its sample WM binary (muffin)";
     mainProgram = "muffin";
-    license = licenses.gpl2Plus;
-    platforms = platforms.linux;
-    maintainers = teams.cinnamon.members;
+    license = lib.licenses.gpl2Plus;
+    platforms = lib.platforms.linux;
+    teams = [ lib.teams.cinnamon ];
   };
-}
+})

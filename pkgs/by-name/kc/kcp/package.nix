@@ -5,24 +5,25 @@
   cmake,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "kcp";
-  version = "1.7";
+  version = "2.1.1";
 
   src = fetchFromGitHub {
     owner = "skywind3000";
     repo = "kcp";
-    rev = version;
-    hash = "sha256-yW40x4T++4rB7hoabGN8qiSN7octyoUYEfE9oDlLxjU=";
+    tag = finalAttrs.version;
+    hash = "sha256-K0kPQ2YjwwHkbGelo3KNcl+PpDnbk/FxDxYMu+VDARM=";
   };
 
   nativeBuildInputs = [ cmake ];
 
-  meta = with lib; {
+  meta = {
     description = "Fast and Reliable ARQ Protocol";
     homepage = "https://github.com/skywind3000/kcp";
-    license = licenses.mit;
-    maintainers = [ ];
-    platforms = platforms.all;
+    changelog = "https://github.com/skywind3000/kcp/releases/tag/${finalAttrs.version}";
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ samirbgno ];
+    platforms = lib.platforms.all;
   };
-}
+})

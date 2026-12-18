@@ -6,22 +6,28 @@
   gnome,
   itstool,
   libxml2,
+  meson,
+  ninja,
   yelp-tools,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "gnome-user-docs";
-  version = "47.2";
+  version = "51.0";
 
   src = fetchurl {
-    url = "mirror://gnome/sources/gnome-user-docs/${lib.versions.major version}/${pname}-${version}.tar.xz";
-    hash = "sha256-2b8IuabChNHgT2/pI3pt7trRYeDlungQv/7PKF4rzd8=";
+    url = "mirror://gnome/sources/gnome-user-docs/${lib.versions.major finalAttrs.version}/gnome-user-docs-${finalAttrs.version}.tar.xz";
+    hash = "sha256-vz69f6HacGF4hLBzkt6NYFMFz+9xwuiDdJywj/DWp9E=";
   };
+
+  strictDeps = true;
 
   nativeBuildInputs = [
     gettext
     itstool
     libxml2
+    meson
+    ninja
     yelp-tools
   ];
 
@@ -29,15 +35,15 @@ stdenv.mkDerivation rec {
 
   passthru = {
     updateScript = gnome.updateScript {
-      packageName = pname;
+      packageName = "gnome-user-docs";
     };
   };
 
-  meta = with lib; {
+  meta = {
     description = "User and system administration help for the GNOME desktop";
     homepage = "https://help.gnome.org/users/gnome-help/";
-    license = licenses.cc-by-30;
-    maintainers = teams.gnome.members;
-    platforms = platforms.all;
+    license = lib.licenses.cc-by-30;
+    teams = [ lib.teams.gnome ];
+    platforms = lib.platforms.all;
   };
-}
+})

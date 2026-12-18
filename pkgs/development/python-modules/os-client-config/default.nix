@@ -1,62 +1,76 @@
 {
   lib,
   buildPythonPackage,
-  fetchPypi,
+  fetchpatch,
+  fetchFromGitHub,
   fixtures,
-  hacking,
   jsonschema,
   openstacksdk,
   oslotest,
+  pbr,
   python-glanceclient,
   setuptools,
-  stestr,
-  subunit,
+  stestrCheckHook,
+  python-subunit,
   testscenarios,
   testtools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "os-client-config";
-  version = "2.1.0";
+  version = "2.3.0";
   pyproject = true;
 
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-q8OKNR+MAG009+5fP2SN5ePs9kVcxdds/YidKRzfP04=";
+  src = fetchFromGitHub {
+    owner = "openstack";
+    repo = "os-client-config";
+    tag = finalAttrs.version;
+    hash = "sha256-nVaL5w3ZrBTxK0BBNYjpr7Ssb9Wa3qO3jjW84oB553I=";
   };
 
-  build-system = [ setuptools ];
+  # Manually set version since pbr wants to get it from git (not in a tarball)
+  env.PBR_VERSION = finalAttrs.version;
+
+  patches = [
+    # Replace deprecated assertItemsEqual
+    (fetchpatch {
+      url = "https://github.com/openstack/os-client-config/commit/a72d8845545d6ac3b64b6fc48d0e2ada5750f6fe.patch";
+      hash = "sha256-i8DZCdpZ8yoN0WHseczycI4iwDP55Ibzo0KLy7Moy4M=";
+    })
+  ];
+
+  postPatch = ''
+    # pbr needs git to ship subpackages and package data
+    echo "recursive-include os_client_config *" > MANIFEST.in
+  '';
+
+  build-system = [
+    pbr
+    setuptools
+  ];
 
   dependencies = [
     openstacksdk
+    pbr
     python-glanceclient
   ];
 
   nativeCheckInputs = [
-    hacking
     fixtures
     jsonschema
-    subunit
+    python-subunit
     oslotest
-    stestr
+    stestrCheckHook
     testscenarios
     testtools
   ];
 
-  checkPhase = ''
-    runHook preCheck
-
-    stestr run
-
-    runHook postCheck
-  '';
-
   pythonImportsCheck = [ "os_client_config" ];
 
-  meta = with lib; {
-    homepage = "https://opendev.org/openstack/os-client-config";
-    description = "Collect client configuration for using OpenStack in consistent and comprehensive manner";
-    license = licenses.asl20;
-    maintainers = teams.openstack.members;
+  meta = {
+    description = "Unified config handling for client libraries and programs";
+    homepage = "https://github.com/openstack/os-client-config";
+    license = lib.licenses.asl20;
+    teams = [ lib.teams.openstack ];
   };
-}
+})

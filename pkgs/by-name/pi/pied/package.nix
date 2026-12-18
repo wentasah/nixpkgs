@@ -1,25 +1,23 @@
 {
   lib,
   fetchFromGitHub,
-  flutter327,
+  flutter347,
   gst_all_1,
 }:
 
-flutter327.buildFlutterApplication rec {
+flutter347.buildFlutterApplication (finalAttrs: {
   pname = "pied";
-  version = "0.3.0";
+  version = "0.3.2";
 
   src = fetchFromGitHub {
     owner = "Elleo";
     repo = "pied";
-    tag = "v${version}";
-    hash = "sha256-I2p3GIb54r9r/phbKJsz/cFw1ECdwZ2RnCYVxjsHzg0=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-5QnlbhsOmQx8DiKdTLQe0DAmKedHgUWZkEEWuls0Kz4=";
   };
 
   pubspecLock = lib.importJSON ./pubspec.lock.json;
   patches = [ ./patches/add_piper_tts-path.patch ];
-
-  strictDeps = true;
 
   buildInputs = [
     gst_all_1.gst-plugins-base
@@ -29,13 +27,13 @@ flutter327.buildFlutterApplication rec {
 
   postInstall = ''
     install -D flatpak/com.mikeasoft.pied.desktop -t $out/share/applications
-    install -D flatpak/com.mikeasoft.pied.png -t $out/share/pixmaps
+    install -D flatpak/com.mikeasoft.pied.png -t $out/share/icons/hicolor/256x256/apps
   '';
 
   meta = {
     description = "Piper text-to-speech voice manager for use with Speech Dispatcher";
     homepage = "https://github.com/Elleo/pied";
-    changelog = "https://github.com/Elleo/pied/releases/tag/${src.tag}";
+    changelog = "https://github.com/Elleo/pied/releases/tag/${finalAttrs.src.tag}";
     license = lib.licenses.gpl3Only;
     maintainers = with lib.maintainers; [ genga898 ];
     mainProgram = "pied";
@@ -44,4 +42,4 @@ flutter327.buildFlutterApplication rec {
       lib.systems.inspect.patterns.isDarwin
     ];
   };
-}
+})

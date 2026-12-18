@@ -3,52 +3,44 @@
   stdenv,
   rustPlatform,
   fetchFromGitHub,
-  darwin,
   protobuf,
+  rust-jemalloc-sys,
   nix-update-script,
-  testers,
-  sozu,
+  versionCheckHook,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "sozu";
-  version = "1.0.6";
+  version = "2.3.6";
 
   src = fetchFromGitHub {
     owner = "sozu-proxy";
-    repo = pname;
-    rev = version;
-    hash = "sha256-Cda53lhKPxm2w8guoKuQjdjhZNWJinzR1PHc5S57y2w=";
+    repo = "sozu";
+    tag = finalAttrs.version;
+    hash = "sha256-1fUO5II+tg4cmZ0gj6rRNOvkOq/hobav3FlZm3OuIiE=";
   };
 
-  cargoHash = "sha256-DCiPy9bU56ocWwQ8sTVZ5T9eMi1ifj3enCHPuC2x6aY=";
+  cargoHash = "sha256-XHL1T/+WQJKIbkYckV6qLPDq/RwP7ffXhFeO5M6WiPo=";
 
   nativeBuildInputs = [ protobuf ];
 
-  buildInputs = lib.optional stdenv.hostPlatform.isDarwin darwin.apple_sdk.frameworks.Security;
+  buildInputs = [ rust-jemalloc-sys ];
 
   doCheck = false;
 
-  passthru = {
-    updateScript = nix-update-script { };
-    tests.version = testers.testVersion {
-      package = sozu;
-      command = "sozu --version";
-      version = "${version}";
-    };
-  };
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Open Source HTTP Reverse Proxy built in Rust for Immutable Infrastructures";
     homepage = "https://www.sozu.io";
-    changelog = "https://github.com/sozu-proxy/sozu/releases/tag/${version}";
-    license = licenses.agpl3Only;
-    maintainers = with maintainers; [
-      Br1ght0ne
-      gaelreyrol
-    ];
+    changelog = "https://github.com/sozu-proxy/sozu/releases/tag/${finalAttrs.src.tag}";
+    license = lib.licenses.agpl3Only;
+    maintainers = with lib.maintainers; [ kamadorueda ];
     mainProgram = "sozu";
     # error[E0432]: unresolved import `std::arch::x86_64`
     broken = !stdenv.hostPlatform.isx86_64;
   };
-}
+})

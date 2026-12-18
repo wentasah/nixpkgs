@@ -4,28 +4,27 @@
   fetchFromGitHub,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "murex";
-  version = "6.4.1005";
+  version = "7.4.2002";
 
   src = fetchFromGitHub {
     owner = "lmorg";
-    repo = pname;
-    rev = "v${version}";
-    sha256 = "sha256-zuLVZnHZP/QbFZLUwWdQIy3LTaWF+8UnQ+DIhLjKbjw=";
+    repo = "murex";
+    rev = "v${finalAttrs.version}";
+    sha256 = "sha256-XH+6feN12QpyFVRnEy0WVnAqreBVTIcrMc7I3kfaazA=";
   };
 
-  vendorHash = "sha256-NIhg8D8snCNxpb3i2JG5tLcZteYBCGN4QbOowG/vgJE=";
+  vendorHash = "sha256-YHGLx7OnEApfSpXP2aokJMWtGsSLsa0juvRRuG6lICg=";
 
   subPackages = [ "." ];
 
-  meta = with lib; {
+  meta = {
     description = "Bash-like shell and scripting environment with advanced features designed for safety and productivity";
     mainProgram = "murex";
     homepage = "https://murex.rocks";
-    license = licenses.gpl2Only;
-    maintainers = with maintainers; [
-      dit7ya
+    license = lib.licenses.gpl2Only;
+    maintainers = with lib.maintainers; [
       kashw2
     ];
   };
@@ -33,4 +32,4 @@ buildGoModule rec {
   passthru = {
     shellPath = "/bin/murex";
   };
-}
+})

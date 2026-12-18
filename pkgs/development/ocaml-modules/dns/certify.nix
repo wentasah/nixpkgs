@@ -5,14 +5,15 @@
   dns-mirage,
   randomconv,
   x509,
-  mirage-time,
-  mirage-clock,
+  mirage-sleep,
+  mirage-ptime,
   logs,
   mirage-crypto-pk,
-  mirage-crypto-rng-mirage,
+  mirage-crypto-rng,
   mirage-crypto-ec,
   lwt,
   tcpip,
+  ca-certs-nss,
 }:
 
 buildDunePackage {
@@ -26,14 +27,15 @@ buildDunePackage {
     dns-mirage
     randomconv
     x509
-    mirage-time
-    mirage-clock
+    mirage-sleep
+    mirage-ptime
     logs
     mirage-crypto-pk
-    mirage-crypto-rng-mirage
+    mirage-crypto-rng
     mirage-crypto-ec
     lwt
     tcpip
+    ca-certs-nss
   ];
 
   doCheck = true;

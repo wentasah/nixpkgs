@@ -3,8 +3,9 @@
   stdenv,
   fetchFromGitHub,
   cmake,
-  extra-cmake-modules,
+  kdePackages,
   fcitx5,
+  gettext,
   qtbase,
   qtwayland,
   wrapQtAppsHook,
@@ -13,21 +14,28 @@
 let
   majorVersion = lib.versions.major qtbase.version;
 in
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "fcitx5-qt${majorVersion}";
-  version = "5.1.8";
+  version = "5.1.17";
 
   src = fetchFromGitHub {
     owner = "fcitx";
     repo = "fcitx5-qt";
-    rev = version;
-    hash = "sha256-up4EC4GLzDjd9QJzeV2b2uVZNxYa268D/FotCyy1sos=";
+    tag = finalAttrs.version;
+    hash = "sha256-BmOVXu1JJtCUTtP+l7k+CYUcPk0HhVLjhjtB8YeAreo=";
   };
 
   postPatch = ''
     substituteInPlace qt${majorVersion}/platforminputcontext/CMakeLists.txt \
       --replace \$"{CMAKE_INSTALL_QT${majorVersion}PLUGINDIR}" $out/${qtbase.qtPluginPrefix}
   '';
+
+  __structuredAttrs = true;
+  strictDeps = true;
+  outputs = [
+    "out"
+    "dev"
+  ];
 
   cmakeFlags = [
     "-DENABLE_QT4=OFF"
@@ -38,25 +46,26 @@ stdenv.mkDerivation rec {
 
   nativeBuildInputs = [
     cmake
-    extra-cmake-modules
+    gettext
     wrapQtAppsHook
   ];
 
   buildInputs = [
+    kdePackages.extra-cmake-modules
     qtbase
     qtwayland
     fcitx5
     wayland
   ];
 
-  meta = with lib; {
+  meta = {
     description = "Fcitx5 Qt Library";
     homepage = "https://github.com/fcitx/fcitx5-qt";
-    license = with licenses; [
+    license = with lib.licenses; [
       lgpl21Plus
       bsd3
     ];
-    maintainers = with maintainers; [ poscat ];
-    platforms = platforms.linux;
+    maintainers = with lib.maintainers; [ poscat ];
+    platforms = lib.platforms.linux;
   };
-}
+})

@@ -7,32 +7,31 @@
   stdenv,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "gotify-desktop";
-  version = "1.3.7";
+  version = "1.5.1";
 
   src = fetchFromGitHub {
     owner = "desbma";
-    repo = pname;
-    rev = version;
-    sha256 = "sha256-ISK1sI7NkXJBtuCkl5g8ffrGv5dYgzmpsmPTZmDAaMI=";
+    repo = "gotify-desktop";
+    rev = finalAttrs.version;
+    sha256 = "sha256-d7JSNkVkOE03C/c1VeqKAbJezr/cCGhqgpA7OsMFhx4=";
   };
 
-  cargoHash = "sha256-QK2rzC9l+CiDv1+0NzR2x5B/5BYiY8KkLC2jxBdjXMU=";
+  cargoHash = "sha256-l3G3pRfUkfipU/eM5el9AlNTi2YcTC60Woeb7Xi1+r0=";
 
   nativeBuildInputs = [ pkg-config ];
 
   buildInputs = [ openssl ];
 
-  meta = with lib; {
+  meta = {
     description = "Small Gotify daemon to send messages as desktop notifications";
     homepage = "https://github.com/desbma/gotify-desktop";
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [
-      bryanasdev000
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [
       genofire
     ];
     broken = stdenv.hostPlatform.isDarwin;
     mainProgram = "gotify-desktop";
   };
-}
+})

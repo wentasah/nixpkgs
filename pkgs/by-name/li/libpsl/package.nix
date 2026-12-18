@@ -1,84 +1,77 @@
 {
   lib,
   stdenv,
-  fetchurl,
-  autoreconfHook,
+  fetchFromGitHub,
+  buildPackages,
   docbook_xsl,
   docbook_xml_dtd_43,
   gtk-doc,
-  lzip,
+  meson,
+  ninja,
+  pkg-config,
   libidn2,
   libunistring,
   libxslt,
-  pkg-config,
-  python3,
-  buildPackages,
   publicsuffix-list,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "libpsl";
-  version = "0.21.5";
+  version = "0.23.3";
 
-  src = fetchurl {
-    url = "https://github.com/rockdaboot/libpsl/releases/download/${version}/libpsl-${version}.tar.lz";
-    hash = "sha256-mp9qjG7bplDPnqVUdc0XLdKEhzFoBOnHMgLZdXLNOi0=";
+  src = fetchFromGitHub {
+    owner = "rockdaboot";
+    repo = "libpsl";
+    tag = finalAttrs.version;
+    hash = "sha256-Me22tepjCn1IvILw/Q286QemXs+B5q/h8xxtUs6bLss=";
   };
 
-  outputs =
-    [
-      "out"
-      "dev"
-    ]
-    # bin/psl-make-dafsa brings a large runtime closure through python3
-    ++ lib.optional (!stdenv.hostPlatform.isStatic) "bin";
+  outputs = [
+    "out"
+    "dev"
+  ];
+
+  depsBuildBuild = [ buildPackages.stdenv.cc ];
 
   nativeBuildInputs = [
-    autoreconfHook
-    docbook_xsl
     docbook_xml_dtd_43
+    docbook_xsl
     gtk-doc
-    lzip
-    pkg-config
     libxslt
+    meson
+    ninja
+    pkg-config
   ];
 
   buildInputs = [
     libidn2
     libunistring
-    libxslt
-  ] ++ lib.optional (
-    !stdenv.hostPlatform.isStatic
-    && !stdenv.hostPlatform.isWindows
-    && (stdenv.hostPlatform.isDarwin -> stdenv.buildPlatform == stdenv.hostPlatform)
-   ) python3;
+  ];
+
+  strictDeps = true;
 
   propagatedBuildInputs = [
     publicsuffix-list
   ];
 
-  postPatch = lib.optionalString (!stdenv.hostPlatform.isStatic) ''
-    patchShebangs src/psl-make-dafsa
-  '';
-
-  preAutoreconf = ''
-    gtkdocize
-  '';
-
-  configureFlags = [
-    # "--enable-gtk-doc"
-    "--enable-man"
-    "--with-psl-distfile=${publicsuffix-list}/share/publicsuffix/public_suffix_list.dat"
-    "--with-psl-file=${publicsuffix-list}/share/publicsuffix/public_suffix_list.dat"
-    "--with-psl-testfile=${publicsuffix-list}/share/publicsuffix/test_psl.txt"
-    "PYTHON=${lib.getExe buildPackages.python3}"
+  mesonFlags = [
+    (lib.mesonBool "docs" true)
+    (lib.mesonOption "psl_distfile" "${publicsuffix-list}/share/publicsuffix/public_suffix_list.dat")
+    (lib.mesonOption "psl_file" "${publicsuffix-list}/share/publicsuffix/public_suffix_list.dat")
+    (lib.mesonOption "psl_testfile" "${publicsuffix-list}/share/publicsuffix/test_psl.txt")
   ];
 
-  enableParallelBuilding = true;
+  # bin/psl-make-dafsa brings a large runtime closure through python3
+  # use the libpsl-with-scripts package if you need this
+  postInstall = ''
+    rm $out/bin/psl-make-dafsa $out/share/man/man1/psl-make-dafsa*
+  '';
 
   doCheck = true;
 
-  meta = with lib; {
+  __structuredAttrs = true;
+
+  meta = {
     description = "C library for the Publix Suffix List";
     longDescription = ''
       libpsl is a C library for the Publix Suffix List (PSL). A "public suffix"
@@ -88,11 +81,11 @@ stdenv.mkDerivation rec {
       the domain in a user interface or sorting domain lists by site.
     '';
     homepage = "https://rockdaboot.github.io/libpsl/";
-    changelog = "https://raw.githubusercontent.com/rockdaboot/libpsl/libpsl-${version}/NEWS";
-    license = licenses.mit;
-    maintainers = [ maintainers.c0bw3b ];
+    changelog = "https://raw.githubusercontent.com/rockdaboot/libpsl/${finalAttrs.version}/NEWS";
+    license = lib.licenses.mit;
+    maintainers = [ ];
     mainProgram = "psl";
-    platforms = platforms.unix ++ platforms.windows;
+    platforms = lib.platforms.unix ++ lib.platforms.windows;
     pkgConfigModules = [ "libpsl" ];
   };
-}
+})

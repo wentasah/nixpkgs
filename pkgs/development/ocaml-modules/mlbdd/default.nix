@@ -14,7 +14,7 @@ buildDunePackage {
   src = fetchFromGitHub {
     owner = "arlencox";
     repo = "mlbdd";
-    rev = "v0.7.3";
+    tag = "v0.7.3";
     hash = "sha256-TUdgx+B5341VJsnP7iTHID7hNC+5G/I2xNM5F3mdb/A=";
   };
 
@@ -24,7 +24,8 @@ buildDunePackage {
 
   meta = {
     homepage = "https://github.com/arlencox/mlbdd";
-    description = "A not-quite-so-simple Binary Decision Diagrams implementation for OCaml";
+    description = "Not-quite-so-simple Binary Decision Diagrams implementation for OCaml";
     maintainers = with lib.maintainers; [ katrinafyi ];
+    license = lib.licenses.mit;
   };
 }

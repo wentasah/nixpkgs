@@ -4,16 +4,15 @@
   fetchFromGitHub,
   ghostscript,
 }:
-
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "lout";
-  version = "3.43";
+  version = "3.43.5";
 
   src = fetchFromGitHub {
     owner = "william8000";
-    repo = pname;
-    rev = version;
-    hash = "sha256-YUFrlM7BnDlG1rUV90yBvWG6lOKW5qKxs/xdq6I/kI0=";
+    repo = "lout";
+    rev = finalAttrs.version;
+    hash = "sha256-UAAIAQ2BPF51mQPakN4Tvydr5PibP1JerM04d0bg0QQ=";
   };
 
   buildInputs = [ ghostscript ];
@@ -51,6 +50,6 @@ stdenv.mkDerivation rec {
     license = lib.licenses.gpl3Plus;
 
     platforms = lib.platforms.all;
-    maintainers = [ ];
+    maintainers = with lib.maintainers; [ l0r3v ];
   };
-}
+})

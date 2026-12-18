@@ -7,13 +7,13 @@
   zlib,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "lcms2";
-  version = "2.16";
+  version = "2.19.1";
 
   src = fetchurl {
-    url = "mirror://sourceforge/lcms/${pname}-${version}.tar.gz";
-    hash = "sha256-2HPTSti5tM6gEGMfGmIo0gh0deTcXnY+uBrMI9nUWlE=";
+    url = "mirror://sourceforge/lcms/lcms2-${finalAttrs.version}.tar.gz";
+    hash = "sha256-v8VPe6tZ+8khASAUqAMuTLpKvUbbR9RrdkFqjAsoFcg=";
   };
 
   outputs = [
@@ -22,19 +22,23 @@ stdenv.mkDerivation rec {
     "out"
   ];
 
-  propagatedBuildInputs = [
+  buildInputs = [
     libtiff
     libjpeg
     zlib
   ];
 
-  # See https://trac.macports.org/ticket/60656
-  LDFLAGS = if stdenv.hostPlatform.isDarwin then "-Wl,-w" else null;
+  strictDeps = true;
 
-  meta = with lib; {
+  # See https://trac.macports.org/ticket/60656
+  env = lib.optionalAttrs stdenv.hostPlatform.isDarwin { LDFLAGS = "-Wl,-w"; };
+
+  __structuredAttrs = true;
+
+  meta = {
     description = "Color management engine";
     homepage = "http://www.littlecms.com/";
-    license = licenses.mit;
-    platforms = platforms.all;
+    license = lib.licenses.mit;
+    platforms = lib.platforms.all;
   };
-}
+})

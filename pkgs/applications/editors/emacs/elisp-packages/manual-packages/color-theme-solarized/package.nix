@@ -2,11 +2,11 @@
   lib,
   fetchFromGitHub,
   melpaBuild,
-  unstableGitUpdater,
 }:
 
 melpaBuild {
   pname = "color-theme-solarized";
+  ename = "solarized-theme";
   version = "0-unstable-2023-02-09";
 
   src = fetchFromGitHub {
@@ -16,15 +16,12 @@ melpaBuild {
     hash = "sha256-7E8r56dzfD06tsQEnqU5mWSbwz9x9QPbzken2J/fhlg=";
   };
 
-  # https://github.com/NixOS/nixpkgs/issues/335408
-  ignoreCompilationError = true;
-
-  passthru.updateScript = unstableGitUpdater { hardcodeZeroVersion = true; };
+  files = ''(:defaults (:exclude "color-theme-solarized-pkg.el"))'';
 
   meta = {
     homepage = "http://ethanschoonover.com/solarized";
     description = "Precision colors for machines and people; Emacs implementation";
     license = lib.licenses.mit;
-    maintainers = with lib.maintainers; [ AndersonTorres ];
+    maintainers = [ ];
   };
 }

@@ -1,58 +1,60 @@
 {
   lib,
   stdenv,
-  fetchurl,
-  autoconf,
+  fetchFromGitLab,
+  bashNonInteractive,
+  cmake,
   gfortran,
-  hepmc3,
-  fastjet,
+  libzip,
   lhapdf,
-  rivet,
-  sqlite,
+  testers,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "sherpa";
-  version = "2.2.16";
+  version = "3.0.5";
 
-  src = fetchurl {
-    url = "https://www.hepforge.org/archive/sherpa/SHERPA-MC-${version}.tar.gz";
-    sha256 = "sha256-AntSN5BhtJFuDBoOFvrzoCr/W4SnX5CeAXiTcz9MjUs=";
+  src = fetchFromGitLab {
+    owner = "sherpa-team";
+    repo = "sherpa";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-xc2dwWm/KpOiP2bW+ywkvSDe3ZMTnkty+dcUPwavW/M=";
   };
 
   postPatch = lib.optionalString (stdenv.hostPlatform.libc == "glibc") ''
     sed -i -e '/sys\/sysctl.h/d' ATOOLS/Org/Run_Parameter.C
   '';
 
+  strictDeps = true;
+  __structuredAttrs = true;
+
   nativeBuildInputs = [
-    autoconf
+    cmake
     gfortran
   ];
 
   buildInputs = [
-    sqlite
+    bashNonInteractive # Shebangs of installed scripts
+    libzip
     lhapdf
-    rivet
   ];
 
-  enableParallelBuilding = true;
-
-  configureFlags = [
-    "--with-sqlite3=${sqlite.dev}"
-    "--enable-hepmc3=${hepmc3}"
-    "--enable-fastjet=${fastjet}"
-    "--enable-lhapdf=${lhapdf}"
-    "--enable-rivet=${rivet}"
-    "--enable-pythia"
+  cmakeFlags = [
+    # Needed to initialize a valid SHERPA_LIBRARY_PATH
+    "-DCMAKE_INSTALL_LIBDIR=lib"
+    (lib.cmakeFeature "CMAKE_INSTALL_NAME_DIR" "${placeholder "out"}/lib/SHERPA-MC")
+    (lib.cmakeFeature "LHAPDF_CONFIG_EXE" (lib.getExe' lhapdf "lhapdf-config"))
   ];
 
-  meta = with lib; {
-    description = "Simulation of High-Energy Reactions of PArticles in lepton-lepton, lepton-photon, photon-photon, lepton-hadron and hadron-hadron collisions";
-    license = licenses.gpl2;
-    homepage = "https://gitlab.com/sherpa-team/sherpa";
-    platforms = platforms.unix;
-    maintainers = with maintainers; [ veprbl ];
-    # never built on aarch64-darwin since first introduction in nixpkgs
-    broken = stdenv.hostPlatform.isDarwin && stdenv.hostPlatform.isAarch64;
+  passthru.tests.version = testers.testVersion {
+    package = finalAttrs.finalPackage;
   };
-}
+
+  meta = {
+    description = "Monte Carlo event generator for the Simulation of High-Energy Reactions of PArticles";
+    license = lib.licenses.gpl3Plus;
+    homepage = "https://gitlab.com/sherpa-team/sherpa";
+    platforms = lib.platforms.unix;
+    maintainers = with lib.maintainers; [ veprbl ];
+  };
+})

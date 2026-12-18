@@ -5,17 +5,17 @@
   chromium,
 }:
 buildNpmPackage rec {
-  name = "decktape";
-  version = "3.14.0";
+  pname = "decktape";
+  version = "3.17.0";
 
   src = fetchFromGitHub {
     owner = "astefanutti";
     repo = "decktape";
     rev = "v${version}";
-    hash = "sha256-V7JoYtwP7iQYFi/WhFpkELs7mNKF6CqrMyjWhxLkcTA=";
+    hash = "sha256-BA6irs2qksuaIW1b/N/zF2kdyOAM5mY8/YcxlDi0bXE=";
   };
 
-  npmDepsHash = "sha256-rahrIhB0GhqvzN2Vu6137Cywr19aQ70gVbNSSYzFD+s=";
+  npmDepsHash = "sha256-EuioTVb4yueju6XlOgQUgqF8Z4ZXC6qqzW/2+fi8DeA=";
   npmPackFlags = [ "--ignore-scripts" ];
 
   dontNpmBuild = true;

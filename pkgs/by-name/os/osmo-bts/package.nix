@@ -7,21 +7,22 @@
   libosmocore,
   libosmoabis,
   libosmo-netif,
+  enableOrtp ? false,
 }:
 
-stdenv.mkDerivation rec {
+stdenv.mkDerivation (finalAttrs: {
   pname = "osmo-bts";
-  version = "1.8.0";
+  version = "1.12.0";
 
   src = fetchFromGitHub {
     owner = "osmocom";
     repo = "osmo-bts";
-    rev = version;
-    hash = "sha256-l0iCoiMeBGlJpMvnHUrUfGL3sQCT69D739wiYbnSFeI=";
+    rev = finalAttrs.version;
+    hash = "sha256-i3MUWTsZQ0kABzLp/bMM/mEAaw3FDWMUYRwvJtCYpsU=";
   };
 
   postPatch = ''
-    echo "${version}" > .tarball-version
+    echo "${finalAttrs.version}" > .tarball-version
   '';
 
   nativeBuildInputs = [
@@ -35,6 +36,8 @@ stdenv.mkDerivation rec {
     libosmo-netif
   ];
 
+  configureFlags = lib.optional (!enableOrtp) "--disable-ortp";
+
   enableParallelBuilding = true;
 
   meta = {
@@ -44,4 +47,4 @@ stdenv.mkDerivation rec {
     maintainers = [ lib.maintainers.markuskowa ];
     platforms = lib.platforms.linux;
   };
-}
+})

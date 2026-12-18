@@ -9,12 +9,12 @@
 
 buildPythonPackage rec {
   pname = "pykodi";
-  version = "0.2.7";
+  version = "0.5.0";
   format = "setuptools";
 
   src = fetchPypi {
     inherit pname version;
-    hash = "sha256-2fFkbZZ3RXMolaaGpkvvVfSYtNNB1bTsoRCin3GnVKM=";
+    hash = "sha256-zz0vR29nVeAXAoih0QBHv/S/9WezBLJCR+iw9+Iki5A=";
   };
 
   propagatedBuildInputs = [
@@ -28,10 +28,10 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "pykodi" ];
 
-  meta = with lib; {
+  meta = {
     description = "Async python interface for Kodi over JSON-RPC";
     homepage = "https://github.com/OnFreund/PyKodi";
-    license = licenses.mit;
-    maintainers = with maintainers; [ sephalon ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [ sephalon ];
   };
 }

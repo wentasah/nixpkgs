@@ -13,23 +13,23 @@
   glib,
   gst_all_1,
   gtk3,
-  libSM,
-  libX11,
-  libXtst,
-  libpng12,
+  libsm,
+  libx11,
+  libxtst,
+  libpng,
   pango,
   zlib,
 }:
 
 stdenv.mkDerivation rec {
   pname = "transcribe";
-  version = "9.41.2";
+  version = "9.70.4";
 
   src =
     if stdenv.hostPlatform.system == "x86_64-linux" then
       fetchzip {
         url = "https://www.seventhstring.com/xscribe/downlo/xscsetup-${version}.tar.gz";
-        sha256 = "sha256-VWfjtNbwK9ZiWgs161ubRy+IjSXXk3FEfMkmA6Jhz8A=";
+        hash = "sha256-JV/mUXw3lMdaNWZ1t1TzE5n92bO1Rs814USqHD6CG/g=";
       }
     else
       throw "Platform not supported";
@@ -61,10 +61,10 @@ stdenv.mkDerivation rec {
       cairo
       gdk-pixbuf
       alsa-lib
-      libX11
-      libXtst
-      libSM
-      libpng12
+      libx11
+      libxtst
+      libsm
+      libpng
       gstreamer
       gst-plugins-base
       zlib
@@ -97,7 +97,7 @@ stdenv.mkDerivation rec {
     ln -s $out/libexec/transcribe $out/bin/
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Software to help transcribe recorded music";
     longDescription = ''
       The Transcribe! application is an assistant for people who want
@@ -110,10 +110,10 @@ stdenv.mkDerivation rec {
     '';
     homepage = "https://www.seventhstring.com/xscribe/";
     changelog = "https://www.seventhstring.com/xscribe/history.html";
-    sourceProvenance = with sourceTypes; [ binaryNativeCode ];
-    license = licenses.unfree;
-    maintainers = with maintainers; [ iwanb ];
-    platforms = platforms.linux;
+    sourceProvenance = with lib.sourceTypes; [ binaryNativeCode ];
+    license = lib.licenses.unfree;
+    maintainers = with lib.maintainers; [ iwanb ];
+    platforms = lib.platforms.linux;
     mainProgram = "transcribe";
   };
 }

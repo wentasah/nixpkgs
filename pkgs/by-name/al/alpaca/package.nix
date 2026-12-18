@@ -3,73 +3,128 @@
   python3Packages,
   fetchFromGitHub,
   appstream,
+  bash,
+  blueprint-compiler,
+  desktop-file-utils,
+  glib-networking,
+  gobject-introspection,
+  gtksourceview5,
+  libadwaita,
+  libportal,
+  libspelling,
   meson,
   ninja,
-  pkg-config,
-  gobject-introspection,
-  wrapGAppsHook4,
-  desktop-file-utils,
-  libadwaita,
-  gtksourceview5,
-  xdg-utils,
+  nix-update-script,
   ollama,
+  pipewire,
+  pkg-config,
   vte-gtk4,
+  webkitgtk_6_0,
+  wrapGAppsHook4,
+  xdg-utils,
 }:
-
-python3Packages.buildPythonApplication rec {
+let
+  pythonPackages = python3Packages.overrideScope (
+    self: super: {
+      bibtexparser = self.bibtexparser_2;
+    }
+  );
+in
+pythonPackages.buildPythonApplication rec {
   pname = "alpaca";
-  version = "3.2.0";
+  version = "9.2.5";
   pyproject = false; # Built with meson
 
   src = fetchFromGitHub {
     owner = "Jeffser";
     repo = "Alpaca";
     tag = version;
-    hash = "sha256-Mh+LYslVmb4l+ZCB1Si7hxugzHPz/mULUMBNeJI12r0=";
+    hash = "sha256-tKbxWDTGiblXBr4LOap0ZjojM2ommERRU/i/WpFykdE=";
   };
+
+  postPatch = ''
+    substituteInPlace src/widgets/activities/terminal.py \
+      --replace-fail "['bash', '-c', ';\n'.join(self.prepare_script())]," "['${bash}/bin/bash', '-c', ';\n'.join(self.prepare_script())],"
+  '';
 
   nativeBuildInputs = [
     appstream
+    blueprint-compiler
+    desktop-file-utils
+    gobject-introspection
     meson
     ninja
     pkg-config
-    gobject-introspection
     wrapGAppsHook4
-    desktop-file-utils
   ];
 
   buildInputs = [
-    libadwaita
+    glib-networking
     gtksourceview5
+    libadwaita
+    libportal
+    libspelling
+    pipewire # pipewiresrc
     vte-gtk4
+    webkitgtk_6_0
   ];
 
-  dependencies = with python3Packages; [
-    pygobject3
-    requests
-    pillow
-    pypdf
-    html2text
-    youtube-transcript-api
-    pydbus
-    odfpy
-    pyicu
-  ];
+  dependencies =
+    with pythonPackages;
+    [
+      gst-python
+      html2text
+      markitdown
+      matplotlib
+      odfpy
+      openai
+      opencv4
+      pandas
+      pillow
+      pydbus
+      pygobject3
+      pyicu
+      pythonPackages.ollama
+      requests
+      youtube-transcript-api
+      zstandard
+    ]
+    ++ markitdown.optional-dependencies.docx
+    ++ markitdown.optional-dependencies.pdf
+    ++ markitdown.optional-dependencies.pptx
+    ++ markitdown.optional-dependencies.youtube-transcription
+    ++ lib.concatAttrValues optional-dependencies;
+
+  optional-dependencies = with pythonPackages; {
+    speech-to-text = [
+      openai-whisper
+      pyaudio
+    ];
+    text-to-speech = [
+      kokoro
+      sounddevice
+      spacy-models.en_core_web_sm
+    ];
+    image-tools = [ rembg ];
+  };
 
   dontWrapGApps = true;
 
   makeWrapperArgs = [
-    "\${gappsWrapperArgs[@]}"
-    "--prefix PATH : ${
-      lib.makeBinPath [
-        xdg-utils
-        ollama
-      ]
-    }"
-    # Declared but not used in src/window.py, for later reference
-    # https://github.com/flatpak/flatpak/issues/3229
-    "--set FLATPAK_DEST ${placeholder "out"}"
+    "--prefix"
+    "PATH"
+    ":"
+    "${lib.makeBinPath [
+      xdg-utils
+      ollama
+    ]}"
   ];
+
+  preFixup = ''
+    makeWrapperArgs+=("''${gappsWrapperArgs[@]}")
+  '';
+
+  passthru.updateScript = nix-update-script { };
 
   meta = {
     description = "Ollama client made with GTK4 and Adwaita";
@@ -81,6 +136,7 @@ python3Packages.buildPythonApplication rec {
       }
       ```
       Or using `pkgs.ollama-rocm` for AMD GPUs.
+      For a vendor agnostic solution, use: `pkgs.ollama-vulkan`.
     '';
     homepage = "https://jeffser.com/alpaca";
     license = lib.licenses.gpl3Plus;
@@ -89,6 +145,6 @@ python3Packages.buildPythonApplication rec {
       aleksana
       Gliczy
     ];
-    platforms = lib.platforms.linux;
+    platforms = lib.platforms.unix;
   };
 }

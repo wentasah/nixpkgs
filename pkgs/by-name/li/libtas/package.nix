@@ -1,30 +1,56 @@
-{ lib
-, stdenv
-, fetchFromGitHub
-, autoreconfHook
-, pkg-config
-, SDL2
-, alsa-lib
-, ffmpeg
-, lua5_3
-, qt5
-, file
-, makeDesktopItem
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  autoreconfHook,
+  pkg-config,
+  SDL2,
+  alsa-lib,
+  ffmpeg,
+  lua5_4,
+  qt5,
+  libxcb,
+  libcap,
+  libxi,
+  file,
+  binutils,
+
+  # Forces libTAS to run in X11.
+  # Enabled by default because libTAS does not support Wayland.
+  withForceX11 ? true,
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "libtas";
-  version = "1.4.5";
+  version = "1.4.8";
 
   src = fetchFromGitHub {
     owner = "clementgallet";
     repo = "libTAS";
     rev = "v${finalAttrs.version}";
-    hash = "sha256-n4iaJG9k+/TFfGMDCYL83Z6paxpm/gY3thP9T84GeQU=";
+    hash = "sha256-2b+Cqzk3VDhBV+Wke37z6VrVymavZq3xGiJDY9uQ5G4=";
   };
 
-  nativeBuildInputs = [ autoreconfHook qt5.wrapQtAppsHook pkg-config ];
-  buildInputs = [ SDL2 alsa-lib ffmpeg lua5_3 qt5.qtbase ];
+  # The install hook would setcap the binary, which the build sandbox forbids
+  postPatch = ''
+    substituteInPlace src/program/Makefile.am \
+      --replace-fail "command -v setcap" "false"
+  '';
+
+  nativeBuildInputs = [
+    autoreconfHook
+    qt5.wrapQtAppsHook
+    pkg-config
+  ];
+  buildInputs = [
+    SDL2
+    alsa-lib
+    ffmpeg
+    lua5_4
+    qt5.qtbase
+    libxcb
+    libcap
+  ];
 
   configureFlags = [
     "--enable-release-build"
@@ -39,28 +65,33 @@ stdenv.mkDerivation (finalAttrs: {
 
   postFixup = ''
     wrapProgram $out/bin/libTAS \
-      --suffix PATH : ${lib.makeBinPath [ file ]} \
+      --suffix PATH : ${
+        lib.makeBinPath [
+          file
+          binutils
+          ffmpeg
+        ]
+      } \
+      --suffix LD_LIBRARY_PATH : ${
+        lib.makeLibraryPath [
+          libxi
+          ffmpeg.lib
+        ]
+      } \
+      ${lib.optionalString withForceX11 "--set QT_QPA_PLATFORM xcb"} \
       --set-default LIBTAS_SO_PATH $out/lib/libtas.so
   '';
 
-  desktopItems = [
-    (makeDesktopItem {
-      name = "libTAS";
-      desktopName = "libTAS";
-      exec = "libTAS %U";
-      icon = "libTAS";
-      startupWMClass = "libTAS";
-      keywords = [ "libTAS" ];
-    })
-  ];
-
-  meta = with lib; {
+  meta = {
     homepage = "https://clementgallet.github.io/libTAS/";
     changelog = "https://github.com/clementgallet/libTAS/blob/${finalAttrs.src.rev}/CHANGELOG.md";
     description = "GNU/Linux software to give TAS tools to games";
     license = lib.licenses.gpl3Only;
-    maintainers = with maintainers; [ skyrina ];
+    maintainers = with lib.maintainers; [ skyrina ];
     mainProgram = "libTAS";
-    platforms = [ "i686-linux" "x86_64-linux" ];
+    platforms = [
+      "i686-linux"
+      "x86_64-linux"
+    ];
   };
 })

@@ -3,50 +3,60 @@
   fetchFromGitHub,
   rustPlatform,
   pkg-config,
+  versionCheckHook,
   cairo,
-  glib,
-  poppler,
+  brotli,
 }:
 
-rustPlatform.buildRustPackage {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "tdf";
-  version = "0.2.0";
+  version = "0.5.0";
 
   src = fetchFromGitHub {
     owner = "itsjunetime";
     repo = "tdf";
     fetchSubmodules = true;
-    rev = "a2b728fae3c5b0addfa64e8d3e44eac6fd50f1d9";
-    hash = "sha256-0as/tKw0nKkZn+5q5PlKwK+LZK0xWXDAdiD3valVjBs=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-YjIMuwQkPtwlGiQ2zs3lEZi28lfn9Z5b5zOYIDFf5qw=";
   };
 
-  useFetchCargoVendor = true;
-  cargoHash = "sha256-krIPfi4SM4uCw7NLauudwh1tgAaB8enDWnMC5X16n48=";
+  cargoHash = "sha256-lGbsb3hlFen0tXBVLbm8+CE5dddv6Ner4YSAvAd3/ug=";
 
-  nativeBuildInputs = [ pkg-config ];
-  buildInputs = [
-    cairo
-    glib
-    poppler
+  nativeBuildInputs = [
+    rustPlatform.bindgenHook
+    pkg-config
   ];
 
-  strictDeps = true;
+  nativeInstallCheckInputs = [ versionCheckHook ];
 
-  # No tests are currently present
-  doCheck = false;
+  buildFeatures = [
+    "epub"
+    "cbz"
+  ];
 
-  # requires nightly features (feature(portable_simd))
-  RUSTC_BOOTSTRAP = true;
+  buildInputs = [
+    cairo
+    brotli
+  ];
+
+  env.CARGO_FEATURE_SYS_LIB_BROTLI = "1";
+
+  doCheck = true;
 
   meta = {
     description = "Tui-based PDF viewer";
     homepage = "https://github.com/itsjunetime/tdf";
-    license = lib.licenses.mpl20;
+    license = lib.licenses.agpl3Only;
     maintainers = with lib.maintainers; [
       luftmensch-luftmensch
       DieracDelta
     ];
     mainProgram = "tdf";
-    platforms = lib.platforms.linux ++ lib.platforms.darwin;
+    platforms = lib.platforms.unix;
   };
-}
+
+  # Only used for development
+  postInstall = ''
+    rm "$out/bin/for_profiling"
+  '';
+})

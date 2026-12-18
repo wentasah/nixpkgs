@@ -1,24 +1,30 @@
-{ lib, stdenv
-, fetchurl
-, autoreconfHook
-, neon
-, procps
-, replaceVars
-, zlib
-, wrapperDir ? "/run/wrappers/bin"
+{
+  lib,
+  stdenv,
+  fetchFromGitHub,
+  autoreconfHook269,
+  neon,
+  po4a,
+  procps,
+  replaceVars,
+  zlib,
+  wrapperDir ? "/run/wrappers/bin",
 }:
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "davfs2";
-  version = "1.7.1";
+  version = "1.7.3";
 
-  src = fetchurl {
-    url = "mirror://savannah/davfs2/davfs2-${finalAttrs.version}.tar.gz";
-    sha256 = "sha256-KY7dDGdzy+JY4VUqQxrK6msu7bcIeImnNdrviIX8saw=";
+  src = fetchFromGitHub {
+    owner = "alisarctl";
+    repo = "davfs2";
+    tag = "rel-${lib.replaceString "." "-" finalAttrs.version}";
+    hash = "sha256-ZKHqrQwaCByMA3msOe+V6+0SWIMF64GW3SGlp9HfYyk=";
   };
 
   nativeBuildInputs = [
-    autoreconfHook
+    autoreconfHook269
+    po4a
   ];
 
   buildInputs = [
@@ -41,8 +47,12 @@ stdenv.mkDerivation (finalAttrs: {
     "--with-neon=${lib.getLib neon}"
   ];
 
+  postConfigure = ''
+    (cd man && po4a po4a.conf)
+  '';
+
   meta = {
-    homepage = "https://savannah.nongnu.org/projects/davfs2";
+    homepage = "https://github.com/alisarctl/davfs2";
     description = "Mount WebDAV shares like a typical filesystem";
     license = lib.licenses.gpl3Plus;
 

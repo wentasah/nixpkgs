@@ -1,32 +1,32 @@
-{ lib, fetchurl, appimageTools }:
+{
+  lib,
+  fetchurl,
+  appimageTools,
+}:
 
-let
+appimageTools.wrapType2 (finalAttrs: {
   pname = "bootstrap-studio";
-  version = "7.0.2";
+  version = "8.0.1";
   src = fetchurl {
-    url = "https://releases.bootstrapstudio.io/${version}/Bootstrap%20Studio.AppImage";
-    sha256 = "sha256-HnDBSAhENeJMvFXMwmHTeGMoLkr8/0eQDKaX0U8tJcA=";
+    url = "https://releases.bootstrapstudio.io/${finalAttrs.version}/Bootstrap%20Studio.AppImage";
+    sha256 = "sha256-uVeD6g3A9ITKkBp3AxTPUM3nyhCbW79gPVTU7bIDmhs=";
   };
-  appimageContents = appimageTools.extractType2 { inherit pname version src; };
-in
-appimageTools.wrapType2 {
-  inherit pname version src;
 
   extraInstallCommands = ''
-    install -m 444 -D ${appimageContents}/bstudio.desktop -t $out/share/applications
+    install -m 444 -D ${finalAttrs.contents}/bstudio.desktop -t $out/share/applications
 
     substituteInPlace $out/share/applications/bstudio.desktop \
-      --replace 'Exec=AppRun' 'Exec=${pname}'
+      --replace 'Exec=AppRun' 'Exec=${finalAttrs.pname}'
 
-    install -m 444 -D ${appimageContents}/usr/share/icons/hicolor/0x0/apps/bstudio.png \
+    install -m 444 -D ${finalAttrs.contents}/usr/share/icons/hicolor/0x0/apps/bstudio.png \
       $out/share/icons/hicolor/512x512/apps/bstudio.png
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Drag-and-drop designer for bootstrap";
     homepage = "https://bootstrapstudio.io/";
-    license = licenses.unfree;
-    maintainers = with maintainers; [ khushraj ];
+    license = lib.licenses.unfree;
+    maintainers = [ ];
     platforms = [ "x86_64-linux" ];
   };
-}
+})

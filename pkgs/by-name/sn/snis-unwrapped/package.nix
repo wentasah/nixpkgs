@@ -8,10 +8,12 @@
   libbsd,
   libpng,
   libvorbis,
-  SDL2,
+  libx11,
+  sdl2-compat,
   makeWrapper,
   lua5_2,
   glew,
+  ncurses,
   openssl,
   picotts,
   alsa-utils,
@@ -20,31 +22,33 @@
   libopus,
   openscad,
   libxcrypt-legacy,
+  curlMinimal,
+  nix-update-script,
 }:
 
-stdenv.mkDerivation {
-  pname = "snis_launcher";
-  version = "2024-08-02";
+stdenv.mkDerivation (finalAttrs: {
+  pname = "snis";
+  version = "1.1.2";
 
   src = fetchFromGitHub {
     owner = "smcameron";
     repo = "space-nerds-in-space";
-    rev = "1dadfca31513561cf95f1229af34341bd1a1bb2a";
-    sha256 = "sha256-Qi4lbq1rsayMdRWMAF44K2DNtlZxNUyjnO6kXCW5QhA=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-NVvA4c4IlNOwAEChmoV/ghxWllEQWCRWkqIuG4q64qo=";
   };
 
   enableParallelBuilding = true;
 
   postPatch = ''
     substituteInPlace Makefile \
-      --replace "OPUSARCHIVE=libopus.a" "OPUSARCHIVE=" \
-      --replace "-I./opus-1.3.1/include" "-I${libopus.dev}/include/opus"
+      --replace-fail "OPUSARCHIVE=libopus.a" "OPUSARCHIVE=" \
+      --replace-fail "-I./opus-1.3.1/include" "-I${libopus.dev}/include/opus"
     substituteInPlace snis_text_to_speech.sh \
-      --replace "pico2wave" "${sox}/bin/pico2wave" \
-      --replace "espeak" "${espeak-classic}/bin/espeak" \
-      --replace "play" "${sox}/bin/play" \
-      --replace "aplay" "${alsa-utils}/bin/aplay" \
-      --replace "/bin/rm" "${coreutils}/bin/rm"
+      --replace-fail "pico2wave" "${sox}/bin/pico2wave" \
+      --replace-fail "espeak" "${espeak-classic}/bin/espeak" \
+      --replace-fail "aplay" "${alsa-utils}/bin/aplay" \
+      --replace-fail "play" "${sox}/bin/play" \
+      --replace-fail "/bin/rm" "${coreutils}/bin/rm"
   '';
 
   nativeBuildInputs = [
@@ -59,7 +63,8 @@ stdenv.mkDerivation {
     libbsd
     libpng
     libvorbis
-    SDL2
+    libx11
+    sdl2-compat
     lua5_2
     glew
     openssl
@@ -68,6 +73,8 @@ stdenv.mkDerivation {
     alsa-utils
     libopus
     libxcrypt-legacy
+    curlMinimal
+    ncurses
   ];
 
   makeFlags = [ "PREFIX=$(out)" ];
@@ -76,11 +83,14 @@ stdenv.mkDerivation {
     "models"
   ];
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Space Nerds In Space, a multi-player spaceship bridge simulator";
     homepage = "https://smcameron.github.io/space-nerds-in-space/";
-    license = licenses.gpl2Plus;
-    maintainers = with maintainers; [ alyaeanyx ];
-    platforms = platforms.linux;
+    license = lib.licenses.gpl2Plus;
+    maintainers = with lib.maintainers; [ pentane ];
+    platforms = lib.platforms.linux;
+    mainProgram = "snis_launcher";
   };
-}
+})

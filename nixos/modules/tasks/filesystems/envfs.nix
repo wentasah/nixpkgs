@@ -12,7 +12,6 @@ let
       device = "none";
       fsType = "envfs";
       options = [
-        "bind-mount=/bin"
         "fallback-path=${
           pkgs.runCommand "fallback-path" { } (
             ''
@@ -23,17 +22,6 @@ let
             + cfg.extraFallbackPathCommands
           )
         }"
-        "nofail"
-      ];
-    };
-    # We need to bind-mount /bin to /usr/bin, because otherwise upgrading
-    # from envfs < 1.0.5 will cause having the old envs with no /bin bind mount.
-    # Systemd is smart enough to not mount /bin if it's already mounted.
-    "/bin" = {
-      device = "/usr/bin";
-      fsType = "none";
-      options = [
-        "bind"
         "nofail"
       ];
     };
@@ -69,10 +57,24 @@ in
   config = lib.mkIf (cfg.enable) {
     environment.systemPackages = [ cfg.package ];
     # we also want these mounts in virtual machines.
-    fileSystems = if config.virtualisation ? qemu then lib.mkVMOverride mounts else mounts;
+    fileSystems = if config.virtualisation.qemu ? package then lib.mkVMOverride mounts else mounts;
 
-    # We no longer need those when using envfs
-    system.activationScripts.usrbinenv = lib.mkForce "";
-    system.activationScripts.binsh = lib.mkForce "";
+    # envfs provides /usr/bin, including sh and env.
+    environment.createBinSh = false;
+    environment.createUsrBinEnv = false;
+
+    # systemd refuses to boot with an empty /usr. L+ replaces the /bin
+    # directory of older generations.
+    boot.initrd.systemd.tmpfiles.settings."50-envfs" = {
+      "/sysroot/usr/bin".d = {
+        mode = "0755";
+        user = "root";
+        group = "root";
+      };
+      "/sysroot/bin"."L+".argument = "usr/bin";
+    };
+
+    # Same migration on a switch without reboot.
+    systemd.tmpfiles.settings."50-envfs"."/bin"."L+".argument = "usr/bin";
   };
 }

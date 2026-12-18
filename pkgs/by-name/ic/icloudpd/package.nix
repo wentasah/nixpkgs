@@ -1,68 +1,53 @@
 {
   lib,
-  python3Packages,
+  python314Packages,
   fetchFromGitHub,
   nix-update-script,
   testers,
   icloudpd,
 }:
 
-python3Packages.buildPythonApplication rec {
+python314Packages.buildPythonApplication (finalAttrs: {
   pname = "icloudpd";
-  version = "1.25.1";
+  version = "1.35.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "icloud-photos-downloader";
     repo = "icloud_photos_downloader";
-    rev = "v${version}";
-    hash = "sha256-Wjei2hJpeVYVgShbbzikZk4yr71HoeP/caqU1ktDQbI=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-rhX+8RdiwhnwSUEwXBOiABDv67t44PAIcYhlTVLd8Mw=";
   };
 
   pythonRelaxDeps = true;
 
-  dependencies = with python3Packages; [
+  dependencies = with python314Packages; [
     certifi
-    click
     flask
     keyring
     keyrings-alt
     piexif
-    python-dateutil
     pytz
     requests
     schema
-    six
     srp
     tqdm
     typing-extensions
     tzlocal
     urllib3
     waitress
-    wheel
+    tzdata
+    fido2
   ];
 
-  build-system = with python3Packages; [ setuptools ];
+  build-system = with python314Packages; [ setuptools ];
 
-  nativeCheckInputs = with python3Packages; [
+  nativeCheckInputs = with python314Packages; [
     freezegun
     mock
     pytest-timeout
     pytestCheckHook
     vcrpy
-  ];
-
-  disabledTests = [
-    # touches network
-    "test_autodelete_photos"
-    "test_download_autodelete_photos"
-    "test_retry_delete_after_download_session_error"
-    "test_retry_fail_delete_after_download_session_error"
-    "test_retry_delete_after_download_internal_error"
-    "test_autodelete_photos_dry_run"
-    "test_retry_fail_delete_after_download_internal_error"
-    "test_autodelete_invalid_creation_date"
-    "test_folder_structure_de_posix"
   ];
 
   passthru = {
@@ -72,21 +57,20 @@ python3Packages.buildPythonApplication rec {
 
   preBuild = ''
     substituteInPlace pyproject.toml \
-      --replace-fail "setuptools==75.6.0" "setuptools" \
-      --replace-fail "wheel==0.45.1" "wheel"
+      --replace-fail "setuptools==84.2.1" "setuptools" \
+      --replace-fail "wheel==0.48.0" "wheel"
 
     substituteInPlace src/foundation/__init__.py \
-      --replace-fail "0.0.1" "${version}"
+      --replace-fail "0.0.1" "${finalAttrs.version}"
   '';
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/icloud-photos-downloader/icloud_photos_downloader";
     description = "iCloud Photos Downloader";
-    license = licenses.mit;
+    license = lib.licenses.mit;
     mainProgram = "icloudpd";
-    maintainers = with maintainers; [
+    maintainers = with lib.maintainers; [
       anpin
-      jnsgruk
     ];
   };
-}
+})

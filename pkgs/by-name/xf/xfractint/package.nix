@@ -2,8 +2,8 @@
   lib,
   stdenv,
   fetchurl,
-  libX11,
-  libXft,
+  libx11,
+  libxft,
 }:
 stdenv.mkDerivation rec {
   pname = "xfractint";
@@ -15,12 +15,18 @@ stdenv.mkDerivation rec {
   };
 
   buildInputs = [
-    libX11
-    libXft
+    libx11
+    libxft
   ];
 
+  env.NIX_CFLAGS_COMPILE = "-std=gnu17";
+
   configurePhase = ''
+    runHook preConfigure
+
     sed -e 's@/usr/bin/@@' -i Makefile
+
+    runHook postConfigure
   '';
 
   makeFlags = [ "PREFIX=$(out)" ];

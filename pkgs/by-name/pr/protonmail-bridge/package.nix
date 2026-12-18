@@ -4,24 +4,28 @@
   fetchFromGitHub,
   pkg-config,
   libsecret,
+  libfido2,
 }:
 
-buildGoModule rec {
+buildGoModule (finalAttrs: {
   pname = "protonmail-bridge";
-  version = "3.15.1";
+  version = "3.27.1";
 
   src = fetchFromGitHub {
     owner = "ProtonMail";
     repo = "proton-bridge";
-    rev = "v${version}";
-    hash = "sha256-TwMkayH5gRSYdv5zDoYT2imOU/8leJugk0HHQLLe/UI=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-hQuIaL4t/FaihXvKHrRJhZ90va4uOgAC0h9beQQVN4A=";
   };
 
-  vendorHash = "sha256-avtw9MtnDo/992JAhXKCr/FXv+9M2j/pBLDNRVGsseM=";
+  vendorHash = "sha256-mfDtRWyT5MAK7Z56RuA8BOyTdPv7h8ovkuATrtIl/Gs=";
 
   nativeBuildInputs = [ pkg-config ];
 
-  buildInputs = [ libsecret ];
+  buildInputs = [
+    libsecret
+    libfido2
+  ];
 
   preBuild = ''
     patchShebangs ./utils/
@@ -33,8 +37,8 @@ buildGoModule rec {
       constants = "github.com/ProtonMail/proton-bridge/v3/internal/constants";
     in
     [
-      "-X ${constants}.Version=${version}"
-      "-X ${constants}.Revision=${src.rev}"
+      "-X ${constants}.Version=${finalAttrs.version}"
+      "-X ${constants}.Revision=${finalAttrs.src.rev}"
       "-X ${constants}.buildTime=unknown"
       "-X ${constants}.FullAppName=ProtonMailBridge" # Should be "Proton Mail Bridge", but quoting doesn't seems to work in nix's ldflags
     ];
@@ -48,7 +52,7 @@ buildGoModule rec {
   '';
 
   meta = {
-    changelog = "https://github.com/ProtonMail/proton-bridge/blob/${src.rev}/Changelog.md";
+    changelog = "https://github.com/ProtonMail/proton-bridge/blob/${finalAttrs.src.rev}/Changelog.md";
     description = "Use your ProtonMail account with your local e-mail client";
     downloadPage = "https://github.com/ProtonMail/proton-bridge/releases";
     homepage = "https://github.com/ProtonMail/proton-bridge";
@@ -65,4 +69,4 @@ buildGoModule rec {
       daniel-fahey
     ];
   };
-}
+})

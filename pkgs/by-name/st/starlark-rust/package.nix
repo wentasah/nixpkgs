@@ -2,26 +2,29 @@
   lib,
   rustPlatform,
   fetchCrate,
+  sqlite,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "starlark-rust";
-  version = "0.13.0";
+  version = "0.14.2";
 
   src = fetchCrate {
     pname = "starlark_bin";
-    inherit version;
-    hash = "sha256-1M3p5QHMOBgmdEyr31Bhv7X8UdUmoeL0o1hWaw2tahQ=";
+    inherit (finalAttrs) version;
+    hash = "sha256-2Fqy/ZyL45NasK5iMuJVG+2J7HUQ7UlXNfdKuuCKnJk=";
   };
 
-  cargoHash = "sha256-zcU0xdVDFNfUZR+t/HdwRXEw4/5hmKgUX20gFm7lVhk=";
+  cargoHash = "sha256-FYzDYs/c/7T4RHnSqOImOIoS1uxXZpfOcUrrP3tMJFY=";
 
-  meta = with lib; {
+  buildInputs = [ sqlite ];
+
+  meta = {
     description = "Rust implementation of the Starlark language";
     homepage = "https://github.com/facebook/starlark-rust";
-    changelog = "https://github.com/facebook/starlark-rust/blob/v${version}/CHANGELOG.md";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ figsoda ];
+    changelog = "https://github.com/facebook/starlark-rust/blob/v${finalAttrs.version}/CHANGELOG.md";
+    license = lib.licenses.asl20;
+    maintainers = [ ];
     mainProgram = "starlark";
   };
-}
+})

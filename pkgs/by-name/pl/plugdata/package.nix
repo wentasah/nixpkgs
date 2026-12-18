@@ -2,45 +2,44 @@
   lib,
   stdenv,
   fetchFromGitHub,
+  fetchpatch2,
   ensureNewerSourcesForZipFilesHook,
-  makeDesktopItem,
-  imagemagick,
   cmake,
   pkg-config,
   alsa-lib,
+  libx11,
+  libxcursor,
+  libxext,
+  libxinerama,
+  libxrender,
+  libxrandr,
+  libxdmcp,
+  libxtst,
+  xvfb,
   freetype,
-  webkitgtk_4_0,
+  fontconfig,
   zenity,
   curl,
-  xorg,
   python3,
+  libxkbcommon,
+  libGL,
+  libGLU,
+  libjack2,
+  expat,
+  webkitgtk_4_1,
   makeWrapper,
+  writableTmpDirAsHomeHook,
+  nix-update-script,
 }:
-
-let
-  # data copied from build system: https://build.opensuse.org/package/view_file/home:plugdata/plugdata/PlugData.desktop
-  desktopItem = makeDesktopItem {
-    name = "PlugData";
-    desktopName = "PlugData";
-    exec = "plugdata";
-    icon = "plugdata_logo.png";
-    comment = "Pure Data as a plugin, with a new GUI";
-    type = "Application";
-    categories = [
-      "AudioVideo"
-      "Music"
-    ];
-  };
-in
 stdenv.mkDerivation (finalAttrs: {
   pname = "plugdata";
-  version = "0.8.0";
+  version = "0.9.3-2";
 
   src = fetchFromGitHub {
     owner = "plugdata-team";
     repo = "plugdata";
-    rev = "v${finalAttrs.version}";
-    hash = "sha256-qG9fH5C42jiHj03p/KM28jmDIkJkrQMe7fxg92Lg7B4=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-V08xlc14JZZgmXb4Dernnt9vxWDd5l/GHMzolnmCK8Y=";
     fetchSubmodules = true;
   };
 
@@ -48,86 +47,99 @@ stdenv.mkDerivation (finalAttrs: {
     cmake
     pkg-config
     ensureNewerSourcesForZipFilesHook
-    imagemagick
     python3
     makeWrapper
+    writableTmpDirAsHomeHook
   ];
+
   buildInputs = [
     alsa-lib
     curl
     freetype
-    webkitgtk_4_0
-    xorg.libX11
-    xorg.libXcursor
-    xorg.libXext
-    xorg.libXinerama
-    xorg.libXrender
-    xorg.libXrandr
+    fontconfig
+    libGL
+    libGLU
+    libxkbcommon
+    libx11
+    libxcursor
+    libxext
+    libxinerama
+    libxrender
+    libxrandr
+    libxdmcp
+    libxtst
+    xvfb
+    libjack2
+    expat
+    webkitgtk_4_1
   ];
-  # Standard fix for JUCE programs: https://github.com/NixOS/nixpkgs/blob/5014727e62ae7b22fb1afc61d789ca6ad9170435/pkgs/applications/audio/bespokesynth/default.nix#L137
-  env.NIX_LDFLAGS = lib.optionalString stdenv.hostPlatform.isLinux "-rpath ${
-    lib.makeLibraryPath ([
-      xorg.libX11
-      xorg.libXrandr
-      xorg.libXinerama
-      xorg.libXext
-      xorg.libXcursor
-      xorg.libXrender
-    ])
-  }";
-  dontPatchELF = true; # needed or nix will try to optimize the binary by removing "useless" rpath
+
+  env.NIX_LDFLAGS = toString [
+    "-lX11"
+    "-lXext"
+    "-lXcomposite"
+    "-lXcursor"
+    "-lXinerama"
+    "-lXrandr"
+    "-lXtst"
+    "-lXdmcp"
+  ];
+
+  patches = [
+    # fiddle~.c prevents building with gcc15. Upstream puredata has fixed this issue,
+    # but downstream vendored Plugdata has not implemented the patch yet.
+    # This backports the patch.
+    (fetchpatch2 {
+      url = "https://github.com/pure-data/pure-data/commit/95e4105bc1044cbbcbbbcc369480a77c298d7475.patch";
+      hash = "sha256-siwtizmlAS6fTOE1t+VvDKm1F14YquVlt2QAOKOGX2c=";
+      stripLen = 1;
+      extraPrefix = "Libraries/pure-data/";
+    })
+  ];
 
   postPatch = ''
-    # Don't build LV2 plugin (it hangs), and don't automatically install
-    sed -i 's/ LV2 / /g' CMakeLists.txt
+    # Plugdata vendors its own version of Ffmpeg, and this script is used to unpack + build
+    # However, its shebang is broken on nix, so we fix it here.
+    patchShebangs Libraries/pd-else/Source/Shared/ffmpeg/build_ffmpeg.sh
   '';
 
   installPhase = ''
     runHook preInstall
 
     cd .. # build artifacts are placed inside the source directory for some reason
-    mkdir -p $out/{bin,lib/{clap,vst3}}
+    mkdir -p $out/bin $out/lib/clap $out/lib/lv2 $out/lib/vst3
     cp    Plugins/Standalone/plugdata      $out/bin
     cp -r Plugins/CLAP/plugdata{,-fx}.clap $out/lib/clap
     cp -r Plugins/VST3/plugdata{,-fx}.vst3 $out/lib/vst3
+    cp -r Plugins/LV2/plugdata{,-fx}.lv2   $out/lib/lv2
 
-    icon_name="plugdata_logo.png"
-    icon_path="Resources/Icons/$icon_name"
-
-    install -m644 -D "${desktopItem}"/share/applications/* -t $out/share/applications
-    for size in 16 24 32 48 64 128 256 512; do
-      mkdir -p $out/share/icons/hicolor/"$size"x"$size"/apps
-      convert -resize "$size"x"$size" "$icon_path" $out/share/icons/hicolor/"$size"x"$size"/apps/"$icon_name"
-    done
+    install -Dm444 Resources/Icons/plugdata_logo_linux.png $out/share/icons/hicolor/512x512/apps/plugdata.png
+    install -Dm444 Resources/Installer/plugdata.desktop -t $out/share/applications
 
     runHook postInstall
   '';
 
   postInstall = ''
     # Ensure zenity is available, or it won't be able to open new files.
-    # These X11 libs get dlopen'd, they cause visual bugs when unavailable.
     wrapProgram $out/bin/plugdata \
       --prefix PATH : '${
         lib.makeBinPath [
           zenity
         ]
-      }' \
-      --prefix LD_LIBRARY_PATH : '${
-        lib.makeLibraryPath [
-          xorg.libXrandr
-          xorg.libXinerama
-          xorg.libXcursor
-          xorg.libXrender
-        ]
       }'
   '';
 
-  meta = with lib; {
+  passthru.updateScript = nix-update-script { };
+
+  meta = {
     description = "Plugin wrapper around Pure Data to allow patching in a wide selection of DAWs";
     mainProgram = "plugdata";
     homepage = "https://plugdata.org/";
-    license = licenses.gpl3;
-    platforms = platforms.linux;
-    maintainers = with maintainers; [ PowerUser64 ];
+    license = lib.licenses.gpl3;
+    platforms = lib.platforms.linux;
+    maintainers = with lib.maintainers; [
+      PowerUser64
+      l1npengtul
+    ];
   };
 })

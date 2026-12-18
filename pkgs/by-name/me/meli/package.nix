@@ -2,30 +2,34 @@
   stdenv,
   lib,
   fetchzip,
-  fetchpatch,
   rustPlatform,
 
   # native build inputs
+  capnproto,
   pkg-config,
   installShellFiles,
   makeWrapper,
   mandoc,
-  rustfmt,
+  buildPackages,
   file,
+  writableTmpDirAsHomeHook,
 
   # build inputs
   openssl,
   dbus,
   sqlite,
+  nettle,
 
   # runtime deps
   gpgme,
-  gnum4,
+
+  withNotmuch ? true,
+  notmuch,
 }:
 
 rustPlatform.buildRustPackage rec {
   pname = "meli";
-  version = "0.8.10";
+  version = "0.9.0";
 
   src = fetchzip {
     urls = [
@@ -33,59 +37,61 @@ rustPlatform.buildRustPackage rec {
       "https://codeberg.org/meli/meli/archive/v${version}.tar.gz"
       "https://github.com/meli/meli/archive/refs/tags/v${version}.tar.gz"
     ];
-    hash = "sha256-MGnCX/6pnKNxDEqCcVWTl/fteMypk+N2PrJYRMP0sL0=";
+    hash = "sha256-e8KY0t54wWcC2MlWJQkutx1roGj3trgdUSgo/im2TtQ=";
   };
 
-  cargoHash = "sha256-w0fxh3c54Hcczc9NW8heewrRFx7UZnQqAHiQWZ43wKw=";
+  cargoHash = "sha256-qBthm+tFSlzASzCZHlIM8SA9h3wIcWIcL1hif2aHufo=";
 
   # Needed to get openssl-sys to use pkg-config
-  OPENSSL_NO_VENDOR = 1;
+  env.OPENSSL_NO_VENDOR = 1;
 
   nativeBuildInputs = [
+    capnproto
     pkg-config
     installShellFiles
     makeWrapper
     mandoc
-    (rustfmt.override { asNightly = true; })
+    rustPlatform.bindgenHook
+    (buildPackages.rustfmt.override { asNightly = true; })
   ];
 
   buildInputs = [
     openssl
     dbus
     sqlite
+    nettle
   ];
 
   nativeCheckInputs = [
     file
-    gnum4
+    writableTmpDirAsHomeHook
   ];
 
   postInstall = ''
     installManPage meli/docs/*.{1,5,7}
 
     wrapProgram $out/bin/meli \
-      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath [ gpgme ]} \
-      --prefix PATH : ${lib.makeBinPath [ gnum4 ]}
-  '';
+      --prefix LD_LIBRARY_PATH : ${lib.makeLibraryPath ([ gpgme ] ++ lib.optional withNotmuch notmuch)}
 
-  preCheck = ''
-    export HOME=$(mktemp -d)
+    installShellCompletion --cmd meli \
+      --bash <($out/bin/meli completions bash) \
+      --fish <($out/bin/meli completions fish) \
+      --zsh <($out/bin/meli completions zsh)
   '';
 
   checkFlags = [
     "--skip=test_cli_subcommands" # panicking due to sandbox
   ];
 
-  meta = with lib; {
-    broken = (stdenv.hostPlatform.isLinux && stdenv.hostPlatform.isAarch64);
+  meta = {
     description = "Terminal e-mail client and e-mail client library";
     mainProgram = "meli";
-    homepage = "https://meli.delivery";
-    license = licenses.gpl3;
-    maintainers = with maintainers; [
+    homepage = "https://meli-email.org/";
+    license = lib.licenses.gpl3;
+    maintainers = with lib.maintainers; [
       _0x4A6F
       matthiasbeyer
     ];
-    platforms = platforms.linux ++ platforms.darwin;
+    platforms = lib.platforms.linux ++ lib.platforms.darwin;
   };
 }

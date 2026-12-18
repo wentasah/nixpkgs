@@ -2,39 +2,37 @@
   lib,
   buildPythonPackage,
   cliff,
-  doc8,
-  docutils,
-  fetchPypi,
-  hacking,
+  fetchFromGitHub,
   keystoneauth1,
-  openstackclient,
   openstackdocstheme,
   osc-lib,
-  oslotest,
   oslo-serialization,
   oslo-utils,
   pbr,
-  pygments,
-  python-neutronclient,
   requests,
-  requests-mock,
   setuptools,
   sphinx,
   sphinxcontrib-apidoc,
-  stestr,
-  subunit,
-  testscenarios,
+  callPackage,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "python-octaviaclient";
-  version = "3.8.0";
+  version = "3.15.0";
   pyproject = true;
 
-  src = fetchPypi {
-    inherit pname version;
-    hash = "sha256-wrYhCY3gqcklSK8lapsgFq25Yi3awEGgarW2a7W1kO4=";
+  src = fetchFromGitHub {
+    owner = "openstack";
+    repo = "python-octaviaclient";
+    tag = finalAttrs.version;
+    hash = "sha256-fVDz+fJjacvwY3+BeddQ8DPxtHd72rmTB24UIWhjtaU=";
   };
+
+  # Manually set version since pbr wants to get it from git (not in a tarball)
+  env.PBR_VERSION = finalAttrs.version;
+
+  # NOTE(vinetos): This explicit dependency is removed to avoid infinite recursion
+  pythonRemoveDeps = [ "python-openstackclient" ];
 
   build-system = [
     setuptools
@@ -50,40 +48,25 @@ buildPythonPackage rec {
   dependencies = [
     cliff
     keystoneauth1
-    python-neutronclient
-    openstackclient
     osc-lib
     oslo-serialization
     oslo-utils
     requests
   ];
 
-  nativeCheckInputs = [
-    hacking
-    requests-mock
-    doc8
-    docutils
-    pygments
-    subunit
-    oslotest
-    stestr
-    testscenarios
-  ];
+  # Checks moved to 'passthru.tests' to workaround infinite recursion
+  doCheck = false;
 
-  checkPhase = ''
-    runHook preCheck
-
-    stestr run
-
-    runHook postCheck
-  '';
+  passthru.tests = {
+    tests = callPackage ./tests.nix { };
+  };
 
   pythonImportsCheck = [ "octaviaclient" ];
 
-  meta = with lib; {
+  meta = {
     description = "OpenStack Octavia Command-line Client";
-    homepage = "https://opendev.org/openstack/python-octaviaclient/";
-    license = licenses.asl20;
-    maintainers = teams.openstack.members;
+    homepage = "https://github.com/openstack/python-octaviaclient";
+    license = lib.licenses.asl20;
+    teams = [ lib.teams.openstack ];
   };
-}
+})

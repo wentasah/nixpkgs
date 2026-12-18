@@ -1,7 +1,6 @@
 {
   lib,
   buildPythonPackage,
-  pythonOlder,
   fetchFromGitHub,
 
   # build-system
@@ -17,20 +16,22 @@
 
 buildPythonPackage rec {
   pname = "airtouch5py";
-  version = "0.2.11";
+  version = "0.5.1";
   pyproject = true;
-
-  disabled = pythonOlder "3.10";
 
   src = fetchFromGitHub {
     owner = "danzel";
     repo = "airtouch5py";
     tag = version;
-    hash = "sha256-qJSqgdT1G26JOEjmsQv07IdWvApFvtHIdRGi9TFaKZ8=";
+    hash = "sha256-3L+cz59wwd1RDmh6ePeatcaaUY8hJYH13knB7he1CFk=";
   };
 
   build-system = [ poetry-core ];
-  pythonRelaxDeps = [ "crc" ];
+
+  pythonRelaxDeps = [
+    "bitarray"
+    "crc"
+  ];
 
   dependencies = [
     bitarray
@@ -41,11 +42,11 @@ buildPythonPackage rec {
 
   pythonImportsCheck = [ "airtouch5py" ];
 
-  meta = with lib; {
-    changelog = "https://github.com/danzel/airtouch5py/releases/tag/${version}";
+  meta = {
+    changelog = "https://github.com/danzel/airtouch5py/releases/tag/${src.tag}";
     description = "Python client for the airtouch 5";
     homepage = "https://github.com/danzel/airtouch5py";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ jamiemagee ];
+    license = lib.licenses.asl20;
+    maintainers = with lib.maintainers; [ jamiemagee ];
   };
 }

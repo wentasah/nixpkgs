@@ -2,34 +2,36 @@
   lib,
   python3,
   fetchFromGitHub,
-  systemd,
+  systemdLibs,
   xrandr,
   installShellFiles,
   desktop-file-utils,
+  udevCheckHook,
 }:
 
-python3.pkgs.buildPythonApplication rec {
+python3.pkgs.buildPythonApplication (finalAttrs: {
   pname = "autorandr";
   version = "1.15";
-  format = "other";
+  pyproject = false;
 
   src = fetchFromGitHub {
     owner = "phillipberndt";
     repo = "autorandr";
-    tag = version;
+    tag = finalAttrs.version;
     hash = "sha256-8FMfy3GCN4z/TnfefU2DbKqV3W35I29/SuGGqeOrjNg";
   };
 
   nativeBuildInputs = [
     installShellFiles
     desktop-file-utils
+    udevCheckHook
   ];
   propagatedBuildInputs = with python3.pkgs; [ packaging ];
 
   buildPhase = ''
     substituteInPlace autorandr.py \
-      --replace 'os.popen("xrandr' 'os.popen("${xrandr}/bin/xrandr' \
-      --replace '["xrandr"]' '["${xrandr}/bin/xrandr"]'
+      --replace-fail 'os.popen("xrandr' 'os.popen("${xrandr}/bin/xrandr' \
+      --replace-fail '["xrandr"]' '["${xrandr}/bin/xrandr"]'
   '';
 
   patches = [ ./0001-don-t-use-sys.executable.patch ];
@@ -56,13 +58,13 @@ python3.pkgs.buildPythonApplication rec {
     make install TARGETS='manpage' PREFIX=$man
 
     ${
-      if systemd != null then
+      if systemdLibs != null then
         ''
           make install TARGETS='systemd udev' PREFIX=$out DESTDIR=$out \
             SYSTEMD_UNIT_DIR=/lib/systemd/system \
             UDEV_RULES_DIR=/etc/udev/rules.d
           substituteInPlace $out/etc/udev/rules.d/40-monitor-hotplug.rules \
-            --replace /bin/systemctl "/run/current-system/systemd/bin/systemctl"
+            --replace-fail /bin/systemctl "/run/current-system/systemd/bin/systemctl"
         ''
       else
         ''
@@ -76,12 +78,12 @@ python3.pkgs.buildPythonApplication rec {
     runHook postInstall
   '';
 
-  meta = with lib; {
+  meta = {
     homepage = "https://github.com/phillipberndt/autorandr/";
     description = "Automatically select a display configuration based on connected devices";
-    license = licenses.gpl3Plus;
-    maintainers = with maintainers; [ coroa ];
-    platforms = platforms.unix;
+    license = lib.licenses.gpl3Plus;
+    maintainers = with lib.maintainers; [ j0schu ];
+    platforms = lib.platforms.unix;
     mainProgram = "autorandr";
   };
-}
+})

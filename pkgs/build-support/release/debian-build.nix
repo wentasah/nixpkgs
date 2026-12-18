@@ -69,14 +69,14 @@ vmTools.runInLinuxImage (
           # the log file
           export PAGER=cat
           ${checkinstall}/sbin/checkinstall --nodoc -y -D \
-            --fstrans=${if fsTranslation then "yes" else "no"} \
+            --fstrans=${lib.boolToYesNo fsTranslation} \
             --requires="${lib.concatStringsSep "," debRequires}" \
             --provides="${lib.concatStringsSep "," debProvides}" \
             ${
               if (src ? version) then "--pkgversion=$(echo ${src.version} | tr _ -)" else "--pkgversion=0.0.0"
             } \
-            ''${debMaintainer:+--maintainer="'$debMaintainer'"} \
-            ''${debName:+--pkgname="'$debName'"} \
+            ''${debMaintainer:+--maintainer="$debMaintainer"} \
+            ''${debName:+--pkgname="$debName"} \
             $checkInstallFlags \
             -- \
             $SHELL -c "''${installCommand:-make install}"

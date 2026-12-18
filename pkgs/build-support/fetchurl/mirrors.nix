@@ -1,9 +1,6 @@
 {
 
-  # Content-addressable Nix mirrors
-  hashedMirrors = [
-    "https://tarballs.nixos.org"
-  ];
+  hashedMirrors = throw "Use config.hashedMirrors instead of (import ./pkgs/build-support/fetchurl/mirrors.nix).hashedMirrors";
 
   # Mirrors for mirror://site/filename URIs, where "site" is
   # "sourceforge", "gnu", etc.
@@ -38,9 +35,10 @@
     # http://bioconductor.fmrp.usp.br/
     # http://mirror.aarnet.edu.au/pub/bioconductor/
     # http://watson.nci.nih.gov/bioc_mirror/
+    # http://bioconductor.jp/packages/
     "https://bioconductor.statistik.tu-dortmund.de/packages/"
     "https://mirrors.ustc.edu.cn/bioc/"
-    "http://bioconductor.jp/packages/"
+    "https://bioconductor.org/packages/"
   ];
 
   # CRAN mirrors
@@ -56,10 +54,13 @@
   ];
 
   # GCC
+  # The commented out ones don't seem to be keeping up with the latest releases
+  # as of 2026-07-07 they don't have tarballs for 14.4 or 15.3
   gcc = [
-    "https://mirror.koddos.net/gcc/"
-    "https://bigsearcher.com/mirrors/gcc/"
-    "ftp://ftp.nluug.nl/mirror/languages/gcc/"
+    # "https://mirror.koddos.net/gcc/"
+    # "https://bigsearcher.com/mirrors/gcc/"
+    "https://mirrorservice.org/sites/sourceware.org/pub/gcc/"
+    # "ftp://ftp.nluug.nl/mirror/languages/gcc/"
     "ftp://ftp.fu-berlin.de/unix/languages/gcc/"
     "ftp://ftp.irisa.fr/pub/mirrors/gcc.gnu.org/gcc/"
     "ftp://gcc.gnu.org/pub/gcc/"
@@ -69,12 +70,6 @@
   gnome = [
     # This one redirects to some mirror closeby, so it should be all you need
     "https://download.gnome.org/"
-
-    "https://fr2.rpmfind.net/linux/gnome.org/"
-    "https://ftp.acc.umu.se/pub/GNOME/"
-    "https://ftp.belnet.be/mirror/ftp.gnome.org/"
-    "ftp://ftp.cse.buffalo.edu/pub/Gnome/"
-    "ftp://ftp.nara.wide.ad.jp/pub/X11/GNOME/"
   ];
 
   # GNU (https://www.gnu.org/prep/ftp.html)
@@ -99,9 +94,7 @@
   gnupg = [
     "https://gnupg.org/ftp/gcrypt/"
     "https://mirrors.dotsrc.org/gcrypt/"
-    "https://ftp.heanet.ie/mirrors/ftp.gnupg.org/gcrypt/"
     "https://www.mirrorservice.org/sites/ftp.gnupg.org/gcrypt/"
-    "http://www.ring.gr.jp/pub/net/"
   ];
 
   # IBiblio (former metalab/sunsite)
@@ -123,9 +116,9 @@
     "ftp://ftp.sunet.se/mirror/imagemagick.org/ftp/" # also contains older versions removed from most mirrors
   ];
 
+  # See https://download.kde.org/ls-lR.mirrorlist
   kde = [
     "https://download.kde.org/"
-    "https://ftp.funet.fi/pub/mirrors/ftp.kde.org/pub/kde/"
   ];
 
   # kernel.org's /pub (/pub/{linux,software}) tree
@@ -165,9 +158,43 @@
     "https://ftp.postgresql.org/pub/"
   ];
 
-  # Qt
+  # QT Mirrors (https://download.qt.io/static/mirrorlist/)
   qt = [
     "https://download.qt.io/"
+
+    # Europe
+    "https://www.mirrorservice.org/sites/download.qt-project.org/"
+    "https://qt-mirror.dannhauer.de/"
+    "https://ftp.fau.de/qtproject/"
+    "https://mirror.netcologne.de/qtproject/"
+    "https://mirrors.dotsrc.org/qtproject/"
+    "https://www.nic.funet.fi/pub/mirrors/download.qt-project.org/"
+    "https://mirrors.20i.com/pub/qt.io/"
+    "https://mirrors.ukfast.co.uk/sites/qt.io/"
+    "https://ftp.nluug.nl/languages/qt/"
+    "https://ftp.icm.edu.pl/packages/qt/"
+    "https://mirror.accum.se/mirror/qt.io/qtproject/"
+
+    # North America
+    "https://qt.mirror.constant.com/"
+    "https://mirrors.ocf.berkeley.edu/qt/"
+
+    # Asia
+    "https://mirror.bjtu.edu.cn/qt/"
+    "https://mirror.nyist.edu.cn/qt/"
+    "https://mirrors.sjtug.sjtu.edu.cn/qt/"
+    "https://mirrors.sau.edu.cn/qt/"
+    "https://mirrors.ustc.edu.cn/qtproject/"
+    "https://ftp.jaist.ac.jp/pub/qtproject/"
+    "https://ftp.yz.yamagata-u.ac.jp/pub/qtproject/"
+    "https://mirror.maeen.sa/qtproject/"
+    "https://mirror.ossplanet.net/qtproject/"
+
+    # Oceania
+    "https://mirror.aarnet.edu.au/pub/qtproject/"
+
+    # Africa
+    "https://qtproject.mirror.liquidtelecom.com/"
   ];
 
   # Sage mirrors (https://www.sagemath.org/mirrors.html)
@@ -215,13 +242,19 @@
 
   # SAMBA
   samba = [
-    "https://www.samba.org/ftp/"
-    "http://www.samba.org/ftp/"
+    "https://download.samba.org/pub/"
+    "http://download.samba.org/pub/"
   ];
 
   # GNU Savannah
   savannah = [
-    # Mirrors from https://download-mirror.savannah.gnu.org/releases/00_MIRRORS.html
+    # Try the official HTTP(S) dispatchers first.
+    # These generate redirects to mirrors appropriate for the user.
+    "https://download.savannah.gnu.org/releases/"
+    "https://download.savannah.nongnu.org/releases/"
+
+    # If the above fail, try some individual mirrors.
+    # These are taken from https://download-mirror.savannah.gnu.org/releases/00_MIRRORS.html
     "https://mirror.easyname.at/nongnu/"
     "https://savannah.c3sl.ufpr.br/"
     "https://mirror.csclub.uwaterloo.ca/nongnu/"
@@ -335,6 +368,17 @@
   # Python Test-PyPI
   testpypi = [
     "https://test.pypi.io/packages/source/"
+  ];
+
+  # TeX historic archive (see https://tug.org/historic/)
+  texhistoric = [
+    "https://ftp.math.utah.edu/pub/tex/historic/"
+    "https://texlive.info/historic/"
+    "https://ftp.tu-chemnitz.de/pub/tug/historic/"
+    "https://pi.kwarc.info/historic/"
+    "https://mirrors.tuna.tsinghua.edu.cn/tex-historic-archive/"
+    "https://mirror.nju.edu.cn/tex-historic/"
+    "ftp://tug.org/texlive/historic/"
   ];
 
   ### Linux distros

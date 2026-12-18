@@ -5,28 +5,30 @@
   jdk8,
   unzrip,
 }:
-
 stdenv.mkDerivation (finalAttrs: {
   pname = "xmage";
-  version = "1.4.51-dev_2024-01-30_19-35";
+  version = "1.4.63-dev_2026-11-17_18-06";
 
   src = fetchurl {
-    url = "http://xmage.today/files/mage-full_${finalAttrs.version}.zip";
-    sha256 = "sha256-ogi0hd2FoulTnc3gg5cpLwr4Jln71YA0WBBZFOT6apg=";
+    url = "https://github.com/magefree/mage/releases/download/${finalAttrs.passthru.tag}/mage-full_${finalAttrs.version}.zip";
+    hash = "sha256-tvXRgqr9QOUx4FZHoVJFRW/55+PV72hM2UavOXFQ8ZE=";
   };
 
   preferLocalBuild = true;
 
+  nativeBuildInputs = [ unzrip ];
+
+  sourceRoot = "source";
+
   unpackPhase = ''
-    ${unzrip}/bin/unzrip $src
+    runHook preUnpack
+    unzrip $src -d "$sourceRoot"
+    runHook postUnpack
   '';
 
   installPhase =
     let
-      # upstream maintainers forgot to update version, so manual override for now
-      # strVersion = lib.substring 0 6 finalAttrs.version;
-      strVersion = "1.4.50";
-
+      strVersion = lib.substring 0 6 finalAttrs.version;
     in
     ''
       mkdir -p $out/bin
@@ -39,16 +41,21 @@ stdenv.mkDerivation (finalAttrs: {
       chmod +x $out/bin/xmage
     '';
 
-  meta = with lib; {
+  passthru = {
+    tag = "xmage_1.4.63V2";
+    updateScript = ./update.sh;
+  };
+
+  meta = {
     description = "Magic Another Game Engine";
     mainProgram = "xmage";
-    sourceProvenance = with sourceTypes; [ binaryBytecode ];
-    license = licenses.mit;
-    maintainers = with maintainers; [
+    sourceProvenance = with lib.sourceTypes; [ binaryBytecode ];
+    license = lib.licenses.mit;
+    maintainers = with lib.maintainers; [
       matthiasbeyer
       abueide
     ];
-    homepage = "http://xmage.de/";
+    homepage = "https://xmage.today/";
+    changelog = "https://github.com/magefree/mage/releases/tag/${finalAttrs.passthru.tag}";
   };
-
 })

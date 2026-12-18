@@ -2,28 +2,57 @@
   lib,
   buildGoModule,
   fetchFromGitHub,
+  versionCheckHook,
 }:
 
-let
+buildGoModule (finalAttrs: {
   pname = "gate";
-  version = "0.42.0";
-in
-buildGoModule {
-  inherit pname version;
+  version = "0.83.4";
 
   src = fetchFromGitHub {
     owner = "minekube";
     repo = "gate";
-    tag = "v${version}";
-    hash = "sha256-a2rt+V6y8lyBMSG49eWLTPeLZKIjq+a5NBL+agIL1dg=";
+    tag = "v${finalAttrs.version}";
+    hash = "sha256-V5A3RjiZ3D0qd3Ki1h/TC/8GouMTO+QFLNDbF0ZZNnY=";
   };
 
-  vendorHash = "sha256-5s96L9KWeiS//21mQMn8ka82Uk4rMbq/8I+l67HTSA8=";
+  # go mod vendor fails on geyserlite and vialite: their optional //go:embed assets
+  # (behind the geyserlite_embed and vialite_embed build tags) aren't in the modules
+  proxyVendor = true;
+  vendorHash = "sha256-3PRurHB8hY/nfumXXW8W4oW/TNA4r98rlc6ROFEd8iQ=";
 
   ldflags = [
     "-s"
     "-w"
+    "-X go.minekube.com/gate/pkg/version.Version=${finalAttrs.version}"
   ];
+
+  # tests bind UDP ports
+  __darwinAllowLocalNetworking = true;
+
+  checkFlags =
+    let
+      # these tests of upstream's CI and release scripts create helper scripts with a
+      # /usr/bin/env shebang, which doesn't exist in the sandbox
+      skippedTests = [
+        "TestLintWrapperSelfTestRuns"
+        "TestPublishImagesFailsClosedOnANonTransientFailure"
+        "TestPublishImagesRetriesOnlyTheRegistryReadAfterWriteRace"
+        "TestPublishImagesRetryIsBounded"
+        "TestVerifyPublishedImagesIsFailClosed"
+      ];
+    in
+    [ "-skip=^${lib.concatStringsSep "$|^" skippedTests}$" ];
+
+  # this test requires network access, therefore it should not be run
+  preCheck = ''
+    rm ./pkg/edition/bedrock/geyser/managed/download_test.go
+  '';
+
+  excludedPackages = [ ".web" ];
+
+  nativeInstallCheckInputs = [ versionCheckHook ];
+  doInstallCheck = true;
 
   meta = {
     description = "High-Performance, Low-Memory, Lightweight, Extensible Minecraft Reverse Proxy";
@@ -37,4 +66,4 @@ buildGoModule {
     maintainers = with lib.maintainers; [ XBagon ];
     mainProgram = "gate";
   };
-}
+})

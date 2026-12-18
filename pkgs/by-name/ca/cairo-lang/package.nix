@@ -4,24 +4,33 @@
   fetchFromGitHub,
   rustfmt,
   perl,
+  pkg-config,
+  aws-lc,
+  openssl,
 }:
 
-rustPlatform.buildRustPackage rec {
+rustPlatform.buildRustPackage (finalAttrs: {
   pname = "cairo";
-  version = "2.9.2";
+  version = "2.21.0";
 
   src = fetchFromGitHub {
     owner = "starkware-libs";
     repo = "cairo";
-    rev = "v${version}";
-    hash = "sha256-zjgCOrTlIPN4aU0+FCohJmISPiwpppj3zO/7unVi/iU=";
+    rev = "v${finalAttrs.version}";
+    hash = "sha256-h5oQbpumzl1oJb5GAaiQhp2Yk4efF+oYTNdeZxrE02Y=";
   };
 
-  cargoHash = "sha256-2qm2hL4M2xHidRYF9Fhxxn2IG22mPEBZW5yhu6wPVDY=";
+  cargoHash = "sha256-SMfqU2DH20CHu/lsYex0F7c9DClMYCL2kgWeqxw1LW0=";
 
   # openssl crate requires perl during build process
   nativeBuildInputs = [
     perl
+    pkg-config
+  ];
+
+  buildInputs = [
+    aws-lc
+    openssl
   ];
 
   nativeCheckInputs = [
@@ -41,10 +50,10 @@ rustPlatform.buildRustPackage rec {
     cp -r corelib $out/
   '';
 
-  meta = with lib; {
+  meta = {
     description = "Turing-complete language for creating provable programs for general computation";
     homepage = "https://github.com/starkware-libs/cairo";
-    license = licenses.asl20;
-    maintainers = with maintainers; [ raitobezarius ];
+    license = lib.licenses.asl20;
+    maintainers = [ ];
   };
-}
+})

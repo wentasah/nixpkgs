@@ -3,13 +3,13 @@
   lib,
   stdenv,
   fetchurl,
+  fetchpatch,
   gettext,
   meson,
   ninja,
   pkg-config,
   perl,
   python3,
-  python3Packages,
   libiconv,
   zlib,
   libffi,
@@ -23,16 +23,15 @@
   docutils,
   gi-docgen,
   # use util-linuxMinimal to avoid circular dependency (util-linux, systemd, glib)
-  util-linuxMinimal ? null,
+  util-linuxMinimal,
   buildPackages,
 
   # this is just for tests (not in the closure of any regular package)
+  glib,
   dbus,
   tzdata,
   desktop-file-utils,
   shared-mime-info,
-  darwin,
-  makeHardcodeGsettingsPatch,
   testers,
   gobject-introspection,
   libsystemtap,
@@ -44,9 +43,14 @@
     && stdenv.hostPlatform.isLittleEndian == stdenv.buildPlatform.isLittleEndian,
 }:
 
-assert stdenv.hostPlatform.isLinux -> util-linuxMinimal != null;
-
 let
+  glib-untested = glib.overrideAttrs { doCheck = false; };
+  # break dependency cycles
+  # these things are only used for tests, they don't get into the closure
+  dbus' = dbus.override { enableSystemd = false; };
+  shared-mime-info' = shared-mime-info.override { glib = glib-untested; };
+  desktop-file-utils' = desktop-file-utils.override { glib = glib-untested; };
+
   gobject-introspection' = buildPackages.gobject-introspection.override {
     propagateFullGlib = false;
     # Avoid introducing cairo, which enables gobjectSupport by default.
@@ -65,18 +69,20 @@ let
     else
       "2.0-0.lib";
 
-  systemtap' = buildPackages.linuxPackages.systemtap.override { withStap = false; };
+  systemtap' = buildPackages.systemtap-sdt;
 
   withDtrace =
     lib.meta.availableOn stdenv.buildPlatform systemtap'
     &&
       # dtrace support requires sys/sdt.h header
       lib.meta.availableOn stdenv.hostPlatform libsystemtap;
+
+  withSysprofCapture = !stdenv.hostPlatform.isWindows && !stdenv.hostPlatform.isFreeBSD;
 in
 
 stdenv.mkDerivation (finalAttrs: {
   pname = "glib";
-  version = "2.82.1";
+  version = "2.90.1";
 
   outputs = [
     "bin"
@@ -89,14 +95,11 @@ stdenv.mkDerivation (finalAttrs: {
 
   src = fetchurl {
     url = "mirror://gnome/sources/glib/${lib.versions.majorMinor finalAttrs.version}/glib-${finalAttrs.version}.tar.xz";
-    hash = "sha256-R4Y0RAv1LuTsRCjVWHhzmMC+awQ8UhvrMIM0s9tEiaY=";
+    hash = "sha256-k8lBqhfV6x1T/oODZfKai05TnCIqJW2XTsjzD8QT45Y=";
   };
 
   patches =
-    lib.optionals stdenv.hostPlatform.isDarwin [
-      ./darwin-compilation.patch
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isMusl [
+    lib.optionals stdenv.hostPlatform.isMusl [
       ./quark_init_on_demand.patch
       ./gobject_init_on_demand.patch
     ]
@@ -151,73 +154,68 @@ stdenv.mkDerivation (finalAttrs: {
       # and by default meson installs in to $out/share/gdb/auto-load
       # which does not help
       ./gdb_script.patch
+
+      # Fix buffer overflow in `g_unix_socket_address_to_native` causing the
+      # `glib:gdbus-server-auth` test to fail.
+      # Upstream issue: https://gitlab.gnome.org/GNOME/glib/-/work_items/4110
+      # Upstream PR: https://gitlab.gnome.org/GNOME/glib/-/merge_requests/5473
+      (fetchpatch {
+        name = "fix-gdbus-server-auth-test.patch";
+        url = "https://gitlab.gnome.org/GNOME/glib/-/commit/e0eb65127608e7935d6951a540520655e5e7b710.patch";
+        hash = "sha256-I/KY73uBfswdTs5gCIC622enQi/gmUERPPJpLR19Lks=";
+      })
     ];
 
   strictDeps = true;
 
-  buildInputs =
-    [
-      finalAttrs.setupHook
-    ]
-    ++ lib.optionals (!stdenv.hostPlatform.isFreeBSD) [
-      libsysprof-capture
-    ]
-    ++ [
-      pcre2
-    ]
-    ++ lib.optionals (!stdenv.hostPlatform.isWindows) [
-      bash
-      gnum4 # install glib-gettextize and m4 macros for other apps to use
-    ]
-    ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform elfutils) [
-      elfutils
-    ]
-    ++ lib.optionals withDtrace [
-      libsystemtap
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isLinux [
-      libselinux
-      util-linuxMinimal # for libmount
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isDarwin (
-      with darwin.apple_sdk.frameworks;
-      [
-        AppKit
-        Carbon
-        Cocoa
-        CoreFoundation
-        CoreServices
-        Foundation
-      ]
-    );
+  buildInputs = [
+    finalAttrs.setupHook
+  ]
+  ++ lib.optionals withSysprofCapture [
+    libsysprof-capture
+  ]
+  ++ [
+    pcre2
+  ]
+  ++ lib.optionals (!stdenv.hostPlatform.isWindows) [
+    bash
+    gnum4 # install glib-gettextize and m4 macros for other apps to use
+  ]
+  ++ lib.optionals (lib.meta.availableOn stdenv.hostPlatform elfutils) [
+    elfutils
+  ]
+  ++ lib.optionals withDtrace [
+    libsystemtap
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isLinux [
+    libselinux
+    util-linuxMinimal # for libmount
+  ];
 
   depsBuildBuild = [
     pkg-config # required to find native gi-docgen
   ];
 
-  nativeBuildInputs =
-    [
-      docutils # for rst2man, rst2html5
-      meson
-      ninja
-      pkg-config
-      perl
-      python3
-      python3Packages.packaging # mostly used to make meson happy
-      python3Packages.wrapPython # for patchPythonScript
-      gettext
-      libxslt
-    ]
-    ++ lib.optionals withIntrospection [
-      gi-docgen
-      gobject-introspection'
-    ]
-    ++ lib.optionals (withIntrospection && !stdenv.buildPlatform.canExecute stdenv.hostPlatform) [
-      mesonEmulatorHook
-    ]
-    ++ lib.optionals withDtrace [
-      systemtap' # for dtrace
-    ];
+  nativeBuildInputs = [
+    docutils # for rst2man, rst2html5
+    meson
+    ninja
+    pkg-config
+    perl
+    python3
+    gettext
+    libxslt
+  ]
+  ++ lib.optionals withIntrospection [
+    gi-docgen
+    gobject-introspection'
+  ]
+  ++ lib.optionals (withIntrospection && !stdenv.buildPlatform.canExecute stdenv.hostPlatform) [
+    mesonEmulatorHook
+  ]
+  ++ lib.optionals withDtrace [
+    systemtap' # for dtrace
+  ];
 
   propagatedBuildInputs = [
     zlib
@@ -228,31 +226,28 @@ stdenv.mkDerivation (finalAttrs: {
 
   nativeCheckInputs = [
     tzdata
-    desktop-file-utils
-    shared-mime-info
+    desktop-file-utils'
+    shared-mime-info'
   ];
 
-  mesonFlags =
-    [
-      "-Dglib_debug=disabled" # https://gitlab.gnome.org/GNOME/glib/-/issues/3421#note_2206315
-      "-Ddocumentation=true" # gvariant specification can be built without gi-docgen
-      (lib.mesonEnable "dtrace" withDtrace)
-      (lib.mesonEnable "systemtap" withDtrace) # requires dtrace option to be enabled
-      "-Dnls=enabled"
-      "-Ddevbindir=${placeholder "dev"}/bin"
-      (lib.mesonEnable "introspection" withIntrospection)
-      # FIXME: Fails when linking target glib/tests/libconstructor-helper.so
-      # relocation R_X86_64_32 against hidden symbol `__TMC_END__' can not be used when making a shared object
-      "-Dtests=${lib.boolToString (!stdenv.hostPlatform.isStatic)}"
-    ]
-    ++ lib.optionals (!lib.meta.availableOn stdenv.hostPlatform elfutils) [
-      "-Dlibelf=disabled"
-    ]
-    ++ lib.optionals stdenv.hostPlatform.isFreeBSD [
-      "-Db_lundef=false"
-      "-Dxattr=false"
-      "-Dsysprof=disabled" # sysprof-capture does not build on FreeBSD
-    ];
+  mesonFlags = [
+    "-Dglib_debug=disabled" # https://gitlab.gnome.org/GNOME/glib/-/issues/3421#note_2206315
+    "-Ddocumentation=true" # gvariant specification can be built without gi-docgen
+    (lib.mesonEnable "dtrace" withDtrace)
+    (lib.mesonEnable "systemtap" withDtrace) # requires dtrace option to be enabled
+    "-Dnls=enabled"
+    "-Ddevbindir=${placeholder "dev"}/bin"
+    (lib.mesonEnable "introspection" withIntrospection)
+    # FIXME: Fails when linking target glib/tests/libconstructor-helper.so
+    # relocation R_X86_64_32 against hidden symbol `__TMC_END__' can not be used when making a shared object
+    "-Dtests=${lib.boolToString (!stdenv.hostPlatform.isStatic)}"
+    (lib.mesonEnable "libelf" (lib.meta.availableOn stdenv.hostPlatform elfutils))
+    # sysprof-capture does not build on Windows
+    (lib.mesonEnable "sysprof" withSysprofCapture)
+  ]
+  ++ lib.optionals stdenv.hostPlatform.isFreeBSD [
+    "-Dxattr=false"
+  ];
 
   env = {
     NIX_CFLAGS_COMPILE = toString [
@@ -261,36 +256,34 @@ stdenv.mkDerivation (finalAttrs: {
       # we're using plain
       "-DG_DISABLE_CAST_CHECKS"
     ];
+    DETERMINISTIC_BUILD = 1;
   };
 
-  postPatch =
-    ''
-      patchShebangs glib/gen-unicode-tables.pl
-      patchShebangs glib/tests/gen-casefold-txt.py
-      patchShebangs glib/tests/gen-casemap-txt.py
-      patchShebangs tools/gen-visibility-macros.py
-      patchShebangs tests
+  postPatch = ''
+    patchShebangs glib/gen-unicode-tables.pl
+    patchShebangs glib/tests/gen-casefold-txt.py
+    patchShebangs glib/tests/gen-casemap-txt.py
+    patchShebangs tools/gen-visibility-macros.py
+    patchShebangs tests
 
-      # Needs machine-id, comment the test
-      sed -e '/\/gdbus\/codegen-peer-to-peer/ s/^\/*/\/\//' -i gio/tests/gdbus-peer.c
-      sed -e '/g_test_add_func/ s/^\/*/\/\//' -i gio/tests/gdbus-address-get-session.c
-      # All gschemas fail to pass the test, upstream bug?
-      sed -e '/g_test_add_data_func/ s/^\/*/\/\//' -i gio/tests/gschema-compile.c
-      # Cannot reproduce the failing test_associations on hydra
-      sed -e '/\/appinfo\/associations/d' -i gio/tests/appinfo.c
-      # Needed because of libtool wrappers
-      sed -e '/g_subprocess_launcher_set_environ (launcher, envp);/a g_subprocess_launcher_setenv (launcher, "PATH", g_getenv("PATH"), TRUE);' -i gio/tests/gsubprocess.c
-    ''
-    + lib.optionalString stdenv.hostPlatform.isWindows ''
-      substituteInPlace gio/win32/meson.build \
-        --replace "libintl, " ""
-    '';
+    # Needs machine-id, comment the test
+    sed -e '/\/gdbus\/codegen-peer-to-peer/ s/^\/*/\/\//' -i gio/tests/gdbus-peer.c
+    sed -e '/g_test_add_func/ s/^\/*/\/\//' -i gio/tests/gdbus-address-get-session.c
+    # All gschemas fail to pass the test, upstream bug?
+    sed -e '/g_test_add_data_func/ s/^\/*/\/\//' -i gio/tests/gschema-compile.c
+    # Cannot reproduce the failing test_associations on hydra
+    sed -e '/\/appinfo\/associations/d' -i gio/tests/appinfo.c
+    # Needed because of libtool wrappers
+    sed -e '/g_subprocess_launcher_set_environ (launcher, envp);/a g_subprocess_launcher_setenv (launcher, "PATH", g_getenv("PATH"), TRUE);' -i gio/tests/gsubprocess.c
+  ''
+  + lib.optionalString stdenv.hostPlatform.isWindows ''
+    substituteInPlace gio/win32/meson.build \
+      --replace "libintl, " ""
+  '';
 
   postConfigure = ''
     patchShebangs gio/gdbus-2.0/codegen/gdbus-codegen gobject/glib-{genmarshal,mkenums}
   '';
-
-  DETERMINISTIC_BUILD = 1;
 
   postInstall = ''
     moveToOutput "share/glib-2.0" "$dev"
@@ -307,11 +300,6 @@ stdenv.mkDerivation (finalAttrs: {
     for i in $dev/bin/*; do
       moveToOutput "share/bash-completion/completions/''${i##*/}" "$dev"
     done
-  '';
-
-  preFixup = lib.optionalString (!stdenv.hostPlatform.isStatic) ''
-    buildPythonPath ${python3Packages.packaging}
-    patchPythonScript "$dev/share/glib-2.0/codegen/utils.py"
   '';
 
   # Move man pages to the same output as their binaries (needs to be
@@ -333,8 +321,8 @@ stdenv.mkDerivation (finalAttrs: {
     export XDG_CACHE_HOME="$TMP"
     export XDG_RUNTIME_HOME="$TMP"
     export HOME="$TMP"
-    export XDG_DATA_DIRS="${desktop-file-utils}/share:${shared-mime-info}/share"
-    export G_TEST_DBUS_DAEMON="${dbus}/bin/dbus-daemon"
+    export XDG_DATA_DIRS="${desktop-file-utils'}/share:${shared-mime-info'}/share"
+    export G_TEST_DBUS_DAEMON="${dbus'}/bin/dbus-daemon"
 
     # pkg_config_tests expects a PKG_CONFIG_PATH that points to meson-private, wrapped pkg-config
     # tries to be clever and picks up the wrong glib at the end.
@@ -378,36 +366,22 @@ stdenv.mkDerivation (finalAttrs: {
       packageName = "glib";
       versionPolicy = "odd-unstable";
     };
-
-    mkHardcodeGsettingsPatch =
-      {
-        src,
-        glib-schema-to-var,
-      }:
-      builtins.trace
-        "glib.mkHardcodeGsettingsPatch is deprecated, please use makeHardcodeGsettingsPatch instead"
-        (makeHardcodeGsettingsPatch {
-          inherit src;
-          schemaIdToVariableMapping = glib-schema-to-var;
-        });
   };
 
-  meta = with lib; {
+  __structuredAttrs = true;
+
+  meta = {
     description = "C library of programming buildings blocks";
     homepage = "https://gitlab.gnome.org/GNOME/glib";
-    license = licenses.lgpl21Plus;
-    maintainers =
-      teams.gnome.members
-      ++ (with maintainers; [
-        lovek323
-        raskin
-      ]);
+    license = lib.licenses.lgpl21Plus;
+    identifiers.cpeParts = lib.meta.cpeFullVersionWithVendor "gnome" finalAttrs.version;
+    teams = [ lib.teams.gnome ];
     pkgConfigModules = [
       "gio-2.0"
       "gobject-2.0"
       "gthread-2.0"
     ];
-    platforms = platforms.unix ++ platforms.windows;
+    platforms = lib.platforms.unix ++ lib.platforms.windows;
 
     longDescription = ''
       GLib provides the core application building blocks for libraries

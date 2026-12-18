@@ -9,6 +9,7 @@ let
   LAMMPS_SHARED_LIB = "${lib.getLib lammps}/lib/liblammps${stdenv.hostPlatform.extensions.library}";
 in
 buildPythonPackage {
+  format = "setuptools";
   inherit (lammps) pname version src;
 
   env = {
@@ -30,7 +31,6 @@ buildPythonPackage {
 
   pythonImportsCheck = [
     "lammps"
-    "lammps.pylammps"
   ];
 
   # We could potentially run other examples, but some of them are so old that

@@ -2,41 +2,38 @@
   lib,
   buildPythonPackage,
   fetchFromGitHub,
-  blinker,
   flask,
+  flit-core,
   pytestCheckHook,
-  setuptools,
 }:
 
 buildPythonPackage rec {
   pname = "flask-principal";
-  version = "0.4.0";
+  version = "0.5.0";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "pallets-eco";
     repo = "flask-principal";
     tag = version;
-    hash = "sha256-E9urzZc7/QtzAohSNAJsQtykrplb+MC189VGZI5kmEE=";
+    hash = "sha256-macg0+NJSJlhvWA3T7eYF/xXDA4VgzHL7/4IONWLej8=";
   };
 
-  build-system = [ setuptools ];
+  build-system = [ flit-core ];
 
   dependencies = [
     flask
-    blinker
   ];
 
   pythonImportsCheck = [ "flask_principal" ];
 
   nativeCheckInputs = [ pytestCheckHook ];
 
-  pytestFlagsArray = [ "test_principal.py" ];
-
-  meta = with lib; {
+  meta = {
     homepage = "http://packages.python.org/Flask-Principal/";
+    changelog = "https://github.com/pallets-eco/flask-principal/blob/${src.tag}/CHANGES";
     description = "Identity management for flask";
-    license = licenses.mit;
-    maintainers = with maintainers; [ abbradar ];
+    license = lib.licenses.mit;
+    maintainers = [ ];
   };
 }

@@ -1,8 +1,9 @@
 {
   lib,
-  stdenv,
+  stdenvNoCC,
   fetchurl,
   cabextract,
+  installFonts,
 }:
 
 let
@@ -62,11 +63,11 @@ let
     hash = "sha256-LOgNEsM+dANEreP2LsFi+pAnBNDMFB9Pg+KJAahlC6s=";
   };
 in
-stdenv.mkDerivation {
+stdenvNoCC.mkDerivation {
   pname = "corefonts";
   version = "1";
 
-  exes = map (
+  srcs = map (
     { name, hash }:
     fetchurl {
       url = "mirror://sourceforge/corefonts/the%20fonts/final/${name}32.exe";
@@ -74,14 +75,21 @@ stdenv.mkDerivation {
     }
   ) fonts;
 
-  nativeBuildInputs = [ cabextract ];
+  nativeBuildInputs = [
+    cabextract
+    installFonts
+  ];
 
-  buildCommand = ''
-    for i in $exes; do
+  unpackPhase = ''
+    runHook preUnpack
+    for i in "''${srcs[@]}"; do
       cabextract --lowercase $i
     done
     cabextract --lowercase viewer1.cab
+    runHook postUnpack
+  '';
 
+  preInstall = ''
     # rename to more standard names
     # handle broken macOS file-system
     mv andalemo.ttf  Andale_Mono.ttf
@@ -121,9 +129,9 @@ stdenv.mkDerivation {
     mv verdanaz.ttf  Verdana_Bold_Italic.ttf
     mv webdings.ttf  Webdings.ttf.tmp
     mv Webdings.ttf.tmp  Webdings.ttf
+  '';
 
-    install -m444 -Dt $out/share/fonts/truetype *.ttf
-
+  postInstall = ''
     # Also put the EULA there to be on the safe side.
     cp ${eula} $out/share/fonts/truetype/eula.html
 
@@ -137,11 +145,14 @@ stdenv.mkDerivation {
     done
   '';
 
-  meta = with lib; {
+  __structuredAttrs = true;
+  strictDeps = true;
+
+  meta = {
     homepage = "https://corefonts.sourceforge.net/";
     description = "Microsoft's TrueType core fonts for the Web";
-    platforms = platforms.all;
-    license = licenses.unfreeRedistributable;
+    platforms = lib.platforms.all;
+    license = lib.licenses.unfreeRedistributable;
     # Set a non-zero priority to allow easy overriding of the
     # fontconfig configuration files.
     priority = 5;

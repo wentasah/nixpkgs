@@ -10,22 +10,17 @@
   setuptools,
 }:
 
-buildPythonPackage rec {
+buildPythonPackage (finalAttrs: {
   pname = "lektricowifi";
-  version = "0.0.43";
+  version = "0.2";
   pyproject = true;
 
   src = fetchFromGitHub {
     owner = "Lektrico";
     repo = "lektricowifi";
-    tag = "v.${version}";
-    hash = "sha256-NwM1WpH6tS0iAVpG2gSFJpDPPn9nECHAzpOnWzeYPH4=";
+    tag = "v.${finalAttrs.version}";
+    hash = "sha256-lAncBgk0/j35NthaOc9ZMrmRkBtiqELYyPA5Tvju8c8=";
   };
-
-  postPatch = ''
-    substituteInPlace tests/test_mocked_devices.py \
-      --replace-fail "from asyncmock import AsyncMock" "from unittest.mock import AsyncMock"
-  '';
 
   build-system = [ setuptools ];
 
@@ -46,13 +41,10 @@ buildPythonPackage rec {
     pytestCheckHook
   ];
 
-  # AttributeError: type object 'InfoForCharger' has no attribute 'from_dict'
-  doCheck = false;
-
   meta = {
     description = "Communication with Lektrico's chargers";
     homepage = "https://github.com/Lektrico/lektricowifi";
     license = lib.licenses.mit;
     maintainers = with lib.maintainers; [ dotlambda ];
   };
-}
+})
