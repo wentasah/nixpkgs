@@ -1096,10 +1096,6 @@ with pkgs;
 
   ### APPLICATIONS/EMULATORS/RETROARCH
 
-  dolphin-emu-primehack = callPackage ../by-name/do/dolphin-emu/package.nix {
-    dolphinVariant = "primehack";
-  };
-
   libretro = recurseIntoAttrs (callPackage ../by-name/li/libretroPackages/packages.nix { });
 
   retroarch = wrapRetroArch { };
@@ -6750,6 +6746,7 @@ with pkgs;
     mariadb_1011
     mariadb_114
     mariadb_118
+    mariadb_123
     ;
   mariadb = mariadb_114;
   mariadb-embedded = mariadb.override { withEmbedded = true; };
