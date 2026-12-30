@@ -18,7 +18,7 @@
 }:
 stdenv.mkDerivation (finalAttrs: {
   pname = "ompl";
-  version = "2.0.2";
+  version = "2.0.3";
 
   strictDeps = true;
   __structuredAttrs = true;
@@ -27,7 +27,7 @@ stdenv.mkDerivation (finalAttrs: {
     owner = "ompl";
     repo = "ompl";
     tag = finalAttrs.version;
-    hash = "sha256-tG+XXbAlehdOTgRM5prlL+9TJlkav2YMEXLQ0ZSbzjo=";
+    hash = "sha256-nTG3rFQeJxbkE1uJsCJHDLdQf7b1CDQXZJW0bANhoP0=";
   };
 
   nativeBuildInputs = [
@@ -55,7 +55,7 @@ stdenv.mkDerivation (finalAttrs: {
 
   meta = {
     description = "Library of sampling-based motion algorithms for robotics";
-    homepage = "https://github.com/ompl/ompl";
+    homepage = "https://ompl.kavrakilab.org/";
     changelog = "https://github.com/ompl/ompl/blob/${finalAttrs.src.rev}/CHANGELOG.md";
     license = lib.licenses.bsd3;
     maintainers = [ lib.maintainers.evanwporter ];

@@ -4044,14 +4044,6 @@
     githubId = 5700358;
     name = "Thomas Blank";
   };
-  bleetube = {
-    email = "git@blee.tube";
-    matrix = "@blee:satstack.cloud";
-    name = "Brian Lee";
-    github = "bleetube";
-    githubId = 77934086;
-    keys = [ { fingerprint = "4CA3 48F6 8FE1 1777 8EDA 3860 B9A2 C1B0 25EC 2C55"; } ];
-  };
   blemouzy = {
     email = "blemouzy.ml@gmail.com";
     github = "blemouzy";
@@ -7445,6 +7437,11 @@
     githubId = 17111639;
     name = "Devin Singh";
   };
+  devmobasa = {
+    github = "devmobasa";
+    githubId = 4170275;
+    name = "devmobasa";
+  };
   devoid = {
     name = "Scott Devoid";
     email = "nixpkgs-github@d3void.net";
@@ -10540,6 +10537,11 @@
     github = "nbdd0121";
     githubId = 4065244;
     name = "Gary Guo";
+  };
+  gaulent = {
+    github = "Gaulent";
+    githubId = 25830176;
+    name = "Gaulent";
   };
   gaupee = {
     github = "ZeikoFr";
@@ -20378,6 +20380,11 @@
     githubId = 64710;
     name = "Matthew O'Gorman";
   };
+  mohaids = {
+    name = "siddiq";
+    github = "mohaids";
+    githubId = 143737097;
+  };
   mohe2015 = {
     name = "Moritz Hedtke";
     email = "Moritz.Hedtke@t-online.de";
@@ -25363,6 +25370,12 @@
     github = "rawkode";
     githubId = 145816;
     name = "David McKay";
+  };
+  rawquartz = {
+    email = "rawquartz@icloud.com";
+    github = "rawquartz";
+    githubId = 222458886;
+    name = "Raw Quartz";
   };
   rayhem = {
     email = "glosser1@gmail.com";
@@ -30458,6 +30471,11 @@
     githubId = 678511;
     name = "Thomas Mader";
   };
+  thomasmurph = {
+    github = "thomasmurph";
+    githubId = 139811069;
+    name = "Thomas Murphy";
+  };
   thornoar = {
     email = "r.a.maksimovich@gmail.com";
     github = "thornoar";
@@ -32215,6 +32233,12 @@
     github = "vinnybod";
     name = "Vince Rose";
     githubId = 9831420;
+  };
+  vsannier = {
+    email = "victor.sannier@mailbox.org";
+    github = "vsannier";
+    githubId = 180660127;
+    name = "Victor Sannier";
   };
   vsharathchandra = {
     email = "chandrasharath.v@gmail.com";

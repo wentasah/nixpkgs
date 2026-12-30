@@ -314,6 +314,10 @@ with pkgs;
 
   buildLakePackage = callPackage ../build-support/lake { };
 
+  buku-with-server = buku.override {
+    withServer = true;
+  };
+
   cameractrls-gtk4 = cameractrls.override { withGtk = 4; };
 
   cameractrls-gtk3 = cameractrls.override { withGtk = 3; };
@@ -331,8 +335,6 @@ with pkgs;
   dhallToNix = callPackage ../build-support/dhall/to-nix.nix { };
 
   dinghy = with python3Packages; toPythonApplication dinghy;
-
-  djgpp = djgpp_i586;
 
   dnf-plugins-core = with python3Packages; toPythonApplication dnf-plugins-core;
 
@@ -1759,6 +1761,7 @@ with pkgs;
 
   rocmPackages = rocmPackages_7;
   rocmPackages_7 = recurseIntoAttrs (callPackage ../development/rocm-modules/7 { });
+  rocmPackages_10 = recurseIntoAttrs (callPackage ../development/rocm-modules/10 { });
 
   tsm-client-withGui = callPackage ../by-name/ts/tsm-client/package.nix { enableGui = true; };
 
@@ -2723,10 +2726,6 @@ with pkgs;
   binaryen = callPackage ../development/compilers/binaryen {
     nodejs = nodejs-slim;
     inherit (python3Packages) filecheck;
-  };
-
-  codon = callPackage ../development/compilers/codon {
-    inherit (llvmPackages) lld stdenv;
   };
 
   colmapWithCuda = colmap.override { cudaSupport = true; };
@@ -6593,8 +6592,6 @@ with pkgs;
     }
   );
 
-  _surrealdbPackage = ../by-name/su/surrealdb/package.nix;
-
   icingaweb2 = callPackage ../servers/icingaweb2 { };
   icingaweb2Modules = recurseIntoAttrs {
     theme-april = callPackage ../servers/icingaweb2/theme-april { };
@@ -7346,8 +7343,6 @@ with pkgs;
     docbook-xsl-nons
     docbook-xsl-ns
     ;
-
-  documentation-highlighter = callPackage ../misc/documentation-highlighter { };
 
   moeli = eduli;
 

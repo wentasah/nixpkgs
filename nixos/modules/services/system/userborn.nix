@@ -37,6 +37,7 @@ let
         hashedPasswordFile
         initialPassword
         initialHashedPassword
+        expires
         ;
       isNormal = opts.isNormalUser;
       shell = utils.toShellPath opts.shell;
@@ -207,6 +208,8 @@ in
           ConditionPathExists = [
             "/var/lib/nixos/uid-map"
             "!${previousConfigPath}"
+            # State directory of older versions of this module.
+            "!/var/lib/userborn"
           ];
         };
         serviceConfig = {

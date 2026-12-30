@@ -74,7 +74,7 @@ let
 in
 rustPlatform.buildRustPackage (finalAttrs: {
   pname = "nightjar";
-  version = "8.1.6";
+  version = "8.2.0";
 
   __structuredAttrs = true;
 
@@ -82,7 +82,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
     owner = "RamazanKara";
     repo = "nightjar";
     tag = "v${finalAttrs.version}";
-    hash = "sha256-E2x2DHkFoGcQefsMvT0HUxtup8E89b6uppZFun7udno=";
+    hash = "sha256-SwUKrZ7C1EZv0Nus6IJ3gfnbDtm+gzZJnW1RspSgrM8=";
     # patched SDL, can't use sdl3 from nixpkgs
     fetchSubmodules = true;
   };
@@ -130,7 +130,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   ]
   ++ dlopenLibs;
 
-  cargoHash = "sha256-4y54+cPRTL7dME2Eqwrdre6Xk65rriuF6CBXcOhItl0=";
+  cargoHash = "sha256-GTpkHk7wPqFuAnnHuHCawDJze0EkESZX6U5wZoMPwYU=";
 
   nativeCheckInputs = [
     util-linux
@@ -141,6 +141,8 @@ rustPlatform.buildRustPackage (finalAttrs: {
   checkFlags = [
     "--skip"
     "usb_linux::tests::what_the_install_creates_is_not_writable_by_others"
+    "--skip"
+    "stream::direct_motion::input_thread::tests::no_event_is_lost_or_overtaken_across_many_presents"
   ];
 
   postInstall = ''

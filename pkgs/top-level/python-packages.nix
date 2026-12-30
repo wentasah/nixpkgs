@@ -496,6 +496,8 @@ self: super: with self; {
 
   aiooui = callPackage ../development/python-modules/aiooui { };
 
+  aiopathlib = callPackage ../development/python-modules/aiopathlib { };
+
   aiopegelonline = callPackage ../development/python-modules/aiopegelonline { };
 
   aiopg = callPackage ../development/python-modules/aiopg { };
@@ -10220,8 +10222,6 @@ self: super: with self; {
 
   linode = callPackage ../development/python-modules/linode { };
 
-  linode-api = callPackage ../development/python-modules/linode-api { };
-
   linode-api4 = callPackage ../development/python-modules/linode-api4 { };
 
   linode-metadata = callPackage ../development/python-modules/linode-metadata { };
@@ -13979,6 +13979,8 @@ self: super: with self; {
   pims = callPackage ../development/python-modules/pims { };
 
   pinboard = callPackage ../development/python-modules/pinboard { };
+
+  pindakaas = callPackage ../development/python-modules/pindakaas { };
 
   pinecone = callPackage ../development/python-modules/pinecone { };
 
@@ -18374,6 +18376,8 @@ self: super: with self; {
 
   ray = callPackage ../development/python-modules/ray { };
 
+  raydriver = callPackage ../development/python-modules/raydriver { };
+
   raygeo = callPackage ../development/python-modules/raygeo { };
 
   raylib = callPackage ../development/python-modules/raylib { inherit (pkgs) raylib; };
@@ -21482,6 +21486,8 @@ self: super: with self; {
   torch-geometric = callPackage ../development/python-modules/torch-geometric { };
 
   torch-memory-saver = callPackage ../development/python-modules/torch-memory-saver { };
+
+  torch-mlir = callPackage ../development/python-modules/torch-mlir { inherit (pkgs) cmake ninja; };
 
   # Required to test triton
   torch-no-triton = self.torch.override { tritonSupport = false; };
