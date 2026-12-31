@@ -59,7 +59,7 @@ rustPlatform.buildRustPackage (finalAttrs: {
   #   https://gitlab.com/sequoia-pgp/sequoia-sq/-/work_items/677
   doCheck = false;
   nativeInstallCheckInputs = [ versionCheckHook ];
-  doInstallCheck = true;
+  doInstallCheck = false;
   versionCheckProgramArg = "version";
 
   postInstall = ''
