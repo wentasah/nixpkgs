@@ -1294,7 +1294,6 @@ with pkgs;
   androidenv = callPackage ../development/mobile/androidenv { };
 
   androidndkPkgs = androidndkPkgs_30;
-  androidndkPkgs_28 = (callPackage ../development/androidndk-pkgs { })."28";
   androidndkPkgs_29 = (callPackage ../development/androidndk-pkgs { })."29";
   androidndkPkgs_30 = (callPackage ../development/androidndk-pkgs { })."30";
 
@@ -5781,7 +5780,6 @@ with pkgs;
 
   inherit (callPackages ../by-name/li/libressl { })
     # When you remove a version here, add a notice in aliases.nix.
-    libressl_4_3
     libressl_4_4
     ;
 

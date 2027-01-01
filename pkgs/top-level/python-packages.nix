@@ -16716,8 +16716,6 @@ self: super: with self; {
 
   pysindy = callPackage ../development/python-modules/pysindy { };
 
-  pysingleton = callPackage ../development/python-modules/pysingleton { };
-
   pyskyqhub = callPackage ../development/python-modules/pyskyqhub { };
 
   pyskyqremote = callPackage ../development/python-modules/pyskyqremote { };
@@ -18222,8 +18220,6 @@ self: super: with self; {
 
   qrcodegen = callPackage ../development/python-modules/qrcodegen { qrcodegen = pkgs.qrcodegen; };
 
-  qreactor = callPackage ../development/python-modules/qreactor { };
-
   qscintilla = callPackage ../development/python-modules/qscintilla {
     useQt6 = false;
   };
@@ -18231,6 +18227,8 @@ self: super: with self; {
   qstylizer = callPackage ../development/python-modules/qstylizer { };
 
   qt-material = callPackage ../development/python-modules/qt-material { };
+
+  qt-reactor = callPackage ../development/python-modules/qt-reactor { };
 
   qt5reactor = callPackage ../development/python-modules/qt5reactor { };
 
@@ -18658,6 +18656,8 @@ self: super: with self; {
   responses = callPackage ../development/python-modules/responses { };
 
   respx = callPackage ../development/python-modules/respx { };
+
+  respx2 = callPackage ../development/python-modules/respx2 { };
 
   restfly = callPackage ../development/python-modules/restfly { };
 
@@ -22740,8 +22740,6 @@ self: super: with self; {
 
   uxsim = callPackage ../development/python-modules/uxsim { };
 
-  vaa = callPackage ../development/python-modules/vaa { };
-
   vacuum-map-parser-base = callPackage ../development/python-modules/vacuum-map-parser-base { };
 
   vacuum-map-parser-dreame = callPackage ../development/python-modules/vacuum-map-parser-dreame { };
@@ -23167,10 +23165,6 @@ self: super: with self; {
   webthing = callPackage ../development/python-modules/webthing { };
 
   webthing-ws = callPackage ../development/python-modules/webthing-ws { };
-
-  weconnect = callPackage ../development/python-modules/weconnect { };
-
-  weconnect-mqtt = callPackage ../development/python-modules/weconnect-mqtt { };
 
   weheat = callPackage ../development/python-modules/weheat { };
 
